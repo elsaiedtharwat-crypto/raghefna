@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام إدارة الخبز والدقيق</title>
+     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 140 140'%3E%3Ccircle cx='70' cy='65' r='52' fill='%23451a03' stroke='%23d97706' stroke-width='4'/%3E%3Cellipse cx='62' cy='54' rx='28' ry='18' transform='rotate(-32 62 54)' fill='%23b45309' stroke='%23fef3c7' stroke-width='2'/%3E%3Cpath d='M47 54L56 63M57 45L66 54M67 37L76 46' stroke='%23451a03' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M52 86C68 82 86 66 95 45' stroke='%23fbbf24' stroke-width='3.5' stroke-linecap='round'/%3E%3Cellipse cx='74' cy='75' rx='4' ry='7.5' transform='rotate(45 74 75)' fill='%23f59e0b'/%3E%3Cellipse cx='83' cy='65' rx='4' ry='7.5' transform='rotate(45 83 65)' fill='%23f59e0b'/%3E%3Cellipse cx='91' cy='54' rx='4' ry='7.5' transform='rotate(45 91 54)' fill='%23f59e0b'/%3E%3Cpath d='M12 96 Q70 86 128 96 L122 116 Q70 106 18 116 Z' fill='%23fbbf24' stroke='%23451a03' stroke-width='2.5'/%3E%3Ctext x='70' y='108' text-anchor='middle' fill='%23451a03' font-family='sans-serif' font-size='11.5' font-weight='900'%3EElsayed Tharwat%3C/text%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 140 140'%3E%3Ccircle cx='70' cy='65' r='52' fill='%23451a03' stroke='%23d97706' stroke-width='4'/%3E%3Cellipse cx='62' cy='54' rx='28' ry='18' transform='rotate(-32 62 54)' fill='%23b45309' stroke='%23fef3c7' stroke-width='2'/%3E%3Cpath d='M47 54L56 63M57 45L66 54M67 37L76 46' stroke='%23451a03' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M52 86C68 82 86 66 95 45' stroke='%23fbbf24' stroke-width='3.5' stroke-linecap='round'/%3E%3Cellipse cx='74' cy='75' rx='4' ry='7.5' transform='rotate(45 74 75)' fill='%23f59e0b'/%3E%3Cellipse cx='83' cy='65' rx='4' ry='7.5' transform='rotate(45 83 65)' fill='%23f59e0b'/%3E%3Cellipse cx='91' cy='54' rx='4' ry='7.5' transform='rotate(45 91 54)' fill='%23f59e0b'/%3E%3Cpath d='M12 96 Q70 86 128 96 L122 116 Q70 106 18 116 Z' fill='%23fbbf24' stroke='%23451a03' stroke-width='2.5'/%3E%3Ctext x='70' y='108' text-anchor='middle' fill='%23451a03' font-family='sans-serif' font-size='11.5' font-weight='900'%3EElsayed Tharwat%3C/text%3E%3C/svg%3E">
+  <style>
+        :root { --primary: #78350f; --bg: #fdfbf7; --card: #ffffff; --text: #1f2937; --border: #e5e7eb; }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+        .header { background: linear-gradient(135deg, #78350f, #451a03); color: #fff; padding: 10px 12px; position: sticky; top: 0; z-index: 50; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
+        .header-top { display: flex; flex-direction: column; gap: 8px; }
+        .brand-row { display: flex; justify-content: space-between; align-items: center; }
+        .brand-box { display: flex; align-items: center; gap: 8px; }
+        .header h1 { margin: 0; font-size: 1.08rem; letter-spacing: 0.2px; }
+        .brand-sub { font-size: 0.65rem; color: #fde68a; opacity: 0.9; }
+        .top-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; }
+        .top-btn { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 7px; padding: 5px 2px; font-size: 0.7rem; font-weight: bold; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sync-online { background: #15803d !important; border-color: #86efac !important; }
+        .sync-offline { background: #b91c1c !important; border-color: #fca5a5 !important; }
+        .tabs { display: flex; background: rgba(0,0,0,0.25); border-radius: 10px; padding: 4px; margin-top: 10px; gap: 4px; }
+        .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 0.78rem; font-weight: bold; color: #fde68a; cursor: pointer; transition: 0.2s; }
+        .tab.active { background: #fff; color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .container { max-width: 650px; margin: 0 auto; padding: 12px; }
+        .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+        .summary-bar { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        input, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; background: #fff; }
+        .btn-add { width: 100%; background: #15803d; color: #fff; border: none; padding: 10px; border-radius: 8px; font-size: 0.92rem; font-weight: bold; cursor: pointer; }
+        .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
+        .pill { background: #f3f4f6; border: 1px solid #d1d5db; padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: bold; white-space: nowrap; cursor: pointer; }
+        .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
+        .stat-box { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }
+        .stat-title { font-size: 0.72rem; color: #6b7280; }
+        .stat-val { font-size: 1.05rem; font-weight: bold; color: var(--primary); margin-top: 2px; }
+        .stat-box.green .stat-val { color: #16a34a; }
+        .stat-box.red .stat-val { color: #dc2626; }
+        .stat-box.blue .stat-val { color: #0284c7; }
+        .stat-box.orange .stat-val { color: #d97706; }
+        .person-card { border-right: 4px solid var(--primary); transition: 0.2s; }
+        .person-card.free-type { border-right-color: #0284c7; }
+        .person-card.fully-paid-card { background: #f8fafc; opacity: 0.95; }
+        .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
+        .p-title { display: flex; align-items: center; gap: 6px; font-weight: bold; font-size: 0.98rem; flex-wrap: wrap; }
+        .badge { padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: bold; }
+        .badge-num { background: #fef3c7; color: #92400e; }
+        .badge-rem { background: #dcfce7; color: #166534; }
+        .badge-debt { background: #fee2e2; color: #991b1b; }
+        .badge-free { background: #e0f2fe; color: #075985; }
+        .btn-wa { background: #16a34a; color: #fff; border: none; border-radius: 6px; padding: 5px 8px; font-size: 0.74rem; font-weight: bold; cursor: pointer; }
+        .btn-x { background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 5px 8px; font-size: 0.78rem; font-weight: bold; cursor: pointer; }
+        .dispense-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .dispense-row input { flex: 1; text-align: center; font-weight: bold; font-size: 1rem; }
+        .btn-quick { flex: 2; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; }
+        .log-btn { width: 100%; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; padding: 6px; border-radius: 6px; font-size: 0.76rem; font-weight: bold; cursor: pointer; margin-bottom: 6px; }
+        .logs-box { display: none; background: #f1f5f9; border-radius: 8px; padding: 6px; margin-bottom: 8px; max-height: 180px; overflow-y: auto; }
+        .log-row { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 5px 8px; border-radius: 6px; margin-bottom: 4px; font-size: 0.76rem; border: 1px solid #e2e8f0; }
+        .log-date-edit { padding: 2px 4px; font-size: 0.72rem; width: auto; }
+        .btn-del-log { background: #fee2e2; color: #dc2626; border: none; border-radius: 4px; padding: 2px 6px; font-weight: bold; cursor: pointer; }
+        .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+        .info-cell { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; text-align: center; }
+        .info-cell span { display: block; font-size: 0.68rem; color: #64748b; margin-bottom: 2px; }
+        .info-cell strong { font-size: 0.88rem; }
+        .info-cell input { padding: 3px; text-align: center; font-weight: bold; font-size: 0.85rem; }
+        .finance-panel { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px; }
+        .calc-details { display: flex; justify-content: space-between; font-size: 0.74rem; color: #78350f; margin-bottom: 6px; flex-wrap: wrap; gap: 4px; }
+        .debt-banner { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 5px 8px; border-radius: 6px; font-size: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .credit-banner { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 5px 8px; border-radius: 6px; font-size: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .money-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+        .m-box { background: #fff; border: 1px solid #fde68a; border-radius: 6px; padding: 5px; text-align: center; }
+        .m-box span { display: block; font-size: 0.68rem; color: #6b7280; }
+        .m-box b { font-size: 0.88rem; }
+        .pay-row { display: flex; gap: 5px; margin-bottom: 6px; }
+        .pay-row input { flex: 1.3; padding: 6px; font-size: 0.82rem; }
+        .btn-pay { flex: 1; background: #16a34a; color: #fff; border: none; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+        .btn-full-pay { flex: 1; background: #15803d; color: #fff; border: none; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+        .btn-mini { padding: 3px 7px; border-radius: 5px; font-size: 0.72rem; cursor: pointer; }
+        .refund-box { background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px; margin-bottom: 6px; }
+        .refund-title { display: flex; justify-content: space-between; font-size: 0.73rem; color: #0369a1; margin-bottom: 5px; flex-wrap: wrap; gap: 4px; }
+        .notes-area { display: flex; gap: 5px; margin-top: 4px; }
+        .notes-area input { flex: 1; padding: 6px; font-size: 0.78rem; }
+        .btn-save-note { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 0 10px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+        .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 100; justify-content: center; align-items: center; padding: 14px; }
+        .modal-card { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+        .modal-card h3 { margin: 0 0 10px 0; color: var(--primary); font-size: 1.05rem; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-top">
+        <div class="brand-row">
+            <div class="brand-box">
+                <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://w3.org">
+                    <circle cx="32" cy="32" r="30" fill="#92400e" stroke="#fbbf24" stroke-width="2.5"/>
+                    <path d="M18 38C18 28 26 22 36 22C44 22 48 28 48 36C48 41 44 44 36 44H24C20 44 18 41 18 38Z" fill="#f59e0b"/>
+                    <path d="M27 25L30 31M34 24L36 30M40 26L41 31" stroke="#78350f" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M20 42C22 31 28 21 36 15" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>
+                <div>
+                    <h1>نظام إدارة الخبز والدقيق</h1>
+<div class="brand-sub">تصميم: Elsayed Tharwat</div>
+                </div>
+            </div>
+            <button class="top-btn" id="syncBtn" style="width:auto; padding:5px 10px;" onclick="openSyncModal()"><span id="syncText">📡 ربط</span></button>
+        </div>
+        <div class="top-actions" style="grid-template-columns: repeat(4, 1fr);">
+            <button class="top-btn" onclick="openPinModal()">🔒 القفل</button>
+            <button class="top-btn" onclick="exportData()">📤 تصدير</button>
+            <button class="top-btn" onclick="document.getElementById('importFile').click()">📥 استيراد</button>
+            <button class="top-btn" onclick="openTextBackup()">📋 احتياطي</button>
+            <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
+        </div>
+    </div>
+  <div class="tabs">
+        <div class="tab active" id="tab_daily" onclick="switchTab('daily')">🥖 التوزيع اليومي</div>
+        <div class="tab" id="tab_monthly" onclick="switchTab('monthly')">💰 الدفع والحساب الشهري</div>
+        <div class="tab" id="tab_flour" onclick="switchTab('flour')">🌾 توزيع الدقيق</div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="card" style="padding:10px;">
+        <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:6px; align-items:end;">
+            <div>
+                <label style="font-size:0.7rem; font-weight:bold; color:#4b5563;">📅 تاريخ العمل:</label>
+                <input type="date" id="workDate" onchange="render()">
+            </div>
+            <div>
+                <label style="font-size:0.7rem; font-weight:bold; color:#4b5563;">سعر الدعم:</label>
+                <input type="number" step="0.05" id="pSupport" onchange="updatePrices()">
+            </div>
+            <div>
+                <label style="font-size:0.7rem; font-weight:bold; color:#4b5563;">سعر الحر:</label>
+                <input type="number" step="0.05" id="pFree" onchange="updatePrices()">
+            </div>
+            <div>
+                <label style="font-size:0.7rem; font-weight:bold; color:#1e3a8a;">سعر الدقيق:</label>
+                <input type="number" step="0.1" id="pFlour" onchange="updatePrices()">
+            </div>
+        </div>
+        <div style="margin-top:8px; display:flex; gap:6px;">
+            <button class="btn-wa" style="flex:1; padding:7px;" onclick="sendMonthlyReportWA()">📊 تقرير شهري شامل (واتساب)</button>
+        </div>
+    </div>
+
+    <div class="summary-bar" id="daySummaryBox">
+        <span>📦 جرد اليوم (<span id="dayNameBadge"></span>):</span>
+        <span id="daySummary">0 رغيف</span>
+    </div>
+
+    <div class="card" id="addClientBox">
+        <div style="font-weight:bold; font-size:0.9rem; margin-bottom:8px; color:var(--primary);">➕ إضافة عميل جديد</div>
+        <div class="controls-grid">
+            <input type="text" id="newName" placeholder="الاسم بالكامل...">
+            <select id="newType" onchange="toggleMembersInput()">
+                <option value="support">صاحب دعم (5 يومي)</option>
+                <option value="free">عميل حر (نقدي)</option>
+            </select>
+            <input type="text" id="newPhone" placeholder="واتساب (اختياري)">
+            <input type="number" id="newMembers" value="1" placeholder="عدد الأفراد / الحصة">
+        </div>
+        <button class="btn-add" onclick="addClient()">✓ حفظ الاسم</button>
+    </div>
+
+    <div class="card" style="padding:10px;">
+        <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="render()">
+        <div class="pills" id="filterPills"></div>
+    </div>
+
+    <div class="stats-grid" id="statsArea"></div>
+    <div id="clientsList"></div>
+    <div id="emptyMsg" style="display:none; text-align:center; padding:30px; color:#9ca3af; font-weight:bold;">لا يوجد عملاء مطابقون للبحث</div>
+</div>
+
+<div class="modal-bg" id="syncModal">
+    <div class="modal-card">
+        <h3>📡 الربط السحابي ومزامنة الأجهزة</h3>
+        <p style="font-size:0.82rem; color:#4b5563;">أدخل كود الغرفة الموحد (مثل 112233) لمزامنة البيانات بين الهاتف والكمبيوتر تلقائيًا:</p>
+        <input type="text" id="roomCodeInput" placeholder="أدخل كود الغرفة..." style="text-align:center; font-weight:bold; font-size:1.1rem; margin-bottom:10px;">
+        <div style="display:flex; gap:8px;">
+            <button class="btn-add" onclick="connectRoom()">✓ اتصال ومزامنة</button>
+            <button class="btn-add" style="background:#dc2626;" onclick="disconnectRoom()">فصل</button>
+            <button class="btn-add" style="background:#6b7280;" onclick="closeModal('syncModal')">إغلاق</button>
+        </div>
+    </div>
+</div>
+<div class="modal-bg" id="pinModal">
+    <div class="modal-card">
+        <h3 id="pinModalTitle">🔒 تأكيد الرقم السري</h3>
+        <p id="pinModalDesc" style="font-size:0.82rem; color:#4b5563;">أدخل الرقم السري للمتابعة (الافتراضي 0000):</p>
+        <input type="password" id="pinInput" placeholder="****" style="text-align:center; font-size:1.2rem; letter-spacing:4px; margin-bottom:10px;">
+        <div style="display:flex; gap:8px;">
+            <button class="btn-add" onclick="submitPin()">✓ تأكيد</button>
+            <button class="btn-add" style="background:#6b7280;" onclick="closeModal('pinModal')">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-bg" id="dupWarnModal">
+    <div class="modal-card">
+        <h3 style="color:#d97706;">⚠️ تنبيه تكرار الصرف</h3>
+        <p id="dupWarnMsg" style="font-size:0.88rem; line-height:1.5;"></p>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+            <button class="btn-add" style="background:#d97706;" onclick="confirmDupDispense()">نعم، صرف مرة أخرى</button>
+            <button class="btn-add" style="background:#6b7280;" onclick="closeModal('dupWarnModal')">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-bg" id="convertModal">
+    <div class="modal-card">
+        <h3 style="color:#ca8a04;">🔄 تحويل متبقي الخبز إلى دقيق</h3>
+        <p id="convertMsg" style="font-size:0.88rem; line-height:1.6;"></p>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+            <button class="btn-add" style="background:#ca8a04;" onclick="executeBreadToFlour()">✓ تأكيد التحويل</button>
+            <button class="btn-add" style="background:#6b7280;" onclick="closeModal('convertModal')">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-bg" id="textBackupModal">
+    <div class="modal-card">
+        <h3>📋 النسخ الاحتياطي النصي المباشر</h3>
+        <p style="font-size:0.78rem; color:#4b5563;">انسخ النص لحفظه في رسالة واتساب، أو الصق نصًا سابقًا للاستعادة:</p>
+        <textarea id="textBackupArea" rows="6" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:8px; font-size:0.75rem; direction:ltr;"></textarea>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+            <button class="btn-add" style="background:#0284c7;" onclick="copyTextBackup()">📋 نسخ الكل</button>
+            <button class="btn-add" onclick="restoreTextBackup()">📥 استعادة النص</button>
+            <button class="btn-add" style="background:#6b7280;" onclick="closeModal('textBackupModal')">إغلاق</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DB_KEY = 'bread_sys_v3';
+    const ROOM_KEY = 'bread_room_code_v3';
+    const DB_URL = 'https://bread-distribution-2b5fd-default-rtdb.firebaseio.com';
+  const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+    let activeTab = 'daily';
+    let currentFilter = 'all';
+    let roomCode = localStorage.getItem(ROOM_KEY);
+    if (!roomCode) {
+        roomCode = 'brk_' + Math.random().toString(36).substring(2, 7) + '_' + Date.now().toString(36).slice(-4);
+        localStorage.setItem(ROOM_KEY, roomCode);
+    }
+  let pendingAction = null;
+    let pendingTargetId = null;
+    let pendingDupData = null;
+    let pendingConvertClientId = null;
+
+    const now = new Date();
+    const todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
+    let defaultData = {
+        pin: '0000',
+        prices: { support: 0.20, free: 1.00, flour: 2.50 },
+        clients: { daily: [], monthly: [], flour: [] },
+        records: {},
+        deletedIds: [],
+        updatedAt: 0
+    };
+
+    let appData = defaultData;
+    try {
+        const saved = JSON.parse(localStorage.getItem(DB_KEY));
+        if (saved && saved.clients) {
+            appData = Object.assign({}, defaultData, saved);
+            if (!appData.clients.flour) appData.clients.flour = [];
+            if (!appData.prices.flour) appData.prices.flour = 2.50;
+            if (!appData.deletedIds) appData.deletedIds = [];
+        }
+    } catch (e) {}
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    function formatDayName(dateStr) {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        return DAYS_AR[d.getDay()] + ' ' + parts[2] + '/' + parts[1];
+    }
+
+    function getMonthKey() {
+        const val = document.getElementById('workDate').value || todayStr;
+        return val.slice(0, 7);
+    }
+
+    function getPrevMonthKey(ym) {
+        const parts = ym.split('-');
+        let y = parseInt(parts[0]);
+        let m = parseInt(parts[1]) - 1;
+        if (m === 0) { m = 12; y -= 1; }
+        return y + '-' + String(m).padStart(2, '0');
+    }
+
+    function getDaysInMonth(ym) {
+        const parts = ym.split('-');
+        return new Date(parseInt(parts[0]), parseInt(parts[1]), 0).getDate();
+    }
+
+    function getRecord(tab, clientId, ym) {
+        const key = tab + '_' + clientId + '_' + ym;
+        if (!appData.records[key]) {
+            appData.records[key] = {
+                logs: [],
+                paymentLogs: [],
+                refundLogs: [],
+                prevCarryManual: null,
+                prevDebt: null,
+                prevCredit: null,
+                notes: '',
+                updatedAt: 0
+            };
+        }
+        const r = appData.records[key];
+        if (!r.logs) r.logs = [];
+        if (!r.paymentLogs) r.paymentLogs = [];
+        if (!r.refundLogs) r.refundLogs = [];
+        return r;
+    }
+    function getPrevMonthCarry(tab, client, ym, depth) {
+        if (!depth) depth = 0;
+        if (depth > 6 || client.type !== 'support') return 0;
+        const rec = getRecord(tab, client.id, ym);
+        if (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined) {
+            return parseFloat(rec.prevCarryManual) || 0;
+        }
+        const prevYm = getPrevMonthKey(ym);
+        const prevKey = tab + '_' + client.id + '_' + prevYm;
+        const prevRec = appData.records[prevKey];
+        if (!prevRec || prevRec.settled) return 0;
+        const prevCarry = getPrevMonthCarry(tab, client, prevYm, depth + 1);
+        const prevQuota = (parseInt(client.members) || 0) * 150;
+        const prevDisp = prevRec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        return Math.max(0, (prevQuota + prevCarry) - prevDisp);
+    }
+
+    function getPrevMoneyBalance(tab, client, ym, depth) {
+        if (!depth) depth = 0;
+        if (depth > 6) return 0;
+        const prevYm = getPrevMonthKey(ym);
+        const prevKey = tab + '_' + client.id + '_' + prevYm;
+        const prevRec = appData.records[prevKey];
+        if (!prevRec || prevRec.settled) return 0;
+        const hasActivity = (prevRec.logs && prevRec.logs.length > 0) || (prevRec.paymentLogs && prevRec.paymentLogs.length > 0) || (prevRec.prevDebt > 0) || (prevRec.prevCredit > 0);
+        if (!hasActivity) return 0;
+        const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
+        return prevFin.balance;
+    }
+
+    function calcFinancials(client, rec, ymOverride, depth) {
+        if (!depth) depth = 0;
+        const ym = ymOverride || getMonthKey();
+        const members = parseInt(client.members) || 0;
+        const quota = client.type === 'support' ? (members * 150) : 0;
+        const prevCarry = client.type === 'support' ? getPrevMonthCarry(activeTab, client, ym, depth) : 0;
+        const totalAvail = quota + prevCarry;
+        const dispensed = rec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        const supportLoaves = client.type === 'support' ? Math.min(dispensed, totalAvail) : 0;
+        const extraLoaves = client.type === 'support' ? Math.max(0, dispensed - totalAvail) : dispensed;
+        const remaining = client.type === 'support' ? Math.max(0, totalAvail - dispensed) : 0;
+
+        const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
+        const extraCost = Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
+        const monthCost = Number((supportCost + extraCost).toFixed(2));
+
+        const autoPrevBal = depth < 6 ? getPrevMoneyBalance(activeTab, client, ym, depth) : 0;
+        const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : (autoPrevBal > 0 ? autoPrevBal : 0);
+        const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : (autoPrevBal < 0 ? Math.abs(autoPrevBal) : 0);
+
+        const paidThisMonth = Number(rec.paymentLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
+        const refunded = Number(rec.refundLogs.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0).toFixed(2));
+
+        const netRequired = Number((monthCost + prevDebt - prevCredit).toFixed(2));
+        const balance = Number((netRequired - paidThisMonth + refunded).toFixed(2));
+        const clientEntitlementNet = balance < 0 ? Math.abs(balance) : 0;
+
+        return {
+            quota: quota, prevCarry: prevCarry, totalAvail: totalAvail, dispensed: dispensed,
+            supportLoaves: supportLoaves, extraLoaves: extraLoaves, remaining: remaining,
+            supportCost: supportCost, extraCost: extraCost, monthCost: monthCost,
+            prevDebt: prevDebt, prevCredit: prevCredit,
+            netRequired: netRequired, paidThisMonth: paidThisMonth, refunded: refunded,
+            balance: balance, clientEntitlementNet: clientEntitlementNet        };
+    }
+     function switchTab(tab) {
+        activeTab = tab;
+        currentFilter = 'all';
+        document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
+        document.getElementById('tab_' + tab).classList.add('active');
+        const sel = document.getElementById('newType');
+        const memInp = document.getElementById('newMembers');
+        if (tab === 'flour') {
+            sel.style.display = 'none';
+            memInp.placeholder = 'حصة الدقيق (كجم)';
+            memInp.value = '10';
+        } else {
+            sel.style.display = 'block';
+            memInp.placeholder = 'عدد الأفراد';
+            memInp.value = '1';
+        }
+        render();
+    }
+ 
+    function toggleMembersInput() {
+        const t = document.getElementById('newType').value;
+        document.getElementById('newMembers').style.display = t === 'free' ? 'none' : 'block';
+    }
+
+    function setFilter(f) {
+        currentFilter = f;
+        render();
+    }
+
+    function updatePrices() {
+        appData.prices.support = parseFloat(document.getElementById('pSupport').value) || 0;
+        appData.prices.free = parseFloat(document.getElementById('pFree').value) || 0;
+        appData.prices.flour = parseFloat(document.getElementById('pFlour').value) || 0;
+        saveAll();
+    }
+
+    function addClient() {
+        const name = document.getElementById('newName').value.trim();
+        if (!name) return alert('اكتب اسم العميل أولاً');
+        const type = activeTab === 'flour' ? 'support' : document.getElementById('newType').value;
+        const phone = document.getElementById('newPhone').value.trim();
+        const members = parseFloat(document.getElementById('newMembers').value) || 1;
+        if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
+        appData.clients[activeTab].push({
+            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+            name: name, type: type, phone: phone, members: members
+        });
+        document.getElementById('newName').value = '';
+        document.getElementById('newPhone').value = '';
+        saveAll();
+    }
+
+    function updateMemberCount(clientId, val) {
+        const list = appData.clients[activeTab] || [];
+        const c = list.find(function(x) { return x.id === clientId; });
+        if (c) { c.members = parseFloat(val) || 0; saveAll(); }
+    }
+
+    function dispense(clientId) {
+        const list = appData.clients[activeTab] || [];
+        const client = list.find(function(c) { return c.id === clientId; });
+        if (!client) return;
+        const amt = parseFloat(document.getElementById('inp_' + clientId).value) || 0;
+        if (amt <= 0) return;
+        const dateVal = document.getElementById('workDate').value || todayStr;
+        const ym = getMonthKey();
+        const rec = getRecord(activeTab, clientId, ym);
+
+        const existingSum = rec.logs.filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        if (existingSum > 0) {
+            pendingDupData = { clientId: clientId, amount: amt, dateVal: dateVal };
+            document.getElementById('dupWarnMsg').innerText = "العميل (" + client.name + ") صرف بالفعل اليوم (" + existingSum + " رغيف) بتاريخ " + dateVal + "!";
+            document.getElementById('dupWarnModal').style.display = 'flex';
+            return;
+        }
+        executeDispense(clientId, amt, dateVal);
+    }
+
+    function confirmDupDispense() {
+        closeModal('dupWarnModal');
+        if (pendingDupData) {
+            executeDispense(pendingDupData.clientId, pendingDupData.amount, pendingDupData.dateVal);
+            pendingDupData = null;
+        }
+    }
+
+    function executeDispense(clientId, amt, dateVal) {
+        const ym = dateVal.slice(0, 7);
+        const rec = getRecord(activeTab, clientId, ym);
+        rec.logs.unshift({
+            id: 'lg_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+            date: dateVal, amount: amt
+        });
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function editLogDate(clientId, logId, newDate) {
+        if (!newDate) return;
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        const l = rec.logs.find(function(x) { return x.id === logId; });
+        if (l) { l.date = newDate; rec.updatedAt = Date.now(); saveAll(); }
+    }
+
+    function deleteLog(clientId, logId) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.logs = rec.logs.filter(function(x) { return x.id !== logId; });
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+    window.flexDates = window.flexDates || {};
+    function flexibleDispense(clientId) {
+        const list = appData.clients[activeTab] || [];
+        const client = list.find(function(c) { return c.id === clientId; });
+        if (!client) return;
+        const amt = parseFloat(document.getElementById('flex_amt_' + clientId).value) || 0;
+        const ym = document.getElementById('flex_ym_' + clientId).value;
+        const day = String(document.getElementById('flex_day_' + clientId).value || '1').padStart(2, '0');
+        const dateVal = ym + '-' + day;
+        if (amt <= 0) return alert('اكتب كمية الخبز أولاً');
+        window.flexDates[clientId] = { ym: ym, day: day };
+        executeDispense(clientId, amt, dateVal);
+    }  
+    function addPayLog(clientId) {
+        const inp = document.getElementById('pay_' + clientId);
+        const amt = parseFloat(inp.value) || 0;
+        if (amt <= 0) return;
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.paymentLogs.unshift({
+            id: 'pay_' + Date.now(),
+            date: document.getElementById('workDate').value || todayStr,
+            amount: amt
+        });
+        inp.value = '';
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function payFullMonth(clientId, bal) {
+        if (bal <= 0) return;
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.paymentLogs.unshift({
+            id: 'pay_' + Date.now(),
+            date: document.getElementById('workDate').value || todayStr,
+            amount: Number(bal.toFixed(2))
+        });
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function editPayLogDate(clientId, logId, newDate) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        const l = rec.paymentLogs.find(function(x) { return x.id === logId; });
+        if (l) { l.date = newDate; rec.updatedAt = Date.now(); saveAll(); }
+    }
+
+    function deletePayLog(clientId, logId) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.paymentLogs = rec.paymentLogs.filter(function(x) { return x.id !== logId; });
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function addRefundLog(clientId) {
+        const inp = document.getElementById('ref_' + clientId);
+        const amt = parseFloat(inp.value) || 0;
+        if (amt <= 0) return;
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.refundLogs.unshift({
+            id: 'ref_' + Date.now(),
+            date: document.getElementById('workDate').value || todayStr,
+            amount: amt
+        });
+        inp.value = '';
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function refundFullToClient(clientId, amt) {
+        if (amt <= 0) return;
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.refundLogs.unshift({
+            id: 'ref_' + Date.now(),
+            date: document.getElementById('workDate').value || todayStr,
+            amount: Number(amt.toFixed(2))
+        });
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function editRefundLogDate(clientId, logId, newDate) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        const l = rec.refundLogs.find(function(x) { return x.id === logId; });
+        if (l) { l.date = newDate; rec.updatedAt = Date.now(); saveAll(); }
+    }
+
+    function deleteRefundLog(clientId, logId) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.refundLogs = rec.refundLogs.filter(function(x) { return x.id !== logId; });
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function clearPrevDebt(clientId) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.prevDebt = 0; rec.updatedAt = Date.now(); saveAll();
+    }
+
+    function clearPrevCredit(clientId) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.prevCredit = 0; rec.updatedAt = Date.now(); saveAll();
+    }
+
+    function saveNote(clientId) {
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        rec.notes = document.getElementById('note_' + clientId).value;
+        rec.updatedAt = Date.now();
+        saveAll();
+        alert('✓ تم حفظ الملاحظة');
+    }
+     function toggleSettleMonth(clientId) {
+        const ym = getMonthKey();
+        const rec = getRecord(activeTab, clientId, ym);
+        rec.settled = !rec.settled;
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+ 
+    function getFlourPrevCarry(clientId, ym, depth) {
+        if (!depth) depth = 0;
+        if (depth > 12) return 0;
+        const rec = getRecord('flour', clientId, ym);
+        if (rec.flourCarryManual !== undefined && rec.flourCarryManual !== null) {
+            return parseFloat(rec.flourCarryManual) || 0;
+        }
+        const prevYm = getPrevMonthKey(ym);
+        const prevKey = 'flour_' + clientId + '_' + prevYm;
+        if (!appData.records[prevKey]) return 0;
+        const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+        if (!c) return 0;
+        const prevRec = getRecord('flour', clientId, prevYm);
+        const prevQuota = prevRec.flourQuota !== undefined ? parseFloat(prevRec.flourQuota) : (parseFloat(c.members) || 0);
+        const prevCarry = getFlourPrevCarry(clientId, prevYm, depth + 1);
+        const prevDisp = parseFloat(prevRec.flourDispensed) || 0;
+        return Math.max(0, (prevQuota + prevCarry) - prevDisp);
+    }
+
+    function updateFlourField(clientId, field, val) {
+        const ym = getMonthKey();
+        const rec = getRecord('flour', clientId, ym);
+        const num = parseFloat(val);
+        rec[field] = isNaN(num) ? 0 : num;
+
+        if (field === 'flourDispensed') {
+            const inputPrice = parseFloat(document.getElementById('pFlour').value);
+            const price = !isNaN(inputPrice) && inputPrice > 0 ? inputPrice : (parseFloat(appData.prices.flour) || 0);
+            rec.flourAmount = Number((rec.flourDispensed * price).toFixed(2));
+        }
+
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function updateFlourDate(clientId, newDate) {
+        const ym = getMonthKey();
+        const rec = getRecord('flour', clientId, ym);
+        rec.flourDeliveryDate = newDate;
+        rec.updatedAt = Date.now();
+        saveAll();
+    }
+
+    function convertBreadToFlour(clientId) {
+        const list = appData.clients[activeTab] || [];
+        const client = list.find(function(c) { return c.id === clientId; });
+        if (!client) return;
+        const ym = getMonthKey();
+        const rec = getRecord(activeTab, clientId, ym);
+        const f = calcFinancials(client, rec, ym);
+        if (f.remaining <= 0) return;
+
+        const flourKg = Number((f.remaining / 15).toFixed(2));
+        pendingConvertClientId = clientId;
+        document.getElementById('convertMsg').innerHTML =
+            "العميل: <b>" + client.name + "</b><br>" +
+            "المتبقي: <b>" + f.remaining + " رغيف</b><br>" +
+            "الكمية بالدقيق (÷ 15): <b style='color:#15803d;'>" + flourKg + " كجم</b><br><br>" +
+            "هل تريد إضافتها لحساب الدقيق وتصفير متبقي الخبز؟";
+        document.getElementById('convertModal').style.display = 'flex';
+    }
+
+    function executeBreadToFlour() {
+        const clientId = pendingConvertClientId;
+        closeModal('convertModal');
+        if (!clientId) return;
+
+        const list = appData.clients[activeTab] || [];
+        const client = list.find(function(c) { return c.id === clientId; });
+        if (!client) return;
+
+        const ym = getMonthKey();
+        const rec = getRecord(activeTab, clientId, ym);
+        const f = calcFinancials(client, rec, ym);
+        const remLoaves = f.remaining;
+        if (remLoaves <= 0) return;
+
+        const flourKg = Number((remLoaves / 15).toFixed(2));
+        if (!appData.clients.flour) appData.clients.flour = [];
+        let flourClient = appData.clients.flour.find(function(fc) { return fc.name.trim() === client.name.trim(); });
+        if (!flourClient) {
+            flourClient = {
+                id: 'fl_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+                name: client.name.trim(), type: 'support', members: 0, phone: client.phone || ''
+            };
+            appData.clients.flour.push(flourClient);
+        }
+
+        const flourRec = getRecord('flour', flourClient.id, ym);
+        const currentCarry = getFlourPrevCarry(flourClient.id, ym, 0);
+        flourRec.flourCarryManual = Number((currentCarry + flourKg).toFixed(2));
+        flourRec.updatedAt = Date.now();
+
+        rec.logs.unshift({
+            id: 'conv_' + Date.now(),
+            date: document.getElementById('workDate').value || todayStr,
+            amount: remLoaves
+        });
+        rec.updatedAt = Date.now();
+
+        saveAll(true);
+        pendingConvertClientId = null;
+    }
+    function sendClientWhatsApp(clientId) {
+        const list = appData.clients[activeTab] || [];
+        const c = list.find(function(x) { return x.id === clientId; });
+        if (!c) return;
+        const ym = getMonthKey();
+        const parts = ym.split('-');
+        const monthName = MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0];
+        const rec = getRecord(activeTab, c.id, ym);
+        const f = calcFinancials(c, rec, ym);
+
+        let msg = "🥖 *كشف حساب الخبز - " + monthName + "*\n";
+        msg += "👤 العميل: *" + c.name + "*\n";
+        if (c.type === 'support') {
+            msg += "📊 الحصة: " + f.quota + " | ترحيل: " + f.prevCarry + "\n";
+            msg += "✅ المنصرف: " + f.dispensed + " | المتبقي: " + f.remaining + "\n";
+        } else {
+            msg += "✅ المنصرف الحر: " + f.dispensed + " رغيف\n";
+        }
+        msg += "💰 المطلوب: " + f.netRequired.toFixed(2) + " ج.م | المدفوع: " + f.paidThisMonth.toFixed(2) + " ج.م\n";
+        if (f.balance > 0.01) msg += "⚠️ المتبقي عليه: *" + f.balance.toFixed(2) + " ج.م*\n";
+        else if (f.balance < -0.01) msg += "💎 له رصيد: *" + Math.abs(f.balance).toFixed(2) + " ج.م*\n";
+        else msg += "✔️ الحساب خالص بالكامل\n";
+
+        const flourClient = (appData.clients.flour || []).find(function(fc) { return fc.name.trim() === c.name.trim(); });
+        if (flourClient) {
+            const fRec = getRecord('flour', flourClient.id, ym);
+            const fQuota = fRec.flourQuota !== undefined ? parseFloat(fRec.flourQuota) : (parseFloat(flourClient.members) || 0);
+            const fCarry = getFlourPrevCarry(flourClient.id, ym, 0);
+            const fDisp = parseFloat(fRec.flourDispensed) || 0;
+            const fRem = Math.max(0, (fQuota + fCarry) - fDisp);
+            const fMoney = fRec.flourAmount !== undefined ? parseFloat(fRec.flourAmount) : Number((fDisp * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
+            const fPaid = parseFloat(fRec.flourPaid) || 0;
+            const fUnpaid = Math.max(0, Number((fMoney - fPaid).toFixed(2)));
+            msg += "\n🌾 *حساب الدقيق:*\n";
+            msg += "• المستحق: " + (fQuota + fCarry) + " كجم | المنصرف: " + fDisp + " كجم | المتبقي: " + fRem + " كجم\n";
+            msg += "• المطلوب: " + fMoney + " ج.م | المدفوع: " + fPaid + " ج.م | الباقي: " + fUnpaid + " ج.م\n";
+        }
+
+        if (rec.notes) msg += "📝 ملاحظة: " + rec.notes + "\n";
+        const cleanPhone = (c.phone || '').replace(/\D/g, '');
+        const url = cleanPhone ? ("https://wa.me" + cleanPhone + "?text=" + encodeURIComponent(msg)) : ("https://wa.me" + encodeURIComponent(msg));
+        window.open(url, '_blank');
+    }
+
+    function sendFlourWhatsApp(clientId) {
+        const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+        if (!c) return;
+        const ym = getMonthKey();
+        const parts = ym.split('-');
+        const monthName = MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0];
+        const rec = getRecord('flour', c.id, ym);
+        const quota = rec.flourQuota !== undefined ? parseFloat(rec.flourQuota) : (parseFloat(c.members) || 0);
+        const carry = getFlourPrevCarry(c.id, ym, 0);
+        const totalDue = quota + carry;
+        const dispensed = parseFloat(rec.flourDispensed) || 0;
+        const remaining = Math.max(0, totalDue - dispensed);
+        const money = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : Number((dispensed * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
+        const paid = parseFloat(rec.flourPaid) || 0;
+        const unpaid = Math.max(0, Number((money - paid).toFixed(2)));
+
+        let msg = "🌾 *كشف حساب الدقيق - " + monthName + "*\n";
+        msg += "👤 العميل: *" + c.name + "*\n";
+        msg += "📦 المستحق: " + totalDue + " كجم (حصة " + quota + " + ترحيل " + carry + ")\n";
+        msg += "✅ المنصرف: " + dispensed + " كجم | المتبقي: " + remaining + " كجم\n";
+        msg += "💰 المطلوب: " + money + " ج.م | المدفوع: " + paid + " ج.م | المتبقي: *" + unpaid + " ج.م*\n";
+        const cleanPhone = (c.phone || '').replace(/\D/g, '');
+        const url = cleanPhone ? ("https://wa.me" + cleanPhone + "?text=" + encodeURIComponent(msg)) : ("https://wa.me" + encodeURIComponent(msg));
+        window.open(url, '_blank');
+    }
+
+    function sendMonthlyReportWA() {
+        const ym = getMonthKey();
+        const parts = ym.split('-');
+        const monthName = MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0];
+        const list = appData.clients[activeTab === 'flour' ? 'monthly' : activeTab] || [];
+        let totDisp = 0, totDue = 0, totPaid = 0, totDebt = 0;
+        list.forEach(function(c) {
+            const f = calcFinancials(c, getRecord(activeTab === 'flour' ? 'monthly' : activeTab, c.id, ym), ym);
+            totDisp += f.dispensed;
+            totDue += Math.max(0, f.netRequired);
+            totPaid += f.paidThisMonth;
+            if (f.balance > 0) totDebt += f.balance;
+        });
+
+        let flDue = 0, flDisp = 0, flRem = 0, flMoney = 0, flPaid = 0;
+        (appData.clients.flour || []).forEach(function(fc) {
+            const r = getRecord('flour', fc.id, ym);
+            const q = r.flourQuota !== undefined ? parseFloat(r.flourQuota) : (parseFloat(fc.members) || 0);
+            const ca = getFlourPrevCarry(fc.id, ym, 0);
+            const d = parseFloat(r.flourDispensed) || 0;
+            const m = r.flourAmount !== undefined ? parseFloat(r.flourAmount) : Number((d * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
+            flDue += (q + ca); flDisp += d; flRem += Math.max(0, (q + ca) - d); flMoney += m; flPaid += (parseFloat(r.flourPaid) || 0);
+        });
+
+        let msg = "📊 *التقرير الشهري الشامل - " + monthName + "*\n\n";
+        msg += "🥖 *أولاً: قسم الخبز*\n";
+        msg += "• إجمالي المنصرف: " + totDisp + " رغيف\n";
+        msg += "• إجمالي المطلوب: " + totDue.toFixed(2) + " ج.م\n";
+        msg += "• إجمالي المحصّل: " + totPaid.toFixed(2) + " ج.م\n";
+        msg += "• متبقي لدى العملاء: " + totDebt.toFixed(2) + " ج.م\n\n";
+        msg += "🌾 *ثانياً: قسم الدقيق*\n";
+        msg += "• إجمالي المستحق: " + flDue + " كجم\n";
+        msg += "• إجمالي المنصرف: " + flDisp + " كجم\n";
+        msg += "• إجمالي المتبقي: " + flRem + " كجم\n";
+        msg += "• المطلوب: " + flMoney.toFixed(2) + " ج.م | المحصّل: " + flPaid.toFixed(2) + " ج.م\n";
+        window.open("https://wa.me" + encodeURIComponent(msg), '_blank');
+    }
+    function renderFlour() {
+        const ym = getMonthKey();
+        const search = document.getElementById('searchInput').value.trim().toLowerCase();
+        const list = appData.clients.flour || [];
+        const price = parseFloat(appData.prices.flour) || 0;
+        const container = document.getElementById('clientsList');
+        container.innerHTML = '';
+
+        document.getElementById('daySummaryBox').style.display = 'none';
+        document.getElementById('filterPills').innerHTML = '';
+
+        let totQuota = 0, totDisp = 0, totRem = 0, shown = 0;
+
+        list.forEach(function(c, idx) {
+            const rec = getRecord('flour', c.id, ym);
+            const quota = rec.flourQuota !== undefined ? parseFloat(rec.flourQuota) : (parseFloat(c.members) || 0);
+            const carry = getFlourPrevCarry(c.id, ym, 0);
+            const totalDue = quota + carry;
+            const dispensed = parseFloat(rec.flourDispensed) || 0;
+            const remaining = Math.max(0, totalDue - dispensed);
+            const money = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : Number((dispensed * price).toFixed(2));
+            const paid = parseFloat(rec.flourPaid) || 0;
+            const unpaid = Math.max(0, Number((money - paid).toFixed(2)));
+            const delivDate = rec.flourDeliveryDate || document.getElementById('workDate').value || todayStr;
+            const isComplete = remaining <= 0 && totalDue > 0;
+
+            totQuota += totalDue; totDisp += dispensed; totRem += remaining;
+            if (!c.name.toLowerCase().includes(search)) return;
+            shown++;
+
+            const borderCol = isComplete ? '#16a34a' : '#eab308';
+            const badgeBg = isComplete ? '#dcfce7' : '#fef9c3';
+            const badgeCol = isComplete ? '#15803d' : '#a16207';
+            const badgeTxt = isComplete ? 'مكتمل' : 'متبقي';
+            const remCol = remaining === 0 ? '#16a34a' : '#d97706';
+            const unpaidBg = unpaid > 0 ? '#fef2f2' : '#f8fafc';
+            const unpaidBorder = unpaid > 0 ? '#fecaca' : '#e2e8f0';
+            const unpaidTitleCol = unpaid > 0 ? '#dc2626' : '#64748b';
+            const unpaidValCol = unpaid > 0 ? '#dc2626' : '#16a34a';
+            const unpaidTxt = unpaid > 0 ? (unpaid + ' ج.م') : 'خالص ✅';
+
+            container.innerHTML +=
+                '<div class="card person-card" style="border-right: 5px solid ' + borderCol + ';">' +
+                    '<div class="p-head">' +
+                        '<div class="p-title"><span class="badge" style="background:#1e3a8a; color:#fff;">' + (idx + 1) + '</span><span>' + c.name + '</span></div>' +
+                        '<div style="display:flex; gap:6px; align-items:center;"><span class="badge" style="background:' + badgeBg + '; color:' + badgeCol + '; font-size:0.78rem; padding:4px 10px;">' + badgeTxt + '</span><button class="btn-x" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">✕</button></div>' +
+                    '</div>' +
+                    '<div class="info-grid" style="margin-top:8px;">' +
+                        '<div class="info-cell"><span>الحصة (كجم)</span><input type="number" step="0.5" value="' + quota + '" onchange="updateFlourField(\'' + c.id + '\',\'flourQuota\',this.value)"></div>' +
+                        '<div class="info-cell"><span>ترحيل سابق</span><input type="number" step="0.5" value="' + carry + '" onchange="updateFlourField(\'' + c.id + '\',\'flourCarryManual\',this.value)"></div>' +
+                        '<div class="info-cell"><span>إجمالي المستحق</span><strong style="font-size:0.95rem;">' + totalDue + ' كجم</strong></div>' +
+                        '<div class="info-cell"><span>المنصرف (كجم)</span><input type="number" step="0.5" value="' + dispensed + '" style="border:1.5px solid #1e3a8a;" onchange="updateFlourField(\'' + c.id + '\',\'flourDispensed\',this.value)"></div>' +
+                        '<div class="info-cell"><span>المتبقي للترحيل</span><strong style="font-size:0.95rem; color:' + remCol + ';">' + remaining + ' كجم</strong></div>' +
+                        '<div class="info-cell"><span>المطلوب (ج.م)</span><input type="number" step="0.5" value="' + money + '" style="color:#1e3a8a; font-weight:bold;" onchange="updateFlourField(\'' + c.id + '\',\'flourAmount\',this.value)"></div>' +
+                        '<div class="info-cell" style="background:#f0fdf4; border-color:#bbf7d0;"><span style="color:#15803d;">💵 المدفوع (ج.م)</span><input type="number" step="0.5" value="' + paid + '" style="border:1.5px solid #16a34a; color:#15803d; font-weight:bold;" onchange="updateFlourField(\'' + c.id + '\',\'flourPaid\',this.value)"></div>' +
+                        '<div class="info-cell" style="background:' + unpaidBg + '; border-color:' + unpaidBorder + ';"><span style="color:' + unpaidTitleCol + ';">⚠️ المتبقي عليه</span><strong style="font-size:0.95rem; color:' + unpaidValCol + ';">' + unpaidTxt + '</strong></div>' +
+                        '<div class="info-cell" style="display:flex; flex-direction:column; justify-content:center;"><button class="btn-full-pay" style="padding:6px 4px; font-size:0.72rem; width:100%;" onclick="updateFlourField(\'' + c.id + '\',\'flourPaid\',' + money + ')">✓ سداد الكل</button></div>' +
+                    '</div>' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:8px; border-top:1px solid #eee; font-size:0.78rem; flex-wrap:wrap; gap:6px;">' +
+                        '<span style="font-weight:bold; color:#1e3a8a;">📅 التسليم: (' + formatDayName(delivDate) + ')</span>' +
+                        '<div style="display:flex; gap:6px; align-items:center;"><input type="date" value="' + delivDate + '" style="padding:3px 6px; border:1px solid #cbd5e1; border-radius:6px;" onchange="updateFlourDate(\'' + c.id + '\',this.value)"><button class="btn-wa" onclick="sendFlourWhatsApp(\'' + c.id + '\')">📲 واتساب</button></div>' +
+                    '</div>' +
+                '</div>';
+        });
+
+        document.getElementById('emptyMsg').style.display = shown === 0 ? 'block' : 'none';
+        document.getElementById('statsArea').innerHTML =
+            '<div class="stat-box"><div class="stat-title">إجمالي المستحق</div><div class="stat-val">' + totQuota + ' كجم</div></div>' +
+            '<div class="stat-box orange"><div class="stat-title">المنصرف</div><div class="stat-val">' + totDisp + ' كجم</div></div>' +
+            '<div class="stat-box green"><div class="stat-title">المتبقي</div><div class="stat-val">' + totRem + ' كجم</div></div>';
+    }
+    function render() {
+        const workDateEl = document.getElementById('workDate');
+        if (!workDateEl.value) workDateEl.value = todayStr;
+        const dateVal = workDateEl.value;
+        document.getElementById('dayNameBadge').innerText = formatDayName(dateVal);
+
+        if (activeTab === 'flour') {
+            renderFlour();
+            return;
+        }
+
+        document.getElementById('daySummaryBox').style.display = 'flex';
+        const ym = getMonthKey();
+        const search = document.getElementById('searchInput').value.trim().toLowerCase();
+        const list = appData.clients[activeTab] || [];
+        const container = document.getElementById('clientsList');
+        container.innerHTML = '';
+
+        let dayTot = 0, daySup = 0, dayFre = 0;
+        let totDispensed = 0, totRem = 0, totDue = 0, totPaid = 0, totDebt = 0, totCredit = 0;
+        let cntSup = 0, cntFre = 0, cntUnserved = 0, shown = 0;
+
+        list.forEach(function(c, idx) {
+            const rec = getRecord(activeTab, c.id, ym);
+            const f = calcFinancials(c, rec, ym);
+            const servedToday = rec.logs.some(function(l) { return l.date === dateVal; });
+            const todayAmt = rec.logs.filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+
+            dayTot += todayAmt;
+            if (c.type === 'support') { cntSup++; daySup += todayAmt; }
+            else { cntFre++; dayFre += todayAmt; }
+            if (!servedToday) cntUnserved++;
+
+            totDispensed += f.dispensed;
+            totRem += f.remaining;
+            totDue += Math.max(0, f.netRequired);
+            totPaid += f.paidThisMonth;
+            if (f.balance > 0) totDebt += f.balance;
+            if (f.balance < 0) totCredit += Math.abs(f.balance);
+
+            if (!c.name.toLowerCase().includes(search)) return;
+            if (currentFilter === 'unserved' && servedToday) return;
+            if (currentFilter === 'support' && c.type !== 'support') return;
+            if (currentFilter === 'free' && c.type !== 'free') return;
+            shown++;
+
+            const dailyStep = c.type === 'support' ? ((parseInt(c.members) || 1) * 5) : 5;
+            const isFullyPaid = Math.abs(f.balance) <= 0.01 && f.dispensed > 0;
+            const hasClientEntitlement = f.clientEntitlementNet > 0.01;
+
+            const logsHtml = rec.logs.map(function(l) {
+                return '<div class="log-row"><span>(' + formatDayName(l.date) + ') <b>' + l.amount + ' رغيف</b></span><div style="display:flex; gap:4px; align-items:center;"><input type="date" class="log-date-edit" value="' + l.date + '" onchange="editLogDate(\'' + c.id + '\',\'' + l.id + '\',this.value)"><button class="btn-del-log" onclick="deleteLog(\'' + c.id + '\',\'' + l.id + '\')">✕</button></div></div>';
+            }).join('');
+
+            const payLogsHtml = rec.paymentLogs.map(function(p) {
+                return '<div class="log-row"><span>💵 (' + formatDayName(p.date) + ') <b style="color:#15803d;">' + p.amount.toFixed(2) + ' ج.م</b></span><div style="display:flex; gap:4px; align-items:center;"><input type="date" class="log-date-edit" value="' + p.date + '" onchange="editPayLogDate(\'' + c.id + '\',\'' + p.id + '\',this.value)"><button class="btn-del-log" onclick="deletePayLog(\'' + c.id + '\',\'' + p.id + '\')">✕</button></div></div>';
+            }).join('');
+
+            const refundLogsHtml = rec.refundLogs.map(function(r) {
+                return '<div class="log-row"><span>💸 (' + formatDayName(r.date) + ') <b style="color:#0284c7;">' + r.amount.toFixed(2) + ' ج.م</b></span><div style="display:flex; gap:4px; align-items:center;"><input type="date" class="log-date-edit" value="' + r.date + '" onchange="editRefundLogDate(\'' + c.id + '\',\'' + r.id + '\',this.value)"><button class="btn-del-log" onclick="deleteRefundLog(\'' + c.id + '\',\'' + r.id + '\')">✕</button></div></div>';
+            }).join('');
+
+            const cardCls = 'card person-card' + (isFullyPaid ? ' fully-paid-card' : '') + (c.type === 'free' ? ' free-type' : '');
+            const badgeHtml = c.type === 'support'
+                ? '<span class="badge ' + (f.remaining >= 0 ? 'badge-rem' : 'badge-debt') + '">متبقي ' + f.remaining + '</span>'
+                : '<span class="badge badge-free">حر</span>';
+            const supportGridHtml = c.type === 'support'
+                ? '<div class="info-grid"><div class="info-cell"><span>الأفراد</span><input type="number" value="' + c.members + '" onchange="updateMemberCount(\'' + c.id + '\',this.value)"></div><div class="info-cell"><span>الحصة</span><strong>' + f.quota + '</strong></div><div class="info-cell"><span>ترحيل سابق</span><strong style="color:' + (f.prevCarry > 0 ? '#0284c7' : '#333') + '">' + f.prevCarry + '</strong></div><div class="info-cell"><span>المنصرف</span><strong>' + f.dispensed + '</strong></div><div class="info-cell"><span>زيادة إضافية</span><strong style="color:' + (f.extraLoaves > 0 ? '#d97706' : '#333') + '">' + f.extraLoaves + '</strong></div><div class="info-cell"><span>المتبقي</span><strong style="color:' + (f.remaining === 0 ? '#16a34a' : '#d97706') + '">' + f.remaining + '</strong></div></div>'
+                : '';
+            const convertBarHtml = (c.type === 'support' && f.remaining > 0)
+                ? '<div style="background:#fefce8; border:1px solid #fde047; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;"><span style="color:#854d0e; font-weight:bold;">🌾 يعادل دقيق: ' + (f.remaining / 15).toFixed(2) + ' كجم</span><button type="button" class="btn-mini" style="background:#ca8a04; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="convertBreadToFlour(\'' + c.id + '\')">🔄 تحويل لدقيق</button></div>'
+                : '';
+            const debtBannerHtml = (rec.prevDebt !== null && rec.prevDebt > 0)
+                ? '<div class="debt-banner"><span>⚠️ متأخرات سابقة: <b>' + rec.prevDebt.toFixed(2) + ' ج.م</b></span><button class="btn-mini" style="background:#fff; color:#dc2626; border:1px solid #fca5a5;" onclick="clearPrevDebt(\'' + c.id + '\')">مسح</button></div>'
+                : '';
+            const creditBannerHtml = (rec.prevCredit !== null && rec.prevCredit > 0)
+                ? '<div class="credit-banner"><span>💎 رصيد دائن سابق: <b>' + rec.prevCredit.toFixed(2) + ' ج.م</b></span><button class="btn-mini" style="background:#fff; color:#15803d; border:1px solid #86efac;" onclick="clearPrevCredit(\'' + c.id + '\')">مسح</button></div>'
+                : '';
+            const calcSupportHtml = c.type === 'support'
+                ? '<span>دعم: <b>' + f.supportLoaves + ' × ' + appData.prices.support + ' = ' + f.supportCost.toFixed(2) + '</b></span>'
+                : '';
+            const netLabel = f.netRequired >= 0 ? 'المطلوب' : 'له رصيد';
+            const netVal = Math.abs(f.netRequired).toFixed(2);
+            const balStyle = f.balance > 0.01 ? 'color:#dc2626; font-weight:bold;' : (f.balance < -0.01 ? 'color:#15803d; font-weight:bold;' : 'color:#666;');
+            const balText = f.balance > 0.01 ? ('باقي عليه: ' + f.balance.toFixed(2) + ' ج.م') : (f.balance < -0.01 ? ('له رصيد: ' + Math.abs(f.balance).toFixed(2) + ' ج.م') : 'خالص ✅');
+            const refundSectionHtml = hasClientEntitlement
+                ? '<div class="refund-box"><div class="refund-title"><span>💎 مستحقات للعميل (رصيد/فرق): <b>' + f.clientEntitlementNet.toFixed(2) + ' ج.م</b></span><span style="color:#0284c7; font-weight:bold;">ردّد له: ' + f.refunded.toFixed(2) + ' ج.م</span></div><div class="pay-row"><input type="number" step="0.5" id="ref_' + c.id + '" placeholder="مبلغ تم رده للعميل"><button class="btn-pay" style="background:#0284c7;" onclick="addRefundLog(\'' + c.id + '\')">+ رد مبلغ</button><button class="btn-full-pay" style="background:#0369a1;" onclick="refundFullToClient(\'' + c.id + '\',' + f.clientEntitlementNet + ')">✓ رد الكل</button></div>' + (refundLogsHtml ? '<div style="margin-top:6px;">' + refundLogsHtml + '</div>' : '') + '</div>'
+                : '';
+
+            container.innerHTML +=
+                '<div class="' + cardCls + '">' +
+                    '<div class="p-head">' +
+                        '<div class="p-title"><span class="badge badge-num">' + (idx + 1) + '</span><span>' + c.name + '</span>' + badgeHtml + '</div>' +
+                        '<div style="display:flex; gap:5px; align-items:center;"><button class="btn-wa" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button><button class="btn-x" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">✕</button></div>' +
+                    '</div>' +
+                    '<div class="dispense-row">' +
+                        '<input type="number" id="inp_' + c.id + '" value="' + dailyStep + '">' +
+                        '<button class="btn-quick" onclick="dispense(\'' + c.id + '\')">✓ صرف (+' + dailyStep + ')</button>' +
+                    '</div>' +
+                      (function() {
+                        const savedF = (window.flexDates && window.flexDates[c.id]) || { ym: ym, day: dateVal.slice(8, 10) };
+                        let mOpts = '';
+                        for (let i = 0; i < 12; i++) {
+                            const dObj = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                            const yStr = dObj.getFullYear() + '-' + String(dObj.getMonth() + 1).padStart(2, '0');
+                            const lbl = MONTHS_AR[dObj.getMonth()] + ' ' + dObj.getFullYear();
+                            mOpts += '<option value="' + yStr + '"' + (savedF.ym === yStr ? ' selected' : '') + '>' + lbl + '</option>';
+                        }
+                        let dOpts = '';
+                        for (let d = 1; d <= 31; d++) {
+                            const dStr = String(d).padStart(2, '0');
+                            dOpts += '<option value="' + dStr + '"' + (savedF.day === dStr ? ' selected' : '') + '>' + d + '</option>';
+                        }
+                        return '<div style="display:flex; gap:4px; margin-bottom:8px; background:#f0f9ff; border:1px solid #bae6fd; padding:6px; border-radius:8px; align-items:center;">' +
+                            '<select id="flex_ym_' + c.id + '" style="flex:1.4; padding:5px; font-size:0.75rem;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:this.value, day:document.getElementById(\'flex_day_' + c.id + '\').value};">' + mOpts + '</select>' +
+                            '<select id="flex_day_' + c.id + '" style="flex:0.7; padding:5px; font-size:0.75rem;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:document.getElementById(\'flex_ym_' + c.id + '\').value, day:this.value};">' + dOpts + '</select>' +
+                            '<input type="number" id="flex_amt_' + c.id + '" placeholder="الكمية" style="flex:0.9; padding:5px; font-size:0.78rem; text-align:center;">' +
+                            '<button type="button" style="flex:1; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.74rem; font-weight:bold; cursor:pointer;" onclick="flexibleDispense(\'' + c.id + '\')">+ صرف مرن</button>' +
+                        '</div>';
+                    })() +          
+                    '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
+                    '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
+                    supportGridHtml +
+                    convertBarHtml +   
+            '<div style="background:' + (rec.settled ? '#dcfce7' : '#f1f5f9') + '; border:1px solid ' + (rec.settled ? '#86efac' : '#cbd5e1') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">' +
+                        '<span style="font-weight:bold; color:' + (rec.settled ? '#15803d' : '#475569') + ';">' + (rec.settled ? '✅ الشهر مُصفّى (مُغلق ولا يُرحّل)' : '📊 حالة الشهر: تراكمي للشهر التالي') + '</span>' +
+                        '<button type="button" class="btn-mini" style="background:' + (rec.settled ? '#64748b' : '#0f766e') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="toggleSettleMonth(\'' + c.id + '\')">' + (rec.settled ? '🔓 إلغاء التصفية' : '🔒 تصفية الشهر') + '</button>' +
+                    '</div>' +
+
+                    '<div class="finance-panel">' +
+                        '<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + f.extraLoaves + ' × ' + appData.prices.free + ' = ' + f.extraCost.toFixed(2) + '</b></span></div>' +
+                        debtBannerHtml +
+                        creditBannerHtml +
+                        '<div class="money-summary">' +
+                            '<div class="m-box"><span>سحبه</span><b>' + f.monthCost.toFixed(2) + '</b></div>' +
+                            '<div class="m-box"><span>' + netLabel + '</span><b style="color:var(--primary)">' + netVal + '</b></div>' +
+                            '<div class="m-box"><span>سدده</span><b style="color:#16a34a">' + f.paidThisMonth.toFixed(2) + '</b></div>' +
+                        '</div>' +
+                        '<div style="text-align:center; font-size:0.8rem; margin-bottom:6px; ' + balStyle + '">' + balText + '</div>' +
+                        '<div class="pay-row">' +
+                            '<input type="number" step="0.5" id="pay_' + c.id + '" placeholder="مبلغ سدده العميل">' +
+                            '<button class="btn-pay" onclick="addPayLog(\'' + c.id + '\')">+ سداد</button>' +
+                            '<button class="btn-full-pay" onclick="payFullMonth(\'' + c.id + '\',' + f.balance + ')">✓ سداد الكل</button>' +
+                        '</div>' +
+                        refundSectionHtml +
+                        '<button class="log-btn" style="background:#ede9fe; border-color:#c4b5fd; color:#4c1d95; margin-top:6px;" onclick="var el=document.getElementById(\'plg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">💵 سجل الدفعات (' + rec.paymentLogs.length + ')</button>' +
+                        '<div class="logs-box" id="plg_' + c.id + '">' + (payLogsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد دفعات مسجلة</div>') + '</div>' +
+                        '<div style="font-size:0.72rem; font-weight:bold; margin-top:6px; color:#6b7280;">📝 ملاحظات كشف الحساب:</div>' +
+                        '<div class="notes-area"><input type="text" id="note_' + c.id + '" value="' + (rec.notes || '') + '" placeholder="اكتب ملاحظة للعميل..."><button class="btn-save-note" onclick="saveNote(\'' + c.id + '\')">حفظ</button></div>' +
+                    '</div>' +
+                '</div>';
+        });
+
+        document.getElementById('emptyMsg').style.display = shown === 0 ? 'block' : 'none';
+        document.getElementById('daySummary').innerText = dayTot + ' رغيف (دعم: ' + daySup + ' | حر: ' + dayFre + ')';
+        const statsEl = document.getElementById('statsArea');
+        statsEl.innerHTML = activeTab === 'daily'
+            ? '<div class="stat-box"><div class="stat-title">المصروف بالشهر</div><div class="stat-val">' + totDispensed + '</div></div><div class="stat-box green"><div class="stat-title">المتبقي</div><div class="stat-val">' + totRem + '</div></div>'
+            : '<div class="stat-box"><div class="stat-title">المطلوب</div><div class="stat-val">' + totDue.toFixed(0) + '</div></div><div class="stat-box green"><div class="stat-title">المحصّل</div><div class="stat-val">' + totPaid.toFixed(0) + '</div></div><div class="stat-box red"><div class="stat-title">متبقي لنا</div><div class="stat-val">' + totDebt.toFixed(0) + '</div></div><div class="stat-box blue"><div class="stat-title">رصيد لهم</div><div class="stat-val">' + totCredit.toFixed(0) + '</div></div>';
+
+        document.getElementById('filterPills').innerHTML =
+            '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
+            '<div class="pill ' + (currentFilter === 'unserved' ? 'active' : '') + '" onclick="setFilter(\'unserved\')">⏳ لم يصرف اليوم (' + cntUnserved + ')</div>' +
+            '<div class="pill ' + (currentFilter === 'support' ? 'active' : '') + '" onclick="setFilter(\'support\')">دعم (' + cntSup + ')</div>' +
+            '<div class="pill ' + (currentFilter === 'free' ? 'active' : '') + '" onclick="setFilter(\'free\')">حر (' + cntFre + ')</div>';
+    }
+    let isSyncing = false;
+    let pendingPush = false;
+    let pendingForce = false;
+
+    function mergeLogsById(localArr, remoteArr) {
+        const map = {};
+        (localArr || []).forEach(function(item) { if (item && item.id) map[item.id] = item; });
+        (remoteArr || []).forEach(function(item) { if (item && item.id) map[item.id] = item; });
+        return Object.values(map).sort(function(a, b) {
+            return String(b.id).localeCompare(String(a.id));
+        });
+    }
+
+    function mergeData(local, remote) {
+        if (!remote) return local;
+        if (!local) return remote;
+        const out = JSON.parse(JSON.stringify(local));
+        const delSet = new Set([].concat(local.deletedIds || [], remote.deletedIds || []));
+        out.deletedIds = Array.from(delSet);
+
+        ['daily', 'monthly', 'flour'].forEach(function(tab) {
+            const map = {};
+            (local.clients && local.clients[tab] ? local.clients[tab] : []).forEach(function(c) {
+                if (!delSet.has(c.id)) map[c.id] = c;
+            });
+            (remote.clients && remote.clients[tab] ? remote.clients[tab] : []).forEach(function(c) {
+                if (!delSet.has(c.id)) {
+                    // الاحتفاظ ببيانات العميل الأحدث تعديلاً أو دمجها
+                    map[c.id] = Object.assign({}, map[c.id] || {}, c);
+                }
+            });
+            out.clients[tab] = Object.values(map);
+        });
+
+        out.records = {};
+        const allKeys = new Set([].concat(Object.keys(local.records || {}), Object.keys(remote.records || {})));
+        allKeys.forEach(function(k) {
+            // تجاهل وحذف سجلات أي عميل تم حذفه نهائياً
+            let isDeletedClient = false;
+            delSet.forEach(function(delId) {
+                if (k.indexOf('_' + delId + '_') !== -1) isDeletedClient = true;
+            });
+            if (isDeletedClient) return;
+
+            const lr = local.records ? local.records[k] : null;
+            const rr = remote.records ? remote.records[k] : null;
+            if (!lr) { out.records[k] = rr; return; }
+            if (!rr) { out.records[k] = lr; return; }
+
+            // دمج ذكي: نأخذ الإعدادات الأحدث، ولكن ندمج قوائم الصرف والدفعات والمرتجعات حتى لا يضيع أي إدخال من أي جهاز
+            const newer = (rr.updatedAt || 0) >= (lr.updatedAt || 0) ? rr : lr;
+            const mergedRec = JSON.parse(JSON.stringify(newer));
+            mergedRec.logs = mergeLogsById(lr.logs, rr.logs);
+            mergedRec.paymentLogs = mergeLogsById(lr.paymentLogs, rr.paymentLogs);
+            mergedRec.refundLogs = mergeLogsById(lr.refundLogs, rr.refundLogs);
+            mergedRec.updatedAt = Math.max(lr.updatedAt || 0, rr.updatedAt || 0);
+            out.records[k] = mergedRec;
+        });
+
+        if ((remote.updatedAt || 0) > (local.updatedAt || 0)) {
+            if (remote.prices) out.prices = remote.prices;
+            if (remote.pin) out.pin = remote.pin;
+        }
+        return out;
+    }
+
+    async function saveAll(forceOverwrite) {
+        appData.updatedAt = Date.now();
+        localStorage.setItem(DB_KEY, JSON.stringify(appData));
+        render();
+        if (!roomCode) return;
+
+        // طابور منع تداخل الطلبات عند النقر السريع
+        if (isSyncing) {
+            pendingPush = true;
+            if (forceOverwrite) pendingForce = true;
+            return;
+        }
+
+        isSyncing = true;
+        const btn = document.getElementById('syncBtn');
+        const txt = document.getElementById('syncText');
+        if (txt) txt.innerText = '⏳ مزامنة...';
+
+        try {
+            if (!forceOverwrite) {
+                const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
+                if (res.ok) {
+                    const remote = await res.json();
+                    if (remote) {
+                        appData = mergeData(appData, remote);
+                        localStorage.setItem(DB_KEY, JSON.stringify(appData));
+                        render();
+                    }
+                }
+            }
+            const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(appData)
+            });
+            if (!putRes.ok) throw new Error('Sync Failed');
+
+            if (txt) txt.innerText = '🟢 ' + roomCode;
+            if (btn) btn.className = 'top-btn sync-online';
+        } catch (e) {
+            if (txt) txt.innerText = '🟠 محفوظ محلياً';
+            if (btn) btn.className = 'top-btn sync-offline';
+        } finally {
+            isSyncing = false;
+            if (pendingPush) {
+                const nextForce = pendingForce;
+                pendingPush = false;
+                pendingForce = false;
+                saveAll(nextForce);
+            }
+        }
+    }
+
+    async function pullCloud() {
+        if (!roomCode || isSyncing) return;
+        isSyncing = true;
+        try {
+            const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
+            if (!res.ok) throw new Error();
+            const remote = await res.json();
+            if (remote) {
+                const merged = mergeData(appData, remote);
+                if (JSON.stringify(merged) !== JSON.stringify(appData)) {
+                    appData = merged;
+                    localStorage.setItem(DB_KEY, JSON.stringify(appData));
+                    document.getElementById('pSupport').value = appData.prices.support;
+                    document.getElementById('pFree').value = appData.prices.free;
+                    document.getElementById('pFlour').value = appData.prices.flour || 2.5;
+                    render();
+                }
+            }
+            document.getElementById('syncText').innerText = '🟢 ' + roomCode;
+            document.getElementById('syncBtn').className = 'top-btn sync-online';
+        } catch (e) {
+            document.getElementById('syncText').innerText = '🟠 غير متصل';
+            document.getElementById('syncBtn').className = 'top-btn sync-offline';
+        } finally {
+            isSyncing = false;
+        }
+    }
+
+    function openSyncModal() {
+        document.getElementById('roomCodeInput').value = roomCode;
+        document.getElementById('syncModal').style.display = 'flex';
+    }
+
+    function connectRoom() {
+        const code = document.getElementById('roomCodeInput').value.trim();
+        if (!code) return alert('أدخل كود الغرفة أولاً');
+        roomCode = code;
+        localStorage.setItem(ROOM_KEY, roomCode);
+        closeModal('syncModal');
+        pullCloud();
+    }
+
+    function disconnectRoom() {
+        roomCode = '';
+        localStorage.removeItem(ROOM_KEY);
+        document.getElementById('syncText').innerText = '📡 ربط';
+        document.getElementById('syncBtn').className = 'top-btn';
+        closeModal('syncModal');
+    }
+
+    function openPinModal() {
+        pendingAction = 'changePin';
+        document.getElementById('pinModalTitle').innerText = '🔒 تغيير الرقم السري';
+        document.getElementById('pinModalDesc').innerText = 'أدخل الرقم السري الجديد:';
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinModal').style.display = 'flex';
+    }
+
+    function requestPin(action, targetId) {
+        pendingAction = action;
+        pendingTargetId = targetId;
+        document.getElementById('pinModalTitle').innerText = '🔒 تأكيد الحذف';
+        document.getElementById('pinModalDesc').innerText = 'أدخل الرقم السري لحذف العميل (الافتراضي 0000):';
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinModal').style.display = 'flex';
+    }
+
+    function submitPin() {
+        const val = document.getElementById('pinInput').value.trim();
+        if (pendingAction === 'changePin') {
+            if (!val) return alert('أدخل رقمًا سريًا');
+            appData.pin = val;
+            saveAll();
+            closeModal('pinModal');
+            alert('✓ تم تحديث الرقم السري');
+            return;
+        }
+        if (val !== (appData.pin || '0000')) {
+            return alert('❌ الرقم السري غير صحيح');
+        }
+        if (pendingAction === 'deleteClient' && pendingTargetId) {
+            const targetId = pendingTargetId;
+
+            // 1. حذف العميل من التبويب الحالي (ومن جميع التبويبات إن وجد)
+            ['daily', 'monthly', 'flour'].forEach(function(tabKey) {
+                if (appData.clients[tabKey]) {
+                    appData.clients[tabKey] = appData.clients[tabKey].filter(function(c) {
+                        return c.id !== targetId;
+                    });
+                }
+            });
+
+            // 2. حذف جميع السجلات والبيانات المرتبطة بهذا العميل نهائياً
+            if (appData.records) {
+                Object.keys(appData.records).forEach(function(recKey) {
+                    if (recKey.indexOf('_' + targetId + '_') !== -1) {
+                        delete appData.records[recKey];
+                    }
+                });
+            }
+
+            // 3. تسجيل المعرف في قائمة المحذوفات لمنع عودته من السحابة
+            if (!appData.deletedIds) appData.deletedIds = [];
+            if (appData.deletedIds.indexOf(targetId) === -1) {
+                appData.deletedIds.push(targetId);
+            }
+
+            // 4. تصفير المتغيرات المؤقتة وحفظ وتحديث الشاشة فوراً
+            pendingAction = null;
+            pendingTargetId = null;
+            saveAll(true);
+            if (typeof render === 'function') render();
+        }
+        closeModal('pinModal');
+    }
+
+    async function exportData() {
+        const jsonStr = JSON.stringify(appData, null, 2);
+        const fileName = 'نسخة_الخبز_' + getMonthKey() + '.json';
+
+        // 1. محاولة مشاركة الملف مباشرة (تعمل داخل تطبيقات APK الحديثة)
+        try {
+            const file = new File([jsonStr], fileName, { type: 'application/json' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                    files: [file],
+                    title: 'نسخة احتياطية - إدارة المخبز'
+                });
+                return;
+            }
+        } catch (err) {}
+
+        // 2. محاولة التحميل التقليدية (للمتصفحات)
+        try {
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        } catch (e) {}
+
+        // 3. فتح نافذة النص الاحتياطي ونسخ البيانات للحافظة كضمان إضافي داخل APK
+        try {
+            if (navigator.clipboard) await navigator.clipboard.writeText(jsonStr);
+        } catch (e) {}
+        if (typeof openTextBackup === 'function') {
+            openTextBackup();
+            alert('✓ تم فتح النسخة الاحتياطية ونسخها! احفظ النص في مكان آمن.');
+        }
+    }
+  function importData(e) {
+  const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            try {
+                const parsed = JSON.parse(ev.target.result);
+                if (parsed && parsed.clients) {
+                    appData = parsed;
+                    if (!appData.clients.flour) appData.clients.flour = [];
+                    saveAll(true);
+                    alert('✓ تم استيراد البيانات بنجاح');
+                }
+            } catch (err) { alert('❌ ملف غير صالح'); }
+        };
+        reader.readAsText(file);
+    }
+
+    function openTextBackup() {
+        document.getElementById('textBackupArea').value = JSON.stringify(appData);
+        document.getElementById('textBackupModal').style.display = 'flex';
+    }
+
+    function copyTextBackup() {
+        const ta = document.getElementById('textBackupArea');
+        ta.select();
+        document.execCommand('copy');
+        alert('✓ تم نسخ النص الاحتياطي بالكامل');
+    }
+
+    function restoreTextBackup() {
+        const raw = document.getElementById('textBackupArea').value.trim();
+        if (!raw) return alert('⚠️ الصق النص الاحتياطي أولاً');
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.clients) {
+                if (!parsed.clients.flour) parsed.clients.flour = [];
+                appData = parsed;
+                saveAll(true);
+                closeModal('textBackupModal');
+                alert('✓ تم استعادة جميع البيانات بنجاح');
+            } else { alert('❌ النص لا يحتوي على بيانات صالحة'); }
+        } catch (e) { alert('❌ خطأ في قراءة النص: تأكد من نسخه بالكامل دون نقص'); }
+    }
+
+    document.getElementById('workDate').value = todayStr;
+    document.getElementById('pSupport').value = appData.prices.support;
+    document.getElementById('pFree').value = appData.prices.free;
+    document.getElementById('pFlour').value = appData.prices.flour || 2.5;
+    if (roomCode) {
+        document.getElementById('syncText').innerText = '🟢 ' + roomCode;
+        document.getElementById('syncBtn').className = 'top-btn sync-online';
+        pullCloud();
+        setInterval(pullCloud, 15000);
+    }
+    render();
+      function shareAppLink() {
+        const appUrl = window.location.href.startsWith('http') ? window.location.href : 'تطبيق رغيفنا لإدارة الخبز والدقيق';
+        const msg = '🥖 *نظام رغيفنا لإدارة الخبز والدقيق*\n' +
+                    'أفضل تطبيق لحساب حصص الخبز، الترحيل الشهري، وتوزيع الدقيق والمدفوعات مع المزامنة السحابية.\n\n' +
+                    '🔗 رابط الاستخدام المباشر:\n' + appUrl + '\n\n' +
+                    'تصميم وتطوير: Elsayed Tharwat';
+        window.open('https://wa.me' + encodeURIComponent(msg), '_blank');
+    }
+</script>
+ <!-- شريط حقوق الملكية والشعار الخاص -->
+<footer style="margin: 24px auto 10px; max-width: 650px; padding: 14px 12px; text-align: center; background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; border-radius: 14px; box-shadow: 0 2px 6px rgba(120, 53, 15, 0.08);">
+    <div style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px;">
+        <!-- لوجو مدمج SVG -->
+<svg width="78" height="78" viewBox="0 0 140 140" fill="none" xmlns="http://w3.org">
+    <defs>
+        <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#b45309"/>
+            <stop offset="50%" stop-color="#fbbf24"/>
+            <stop offset="100%" stop-color="#b45309"/>
+        </linearGradient>
+    </defs>
+    <!-- الدائرة الرئيسية -->
+    <circle cx="70" cy="65" r="52" fill="#451a03" stroke="#d97706" stroke-width="3.5"/>
+    <circle cx="70" cy="65" r="46" fill="#78350f"/>
+    <!-- الرغيف -->
+    <ellipse cx="62" cy="54" rx="28" ry="18" transform="rotate(-32 62 54)" fill="#b45309" stroke="#fef3c7" stroke-width="2"/>
+    <path d="M47 54L56 63M57 45L66 54M67 37L76 46" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+    <!-- السنبلة الذهبية -->
+    <path d="M52 86C68 82 86 66 95 45" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="74" cy="75" rx="4" ry="7.5" transform="rotate(45 74 75)" fill="#f59e0b"/>
+    <ellipse cx="83" cy="65" rx="4" ry="7.5" transform="rotate(45 83 65)" fill="#f59e0b"/>
+    <ellipse cx="91" cy="54" rx="4" ry="7.5" transform="rotate(45 91 54)" fill="#f59e0b"/>
+    <!-- شريط الاسم الذهبي -->
+    <path d="M12 96 Q70 86 128 96 L122 116 Q70 106 18 116 Z" fill="url(#ribbonGrad)" stroke="#451a03" stroke-width="2.5" stroke-linejoin="round"/>
+    <text x="70" y="108" text-anchor="middle" fill="#451a03" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" letter-spacing="0.3">Elsayed Tharwat</text>
+</svg>
+      <div style="text-align: right;">
+            <div style="font-size: 0.72rem; color: #92400e; font-weight: bold;">تصميم وتطوير النظام</div>
+            <div style="font-size: 1.05rem; font-weight: 900; color: #78350f; letter-spacing: 0.5px; font-family: sans-serif;">Elsayed Tharwat</div>
+        </div>
+    </div>
+    <div style="font-size: 0.74rem; color: #78350f; border-top: 1px dashed #fcd34d; padding-top: 6px; margin-top: 4px; font-weight: bold;">
+        جميع الحقوق محفوظة © 2026 — نظام إدارة الخبز والدقيق
+    </div>
+</footer>
+</body>
+</html>
