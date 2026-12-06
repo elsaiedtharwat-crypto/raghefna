@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>نظام إدارة الخبز والدقيق</title>
-    <link rel="icon" type="image/svg+xml" href="...">
+<title>دفتر المخبز - إدارة الخبز والدقيق</title>
+  <link rel="icon" type="image/svg+xml" href="...">
     <link rel="apple-touch-icon" href="...">
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#78350f">
@@ -33,10 +33,31 @@
         .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
         input, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; background: #fff; }
         .btn-add { width: 100%; background: #15803d; color: #fff; border: none; padding: 10px; border-radius: 8px; font-size: 0.92rem; font-weight: bold; cursor: pointer; }
-        .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
-        .pill { background: #f3f4f6; border: 1px solid #d1d5db; padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: bold; white-space: nowrap; cursor: pointer; }
-        .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.pills { 
+    display: grid; 
+    grid-template-columns: repeat(2, 1fr); 
+    gap: 6px; 
+    margin-top: 8px; 
+}
+.pill { 
+    padding: 6px 2px; 
+    border-radius: 8px; 
+    font-size: 0.64rem; 
+    font-weight: bold; 
+    border: 1px solid #d1d5db; 
+    background: #f9fafb; 
+    color: #374151; 
+    cursor: pointer; 
+    text-align: center;
+    white-space: nowrap;
+}
+.pill.active { 
+    background: #5c2d16 !important; 
+    color: #ffffff !important; 
+    border-color: #5c2d16 !important; 
+}
+
+      .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
         .stat-box { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }
         .stat-title { font-size: 0.72rem; color: #6b7280; }
         .stat-val { font-size: 1.05rem; font-weight: bold; color: var(--primary); margin-top: 2px; }
@@ -44,19 +65,34 @@
         .stat-box.red .stat-val { color: #dc2626; }
         .stat-box.blue .stat-val { color: #0284c7; }
         .stat-box.orange .stat-val { color: #d97706; }
-        .person-card { border-right: 4px solid var(--primary); transition: 0.2s; }
+.person-card { border-right: 4px solid var(--primary); transition: 0.2s; padding: 8px 10px !important; margin-bottom: 6px !important; }
         .person-card.free-type { border-right-color: #0284c7; }
         .person-card.fully-paid-card { background: #f8fafc; opacity: 0.95; }
-        .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
-        .p-title { display: flex; align-items: center; gap: 6px; font-weight: bold; font-size: 0.98rem; flex-wrap: wrap; }
-        .badge { padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: bold; }
-        .badge-num { background: #fef3c7; color: #92400e; }
+        .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 4px; }
+.p-title { 
+    display: flex; 
+    align-items: center; 
+    gap: 5px; 
+    font-weight: bold; 
+    font-size: 0.85rem; 
+    flex-wrap: wrap; 
+    color: #1f2937; 
+}
+.p-title .badge-rem { 
+    flex-basis: auto; 
+}
+.p-title > span:not(.badge) { 
+    flex-basis: calc(100% - 35px); 
+    margin-bottom: 2px;
+}
+      .badge { padding: 2px 6px; border-radius: 5px; font-size: 0.66rem; font-weight: bold; white-space: nowrap; }
+        .badge-num { background: #fef3c7; color: #92400e; font-size: 0.65rem; padding: 1px 5px; }
         .badge-rem { background: #dcfce7; color: #166534; }
         .badge-debt { background: #fee2e2; color: #991b1b; }
         .badge-free { background: #e0f2fe; color: #075985; }
-        .btn-wa { background: #16a34a; color: #fff; border: none; border-radius: 6px; padding: 5px 8px; font-size: 0.74rem; font-weight: bold; cursor: pointer; }
-        .btn-x { background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 5px 8px; font-size: 0.78rem; font-weight: bold; cursor: pointer; }
-        .dispense-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .btn-wa { background: #16a34a; color: #fff; border: none; border-radius: 6px; padding: 4px 6px; font-size: 0.7rem; font-weight: bold; cursor: pointer; }
+        .btn-x { background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 4px 6px; font-size: 0.72rem; font-weight: bold; cursor: pointer; }
+      .dispense-row { display: flex; gap: 8px; margin-bottom: 8px; }
         .dispense-row input { flex: 1; text-align: center; font-weight: bold; font-size: 1rem; }
         .btn-quick { flex: 2; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; }
         .log-btn { width: 100%; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; padding: 6px; border-radius: 6px; font-size: 0.76rem; font-weight: bold; cursor: pointer; margin-bottom: 6px; }
@@ -105,8 +141,8 @@
                     <path d="M20 42C22 31 28 21 36 15" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round"/>
                 </svg>
                 <div>
-                    <h1>نظام إدارة الخبز والدقيق</h1>
-<div class="brand-sub">تصميم: Elsayed Tharwat</div>
+<h1>دفتر المخبز</h1>
+                  <div class="brand-sub">تصميم: Elsayed Tharwat</div>
                 </div>
             </div>
             <button class="top-btn" id="syncBtn" style="width:auto; padding:5px 10px;" onclick="openSyncModal()"><span id="syncText">📡 ربط</span></button>
@@ -126,54 +162,56 @@
 </div>
 
 <div class="container">
-    <div class="card" style="padding:10px;">
-        <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:6px; align-items:end;">
-            <div>
-                <label style="font-size:0.7rem; font-weight:bold; color:#4b5563;">📅 تاريخ العمل:</label>
-                <input type="date" id="workDate" onchange="render()">
+<div class="card" style="padding:8px;">
+        <div style="display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:4px; align-items:end;">
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">📅 التاريخ:</label>
+                <input type="date" id="workDate" onchange="render()" style="width:100%; font-size:0.72rem; padding:4px 2px; height:32px; box-sizing:border-box;">
             </div>
-            <div>
-                <label style="font-size:0.7rem; font-weight:bold; color:#4b5563;">سعر الدعم:</label>
-                <input type="number" step="0.05" id="pSupport" onchange="updatePrices()">
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">الدعم:</label>
+                <input type="number" step="0.05" id="pSupport" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
-            <div>
-                <label style="font-size:0.7rem; font-weight:bold; color:#4b5563;">سعر الحر:</label>
-                <input type="number" step="0.05" id="pFree" onchange="updatePrices()">
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">الحر:</label>
+                <input type="number" step="0.05" id="pFree" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
-            <div>
-                <label style="font-size:0.7rem; font-weight:bold; color:#1e3a8a;">سعر الدقيق:</label>
-                <input type="number" step="0.1" id="pFlour" onchange="updatePrices()">
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#1e3a8a; white-space:nowrap; margin-bottom:2px;">الدقيق:</label>
+                <input type="number" step="0.1" id="pFlour" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
         </div>
         <div style="margin-top:8px; display:flex; gap:6px;">
             <button class="btn-wa" style="flex:1; padding:7px;" onclick="sendMonthlyReportWA()">📊 تقرير شهري شامل (واتساب)</button>
-    <button type="button" onclick="closeAndCarryOverMonth()" style="padding:8px 4px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; line-height:1.3; cursor:pointer;">🔒 إغلاق الشهر<br>وترحيل</button>
-    <button type="button" onclick="archiveOldMonths()" style="padding:8px 4px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; line-height:1.3; cursor:pointer;">🧹 أرشفة<br>الذاكرة</button>
+            <button type="button" onclick="closeAndCarryOverMonth()" style="padding:8px 4px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; line-height:1.3; cursor:pointer;">🔒 إغلاق الشهر<br>وترحيل</button>
+            <button type="button" onclick="archiveOldMonths()" style="padding:8px 4px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; line-height:1.3; cursor:pointer;">🧹 أرشفة<br>الذاكرة</button>
         </div>
     </div>
-
-    <div class="summary-bar" id="daySummaryBox">
-        <span>📦 جرد اليوم (<span id="dayNameBadge"></span>):</span>
-        <span id="daySummary">0 رغيف</span>
+<div class="summary-bar" id="daySummaryBox" style="padding:8px 10px; font-size:0.8rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+        <span style="font-weight:bold;">📦 جرد اليوم (<span id="dayNameBadge"></span>):</span>
+        <span id="daySummary" style="font-weight:bold;">0 رغيف</span>
     </div>
 
-    <div class="card" id="addClientBox">
-        <div style="font-weight:bold; font-size:0.9rem; margin-bottom:8px; color:var(--primary);">➕ إضافة عميل جديد</div>
-        <div class="controls-grid">
-            <input type="text" id="newName" placeholder="الاسم بالكامل...">
-            <select id="newType" onchange="toggleMembersInput()">
-                <option value="support">صاحب دعم (5 يومي)</option>
-                <option value="free">عميل حر (نقدي)</option>
+    <div class="card" id="addClientBox" style="padding:8px;">
+        <div style="font-weight:bold; font-size:0.82rem; margin-bottom:6px; color:var(--primary);">➕ إضافة عميل جديد</div>
+        <div class="controls-grid" style="display:grid; grid-template-columns:1.3fr 1fr; gap:5px;">
+            <input type="text" id="newName" placeholder="الاسم بالكامل..." style="font-size:0.78rem; padding:4px 8px; height:32px; box-sizing:border-box;">
+            <select id="newType" onchange="toggleMembersInput()" style="font-size:0.75rem; padding:4px 4px; height:32px; box-sizing:border-box;">
+                <option value="support">دعم (5 يومي)</option>
+                <option value="free">حر (نقدي)</option>
             </select>
-            <input type="text" id="newPhone" placeholder="واتساب (اختياري)">
-            <input type="number" id="newMembers" value="1" placeholder="عدد الأفراد / الحصة">
+            <input type="text" id="newPhone" placeholder="واتساب (اختياري)" style="font-size:0.78rem; padding:4px 8px; height:32px; box-sizing:border-box;">
+            <div style="display:flex; align-items:center; gap:4px;">
+                <span style="font-size:0.7rem; color:#4b5563; white-space:nowrap;">الأفراد:</span>
+                <input type="number" id="newMembers" value="1" placeholder="العدد" style="width:100%; font-size:0.78rem; padding:4px 4px; height:32px; text-align:center; box-sizing:border-box;">
+            </div>
         </div>
-        <button class="btn-add" onclick="addClient()">✓ حفظ الاسم</button>
+        <button class="btn-add" onclick="addClient()" style="margin-top:6px; padding:6px; font-size:0.82rem; height:34px; width:100%;">✓ حفظ الاسم</button>
     </div>
 
-    <div class="card" style="padding:10px;">
-        <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="render()">
-        <div class="pills" id="filterPills"></div>
+    <div class="card" style="padding:8px;">
+        <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="render()" style="font-size:0.8rem; padding:4px 8px; height:32px; margin-bottom:6px; box-sizing:border-box;">
+        <div class="pills" id="filterPills" style="gap:4px;"></div>
     </div>
 
     <div class="stats-grid" id="statsArea"></div>
@@ -325,7 +363,8 @@
         if (!r.logs) r.logs = [];
         if (!r.paymentLogs) r.paymentLogs = [];
         if (!r.refundLogs) r.refundLogs = [];
-        return r;
+
+      return r;
     }
     function getPrevMonthCarry(tab, client, ym, depth) {
         if (!depth) depth = 0;
@@ -338,9 +377,18 @@
         const prevKey = tab + '_' + client.id + '_' + prevYm;
         const prevRec = appData.records[prevKey];
         if (!prevRec || prevRec.settled) return 0;
+
+        // التحقق من وجود نشاط فعلي للعميل في الشهر السابق قبل ترحيل أي رصيد
+        const hasPrevLogs = prevRec.logs && prevRec.logs.length > 0;
+        const hasPrevFlour = (parseFloat(prevRec.splitFlourKg) || 0) > 0;
+        const hasManualCarry = prevRec.prevCarryManual !== null && prevRec.prevCarryManual !== undefined && (parseFloat(prevRec.prevCarryManual) || 0) > 0;
+        if (!hasPrevLogs && !hasPrevFlour && !hasManualCarry) {
+            return 0;
+        }
+
         const prevCarry = getPrevMonthCarry(tab, client, prevYm, depth + 1);
         const prevQuota = (parseInt(client.members) || 0) * 150;
-        const prevDisp = prevRec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        const prevDisp = prevRec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0) + ((parseFloat(prevRec.splitFlourKg) || 0) * 15);
         return Math.max(0, (prevQuota + prevCarry) - prevDisp);
     }
 
@@ -357,30 +405,32 @@
         return prevFin.balance;
     }
 
-    function calcFinancials(client, rec, ymOverride, depth) {
+function calcFinancials(client, rec, ymOverride, depth) {
         if (!depth) depth = 0;
         const ym = ymOverride || getMonthKey();
         const members = parseInt(client.members) || 0;
         const quota = client.type === 'support' ? (members * 150) : 0;
-        const prevCarry = client.type === 'support' ? getPrevMonthCarry(activeTab, client, ym, depth) : 0;
+        const prevCarry = client.type === 'support' ? (parseFloat(rec.prevCarryManual) || 0) : 0;
         const totalAvail = quota + prevCarry;
-   const logsDispensed = rec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-   const splitFlourKg = parseFloat(rec.splitFlourKg) || 0;
-   const splitFlourLoaves = splitFlourKg * 15;
-   const dispensed = logsDispensed + splitFlourLoaves;
+        const logsDispensed = rec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        const splitFlourKg = parseFloat(rec.splitFlourKg) || 0;
+        const splitFlourLoaves = splitFlourKg * 15;
+        const dispensed = logsDispensed + splitFlourLoaves;
+        const convertedLoaves = rec.logs.filter(function(l) { return String(l.id).startsWith('conv_'); }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        const actualBreadLogs = Math.max(0, logsDispensed - convertedLoaves);
 
-   const breadAvail = Math.max(0, totalAvail - splitFlourLoaves);
-   const supportLoaves = client.type === 'support' ? Math.min(logsDispensed, breadAvail) : 0;
-   const extraLoaves = client.type === 'support' ? Math.max(0, logsDispensed - breadAvail) : logsDispensed;
-   const remaining = client.type === 'support' ? Math.max(0, totalAvail - dispensed) : 0;
+        const breadAvail = Math.max(0, totalAvail - splitFlourLoaves);
+        const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
+        const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
+        const remaining = client.type === 'support' ? Math.max(0, totalAvail - dispensed) : 0;
 
-   const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
-   const extraCost = Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
-   const splitFlourCost = Number((splitFlourKg * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
-   const monthCost = Number((supportCost + extraCost + splitFlourCost).toFixed(2));
-        const autoPrevBal = depth < 6 ? getPrevMoneyBalance(activeTab, client, ym, depth) : 0;
-        const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : (autoPrevBal > 0 ? autoPrevBal : 0);
-        const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : (autoPrevBal < 0 ? Math.abs(autoPrevBal) : 0);
+        const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
+        const extraCost = Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
+        const splitFlourCost = Number((splitFlourKg * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
+        const monthCost = Number((supportCost + extraCost + splitFlourCost).toFixed(2));
+        
+        const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
+        const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : 0;
 
         const paidThisMonth = Number(rec.paymentLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
         const refunded = Number(rec.refundLogs.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0).toFixed(2));
@@ -389,16 +439,16 @@
         const balance = Number((netRequired - paidThisMonth + refunded).toFixed(2));
         const clientEntitlementNet = balance < 0 ? Math.abs(balance) : 0;
         return {
-          splitFlourKg: splitFlourKg, splitFlourCost: splitFlourCost,
-
+            splitFlourKg: splitFlourKg, splitFlourCost: splitFlourCost,
             quota: quota, prevCarry: prevCarry, totalAvail: totalAvail, dispensed: dispensed,
             supportLoaves: supportLoaves, extraLoaves: extraLoaves, remaining: remaining,
             supportCost: supportCost, extraCost: extraCost, monthCost: monthCost,
             prevDebt: prevDebt, prevCredit: prevCredit,
             netRequired: netRequired, paidThisMonth: paidThisMonth, refunded: refunded,
-            balance: balance, clientEntitlementNet: clientEntitlementNet        };
+            balance: balance, clientEntitlementNet: clientEntitlementNet
+        };
     }
-     function switchTab(tab) {
+  function switchTab(tab) {
         activeTab = tab;
         currentFilter = 'all';
         document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
@@ -455,6 +505,14 @@
         const c = list.find(function(x) { return x.id === clientId; });
         if (c) { c.members = parseFloat(val) || 0; saveAll(); }
     }
+function updatePrevCarry(clientId, val) {
+    const ym = getMonthKey();
+    const rec = getRecord(activeTab, clientId, ym);
+    rec.prevCarryManual = parseFloat(val) || 0;
+    rec.updatedAt = Date.now();
+    saveAll();
+    render();
+}
 
     function dispense(clientId) {
         const list = appData.clients[activeTab] || [];
@@ -926,9 +984,8 @@ const logsHtml = rec.logs.map(function(l) {
             const badgeHtml = (c.type === 'support'
                 ? '<span class="badge ' + (f.remaining >= 0 ? 'badge-rem' : 'badge-debt') + '">متبقي ' + f.remaining + '</span>'
                 : '<span class="badge badge-free">حر</span>') + ' ' + payStatusBadge;
-
           const supportGridHtml = c.type === 'support'
-                ? '<div class="info-grid"><div class="info-cell"><span>الأفراد</span><input type="number" value="' + c.members + '" onchange="updateMemberCount(\'' + c.id + '\',this.value)"></div><div class="info-cell"><span>الحصة</span><strong>' + f.quota + '</strong></div><div class="info-cell"><span>ترحيل سابق</span><strong style="color:' + (f.prevCarry > 0 ? '#0284c7' : '#333') + '">' + f.prevCarry + '</strong></div><div class="info-cell"><span>المنصرف</span><strong>' + f.dispensed + '</strong></div><div class="info-cell"><span>زيادة إضافية</span><strong style="color:' + (f.extraLoaves > 0 ? '#d97706' : '#333') + '">' + f.extraLoaves + '</strong></div><div class="info-cell"><span>المتبقي</span><strong style="color:' + (f.remaining === 0 ? '#16a34a' : '#d97706') + '">' + f.remaining + '</strong></div></div>'
+                ? '<div class="info-grid"><div class="info-cell"><span>الأفراد</span><input type="number" value="' + c.members + '" onchange="updateMemberCount(\'' + c.id + '\',this.value)"></div><div class="info-cell"><span>الحصة</span><strong>' + f.quota + '</strong></div><div class="info-cell"><span>ترحيل سابق</span><input type="number" style="color:' + (f.prevCarry > 0 ? '#0284c7' : '#333') + '; font-weight:bold;" value="' + f.prevCarry + '" onchange="updatePrevCarry(\'' + c.id + '\',this.value)"></div><div class="info-cell"><span>المنصرف</span><strong>' + f.dispensed + '</strong></div><div class="info-cell"><span>زيادة إضافية</span><strong style="color:' + (f.extraLoaves > 0 ? '#d97706' : '#333') + '">' + f.extraLoaves + '</strong></div><div class="info-cell"><span>المتبقي</span><strong style="color:' + (f.remaining === 0 ? '#16a34a' : '#d97706') + '">' + f.remaining + '</strong></div></div>'
                 : '';
             const convertBarHtml = (c.type === 'support' && f.remaining > 0)
                 ? '<div style="background:#fefce8; border:1px solid #fde047; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;"><span style="color:#854d0e; font-weight:bold;">🌾 يعادل دقيق: ' + (f.remaining / 15).toFixed(2) + ' كجم</span><button type="button" class="btn-mini" style="background:#ca8a04; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="convertBreadToFlour(\'' + c.id + '\')">🔄 تحويل لدقيق</button></div>'
@@ -1606,7 +1663,12 @@ function renderFlour() {
         (appData.clients[tab] || []).forEach(function(c) {
             const curRec = getRecord(tab, c.id, ym);
             if (curRec.settled) return;
-
+// تجاهل العميل إذا لم يكن له أي نشاط في هذا الشهر
+const hasActivity = (curRec.logs && curRec.logs.length > 0) || (parseFloat(curRec.splitFlourKg) || 0) > 0 || (parseFloat(curRec.prevCarryManual) || 0) > 0 || (curRec.paymentLogs && curRec.paymentLogs.length > 0);
+if (!hasActivity) {
+    curRec.settled = true;
+    return;
+}
             const f = calcFinancials(c, curRec, ym, 0);
             const nextRec = getRecord(tab, c.id, nextYm);
 
