@@ -65,8 +65,8 @@
         .stat-box.red .stat-val { color: #dc2626; }
         .stat-box.blue .stat-val { color: #0284c7; }
         .stat-box.orange .stat-val { color: #d97706; }
-.person-card { border-right: 4px solid var(--primary); transition: 0.2s; padding: 8px 10px !important; margin-bottom: 6px !important; }
-        .person-card.free-type { border-right-color: #0284c7; }
+.person-card { border: 1.5px solid #cbd5e1; border-right: 5px solid #0284c7; border-radius: 10px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
+      .person-card.free-type { border-right-color: #0284c7; }
         .person-card.fully-paid-card { background: #f8fafc; opacity: 0.95; }
         .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 4px; }
 .p-title { 
@@ -152,7 +152,8 @@
             <button class="top-btn" onclick="exportData()">📤 تصدير</button>
             <button class="top-btn" onclick="document.getElementById('importFile').click()">📥 استيراد</button>
             <button class="top-btn" onclick="openTextBackup()">📋 احتياطي</button>
-            <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
+
+          <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
         </div>
     </div>
   <div class="tabs">
@@ -422,7 +423,10 @@ function calcFinancials(client, rec, ymOverride, depth) {
         const breadAvail = Math.max(0, totalAvail - splitFlourLoaves);
         const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
         const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
-        const remaining = client.type === 'support' ? Math.max(0, totalAvail - dispensed) : 0;
+const workDateVal = document.getElementById('workDate') ? document.getElementById('workDate').value : '';
+const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
+        const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * dayNum) : quota;
+        const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry) - dispensed) : 0;
 
         const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
         const extraCost = Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
@@ -531,6 +535,18 @@ function calcFinancials(client, rec, ymOverride, depth) {
     saveAll();
     render();
 }
+    function resetAllWrongCarry() {
+        if (!confirm('هل تريد تصفير الترحيل السابق لجميع العملاء في هذا الشهر؟')) return;
+        const ym = getMonthKey();
+        (appData.clients[activeTab] || []).forEach(function(c) {
+            const rec = getRecord(activeTab, c.id, ym);
+            rec.prevCarryManual = 0;
+            rec.updatedAt = Date.now();
+        });
+        saveAll(true);
+        render();
+        alert('تم تصفير الترحيل السابق للجميع بنجاح!');
+    }
 
     function dispense(clientId) {
         const list = appData.clients[activeTab] || [];
@@ -1027,15 +1043,16 @@ const logsHtml = rec.logs.map(function(l) {
 
             container.innerHTML +=
                 '<div class="' + cardCls + '">' +
-                    '<div class="p-head" style="cursor:pointer; margin-bottom:0;" onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')">' +
-                '<div><span>' + (idx + 1) + ' ' + c.name + '</span> <span style="cursor:pointer; font-size:0.78rem; padding:1px 4px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px; vertical-align:middle;" onclick="event.stopPropagation(); editClientName(\'' + c.id + '\')">✏️</span> ' + badgeHtml + '</div>' +
-              '</div>' +
-                    '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
-              '<div class="dispense-row">' +
-                        '<input type="number" id="inp_' + c.id + '" value="' + dailyStep + '">' +
-                        '<button class="btn-quick" onclick="dispense(\'' + c.id + '\')">✓ صرف (+' + dailyStep + ')</button>' +
-                    '</div>' +
-                      (function() {
+'<div class="p-head" style="cursor:pointer; margin-bottom:0;" onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')">' +
+'<div><span>' + (idx + 1) + '- ' + c.name + '</span> <span style="cursor:pointer; font-size:0.78rem; padding:1px 4px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px; vertical-align:middle;" onclick="event.stopPropagation(); editClientName(\'' + c.id + '\')">✏️</span> ' + badgeHtml + '</div>' +
+'</div>' +
+'<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
+'<div class="dispense-row">' +
+'<input type="number" id="inp_' + c.id + '" value="' + dailyStep + '">' +
+'<button class="btn-quick" onclick="dispense(\'' + c.id + '\')">✓ صرف (+' + dailyStep + ')</button>' +
+'</div>' +
+
+              (function() {
                         const savedF = (window.flexDates && window.flexDates[c.id]) || { ym: ym, day: dateVal.slice(8, 10) };
                         let mOpts = '';
                         for (let i = 0; i < 12; i++) {
