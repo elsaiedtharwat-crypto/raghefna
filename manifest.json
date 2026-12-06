@@ -1,6 +1,6 @@
 {
-  "name": "رغيفنا - إدارة الخبز والدقيق",
-  "short_name": "رغيفنا",
+  "name": "دفتر المخبز - إدارة الخبز والدقيق",
+  "short_name": "دفتر المخبز",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
