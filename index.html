@@ -4,8 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>نظام إدارة الخبز والدقيق</title>
-     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 140 140'%3E%3Ccircle cx='70' cy='65' r='52' fill='%23451a03' stroke='%23d97706' stroke-width='4'/%3E%3Cellipse cx='62' cy='54' rx='28' ry='18' transform='rotate(-32 62 54)' fill='%23b45309' stroke='%23fef3c7' stroke-width='2'/%3E%3Cpath d='M47 54L56 63M57 45L66 54M67 37L76 46' stroke='%23451a03' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M52 86C68 82 86 66 95 45' stroke='%23fbbf24' stroke-width='3.5' stroke-linecap='round'/%3E%3Cellipse cx='74' cy='75' rx='4' ry='7.5' transform='rotate(45 74 75)' fill='%23f59e0b'/%3E%3Cellipse cx='83' cy='65' rx='4' ry='7.5' transform='rotate(45 83 65)' fill='%23f59e0b'/%3E%3Cellipse cx='91' cy='54' rx='4' ry='7.5' transform='rotate(45 91 54)' fill='%23f59e0b'/%3E%3Cpath d='M12 96 Q70 86 128 96 L122 116 Q70 106 18 116 Z' fill='%23fbbf24' stroke='%23451a03' stroke-width='2.5'/%3E%3Ctext x='70' y='108' text-anchor='middle' fill='%23451a03' font-family='sans-serif' font-size='11.5' font-weight='900'%3EElsayed Tharwat%3C/text%3E%3C/svg%3E">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 140 140'%3E%3Ccircle cx='70' cy='65' r='52' fill='%23451a03' stroke='%23d97706' stroke-width='4'/%3E%3Cellipse cx='62' cy='54' rx='28' ry='18' transform='rotate(-32 62 54)' fill='%23b45309' stroke='%23fef3c7' stroke-width='2'/%3E%3Cpath d='M47 54L56 63M57 45L66 54M67 37L76 46' stroke='%23451a03' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M52 86C68 82 86 66 95 45' stroke='%23fbbf24' stroke-width='3.5' stroke-linecap='round'/%3E%3Cellipse cx='74' cy='75' rx='4' ry='7.5' transform='rotate(45 74 75)' fill='%23f59e0b'/%3E%3Cellipse cx='83' cy='65' rx='4' ry='7.5' transform='rotate(45 83 65)' fill='%23f59e0b'/%3E%3Cellipse cx='91' cy='54' rx='4' ry='7.5' transform='rotate(45 91 54)' fill='%23f59e0b'/%3E%3Cpath d='M12 96 Q70 86 128 96 L122 116 Q70 106 18 116 Z' fill='%23fbbf24' stroke='%23451a03' stroke-width='2.5'/%3E%3Ctext x='70' y='108' text-anchor='middle' fill='%23451a03' font-family='sans-serif' font-size='11.5' font-weight='900'%3EElsayed Tharwat%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="...">
+    <link rel="apple-touch-icon" href="...">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#78350f">
+    <style>
+
   <style>
         :root { --primary: #78350f; --bg: #fdfbf7; --card: #ffffff; --text: #1f2937; --border: #e5e7eb; }
         * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -1916,6 +1920,12 @@ document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WH
     window.addEventListener('DOMContentLoaded', checkAccess);
 })();
 </script>
-
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+</script>
 </body>
 </html>
