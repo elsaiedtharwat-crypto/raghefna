@@ -503,9 +503,27 @@ function calcFinancials(client, rec, ymOverride, depth) {
     function updateMemberCount(clientId, val) {
         const list = appData.clients[activeTab] || [];
         const c = list.find(function(x) { return x.id === clientId; });
-        if (c) { c.members = parseFloat(val) || 0; saveAll(); }
+        if (c) {
+            c.members = Math.max(0, parseInt(val) || 0);
+            c.updatedAt = Date.now();
+            saveAll(true);
+            render();
+        }
     }
-function updatePrevCarry(clientId, val) {
+
+    function editClientName(clientId) {
+        const list = appData.clients[activeTab] || [];
+        const c = list.find(function(x) { return x.id === clientId; });
+        if (!c) return;
+        const newName = prompt('أدخل الاسم الجديد للعميل:', c.name);
+        if (!newName || !newName.trim() || newName.trim() === c.name) return;
+        c.name = newName.trim();
+        c.updatedAt = Date.now();
+        saveAll(true);
+        render();
+    }
+
+  function updatePrevCarry(clientId, val) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
     rec.prevCarryManual = parseFloat(val) || 0;
@@ -1010,9 +1028,8 @@ const logsHtml = rec.logs.map(function(l) {
             container.innerHTML +=
                 '<div class="' + cardCls + '">' +
                     '<div class="p-head" style="cursor:pointer; margin-bottom:0;" onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')">' +
-                        '<div class="p-title"><span class="badge badge-num">' + (idx + 1) + '</span><span style="font-weight:bold;">' + c.name + '</span> ' + badgeHtml + '</div>' +
-                        '<div style="display:flex; gap:5px; align-items:center;"><span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (window.openCardIds[c.id] ? '▲' : '▼') + '</span><button class="btn-wa" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲</button><button class="btn-x" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">✕</button></div>' +
-                    '</div>' +
+                '<div><span>' + (idx + 1) + ' ' + c.name + '</span> <span style="cursor:pointer; font-size:0.78rem; padding:1px 4px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px; vertical-align:middle;" onclick="event.stopPropagation(); editClientName(\'' + c.id + '\')">✏️</span> ' + badgeHtml + '</div>' +
+              '</div>' +
                     '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
               '<div class="dispense-row">' +
                         '<input type="number" id="inp_' + c.id + '" value="' + dailyStep + '">' +
