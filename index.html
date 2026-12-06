@@ -732,10 +732,19 @@ function setManualPrevDebt(clientId, val) {
         }
         const prevYm = getPrevMonthKey(ym);
         const prevKey = 'flour_' + clientId + '_' + prevYm;
-        if (!appData.records[prevKey]) return 0;
+        const prevRec = appData.records[prevKey];
+        if (!prevRec || prevRec.settled) return 0;
+
+        // التحقق من وجود نشاط فعلي في الشهر السابق قبل ترحيل أي رصيد
+        const hasPrevDisp = (parseFloat(prevRec.flourDispensed) || 0) > 0;
+        const hasManualCarry = prevRec.flourCarryManual !== undefined && prevRec.flourCarryManual !== null && (parseFloat(prevRec.flourCarryManual) || 0) > 0;
+        const hasPrevLogs = prevRec.logs && prevRec.logs.length > 0;
+        if (!hasPrevDisp && !hasManualCarry && !hasPrevLogs) {
+            return 0;
+        }
+
         const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
         if (!c) return 0;
-        const prevRec = getRecord('flour', clientId, prevYm);
         const prevQuota = prevRec.flourQuota !== undefined ? parseFloat(prevRec.flourQuota) : (parseFloat(c.members) || 0);
         const prevCarry = getFlourPrevCarry(clientId, prevYm, depth + 1);
         const prevDisp = parseFloat(prevRec.flourDispensed) || 0;
