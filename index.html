@@ -1004,18 +1004,26 @@ function togglePauseCard(clientId) {
         const rec = getRecord(activeTab, c.id, ym);
         const f = calcFinancials(c, rec, ym);
 
-        let msg = "🥖 *كشف حساب الخبز - " + monthName + "*\n";
-        msg += "👤 العميل: *" + c.name + "*\n";
+        const lines = [
+            { text: "العميل: " + c.name, bold: true }
+        ];
+
         if (c.type === 'support') {
-            msg += "📊 الحصة: " + f.quota + " | ترحيل: " + f.prevCarry + "\n";
-            msg += "✅ المنصرف: " + f.dispensed + " | المتبقي: " + f.remaining + "\n";
+            lines.push({ text: "الحصة: " + f.quota + " رغيف  |  ترحيل: " + f.prevCarry + " رغيف" });
+            lines.push({ text: "المنصرف: " + f.dispensed + " رغيف  |  المتبقي: " + f.remaining + " رغيف" });
         } else {
-            msg += "✅ المنصرف الحر: " + f.dispensed + " رغيف\n";
+            lines.push({ text: "المنصرف الحر: " + f.dispensed + " رغيف" });
         }
-        msg += "💰 المطلوب: " + f.netRequired.toFixed(2) + " ج.م | المدفوع: " + f.paidThisMonth.toFixed(2) + " ج.م\n";
-        if (f.balance > 0.01) msg += "⚠️ المتبقي عليه: *" + f.balance.toFixed(2) + " ج.م*\n";
-        else if (f.balance < -0.01) msg += "💎 له رصيد: *" + Math.abs(f.balance).toFixed(2) + " ج.م*\n";
-        else msg += "✔️ الحساب خالص بالكامل\n";
+
+        lines.push({ text: "المطلوب: " + f.netRequired.toFixed(2) + " ج.م  |  المدفوع: " + f.paidThisMonth.toFixed(2) + " ج.م" });
+
+        if (f.balance > 0.01) {
+            lines.push({ text: "المتبقي عليه: " + f.balance.toFixed(2) + " ج.م", bold: true });
+        } else if (f.balance < -0.01) {
+            lines.push({ text: "له رصيد: " + Math.abs(f.balance).toFixed(2) + " ج.م", bold: true });
+        } else {
+            lines.push({ text: "الحالة: الحساب خالص بالكامل", bold: true });
+        }
 
         const flourClient = (appData.clients.flour || []).find(function(fc) { return fc.name.trim() === c.name.trim(); });
         if (flourClient) {
@@ -1027,23 +1035,110 @@ function togglePauseCard(clientId) {
             const fMoney = fRec.flourAmount !== undefined ? parseFloat(fRec.flourAmount) : Number((fDisp * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
             const fPaid = parseFloat(fRec.flourPaid) || 0;
             const fUnpaid = Math.max(0, Number((fMoney - fPaid).toFixed(2)));
-            msg += "\n🌾 *حساب الدقيق:*\n";
-            msg += "• المستحق: " + (fQuota + fCarry) + " كجم | المنصرف: " + fDisp + " كجم | المتبقي: " + fRem + " كجم\n";
-            msg += "• المطلوب: " + fMoney + " ج.م | المدفوع: " + fPaid + " ج.م | الباقي: " + fUnpaid + " ج.م\n";
+            
+            lines.push({ text: "--- حساب الدقيق المدمج ---", bold: true });
+            lines.push({ text: "المستحق: " + (fQuota + fCarry) + " كجم  |  المنصرف: " + fDisp + " كجم  |  المتبقي: " + fRem + " كجم" });
+            lines.push({ text: "المطلوب: " + fMoney + " ج.م  |  المدفوع: " + fPaid + " ج.م  |  الباقي: " + fUnpaid + " ج.م" });
         }
 
-        if (rec.notes) msg += "📝 ملاحظة: " + rec.notes + "\n";
+        if (rec.notes) {
+            lines.push({ text: "ملاحظة: " + rec.notes });
+        }
 
-        let cleanPhone = (c.phone || '').replace(/\D/g, '');
-        if (cleanPhone.startsWith('01')) cleanPhone = '2' + cleanPhone;
-        
-          const encodedMsg = encodeURIComponent(msg);
-        window.location.href = cleanPhone 
-            ? ("whatsapp://send?phone=" + cleanPhone + "&text=" + encodedMsg)
-            : ("whatsapp://send?text=" + encodedMsg);
+        shareReceiptAsImage("كشف حساب الخبز", "شهر " + monthName, lines, c.phone, "خبز-" + c.name);
     }
 
+    // دالة موحدة لفتح الواتساب في كل أقسام التطبيق بنجاح
+    function openWhatsAppLink(phone, message) {
+        let cleanPhone = (phone || '').replace(/\D/g, '');
+        if (cleanPhone.startsWith('01')) cleanPhone = '2' + cleanPhone;
+        const encodedMsg = encodeURIComponent(message);
+        const base = "https://" + "api." + "whatsapp.com" + "/send";
+      const waUrl = cleanPhone 
+            ? (base + "?phone=" + cleanPhone + "&text=" + encodedMsg)
+            : (base + "?text=" + encodedMsg);
+        
+        const win = window.open(waUrl, '_blank');
+        if (!win) window.location.href = waUrl;
+    }
+    // دالة تحويل كشف الحساب إلى صورة فاتورة أنيقة ومشاركتها
+    // دالة تحويل كشف الحساب إلى صورة فاتورة باسم العميل وفتح واتساب تلقائياً
+    async function shareReceiptAsImage(title, subtitle, lines, phone, fileNamePrefix) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const width = 720;
+        const lineHeight = 56;
+        const height = 270 + (lines.length * lineHeight);
+        canvas.width = width;
+        canvas.height = height;
 
+        // 1. خلفية الفاتورة
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        // 2. الإطار الخارجي
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(15, 15, width - 30, height - 30);
+
+        // 3. ترويسة الفاتورة
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(15, 15, width - 30, 115);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, width / 2, 65);
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 23px Arial, sans-serif';
+        ctx.fillText(subtitle, width / 2, 108);
+
+        // 4. رسم سطور البيانات
+        ctx.textAlign = 'right';
+        let y = 190;
+        lines.forEach((item, index) => {
+            if (index % 2 === 0) {
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(35, y - 36, width - 70, 48);
+            }
+            ctx.fillStyle = '#1e293b';
+            ctx.font = item.bold ? 'bold 26px Arial, sans-serif' : '24px Arial, sans-serif';
+            ctx.fillText(item.text, width - 55, y);
+            y += lineHeight;
+        });
+
+        // 5. تذييل الفاتورة
+        ctx.fillStyle = '#64748b';
+        ctx.font = '19px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('دفتر المخبز - إدارة الخبز والدقيق', width / 2, height - 35);
+
+        const safeName = (fileNamePrefix || 'كشف-حساب').replace(/\s+/g, '-');
+
+        // 6. محاولة المشاركة المباشرة إن دعمها المتصفح
+        canvas.toBlob(async (blob) => {
+            const file = new File([blob], safeName + '.png', { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file], title: title });
+                    return;
+                } catch (err) {}
+            }
+
+            // 7. تحميل الصورة أولاً
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/png');
+            link.download = safeName + '.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+
+
+        }, 'image/png');
+    }
 
     function sendFlourWhatsApp(clientId) {
         const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
@@ -1061,14 +1156,15 @@ function togglePauseCard(clientId) {
         const paid = parseFloat(rec.flourPaid) || 0;
         const unpaid = Math.max(0, Number((money - paid).toFixed(2)));
 
-        let msg = "🌾 *كشف حساب الدقيق - " + monthName + "*\n";
-        msg += "👤 العميل: *" + c.name + "*\n";
-        msg += "📦 المستحق: " + totalDue + " كجم (حصة " + quota + " + ترحيل " + carry + ")\n";
-        msg += "✅ المنصرف: " + dispensed + " كجم | المتبقي: " + remaining + " كجم\n";
-        msg += "💰 المطلوب: " + money + " ج.م | المدفوع: " + paid + " ج.م | المتبقي: *" + unpaid + " ج.م*\n";
-        const cleanPhone = (c.phone || '').replace(/\D/g, '');
-        const url = cleanPhone ? ("https://wa.me" + cleanPhone + "?text=" + encodeURIComponent(msg)) : ("https://wa.me" + encodeURIComponent(msg));
-        window.open(url, '_blank');
+        const lines = [
+            { text: "العميل: " + c.name, bold: true },
+            { text: "المستحق: " + totalDue + " كجم (حصة " + quota + " + ترحيل " + carry + ")" },
+            { text: "المنصرف: " + dispensed + " كجم  |  المتبقي: " + remaining + " كجم" },
+            { text: "المطلوب: " + money + " ج.م  |  المدفوع: " + paid + " ج.م" },
+            { text: "المتبقي للسداد: " + unpaid + " ج.م", bold: true }
+        ];
+
+        shareReceiptAsImage("كشف حساب الدقيق", "شهر " + monthName, lines, c.phone);
     }
 
     function sendMonthlyReportWA() {
@@ -1106,9 +1202,11 @@ function togglePauseCard(clientId) {
         msg += "• إجمالي المنصرف: " + flDisp + " كجم\n";
         msg += "• إجمالي المتبقي: " + flRem + " كجم\n";
         msg += "• المطلوب: " + flMoney.toFixed(2) + " ج.م | المحصّل: " + flPaid.toFixed(2) + " ج.م\n";
-        window.location.href = "whatsapp://send?text=" + encodeURIComponent(msg);
+
+        openWhatsAppLink('', msg);
     }
-    function render() {
+
+  function render() {
     window.openCardIds = window.openCardIds || {};
       const workDateEl = document.getElementById('workDate');
         if (!workDateEl.value) workDateEl.value = todayStr;
@@ -1214,10 +1312,7 @@ const logsHtml = rec.logs.map(function(l) {
 '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;"><span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:2px 8px; border-radius:6px; font-weight:bold; font-size:0.88rem;">' + (idx + 1) + '</span><span style="font-weight:800; font-size:1.08rem; color:#0f172a; letter-spacing:-0.2px;">' + c.name + '</span> ' + badgeHtml + '</div>' +
               '</div>' +
 '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
-'<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 10px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b>' + c.name + '</b><div style="display:flex; gap:6px;"><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل الاسم</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
-              '<div class="dispense-row">' +
-              '<button class="btn-quick" onclick="dispense(\'' + c.id + '\')">✓ صرف (+' + dailyStep + ')</button>' +
-'</div>' +
+'<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 10px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b>' + c.name + '</b><div style="display:flex; gap:6px;"><button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل الاسم</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
 
               (function() {
                         const savedF = (window.flexDates && window.flexDates[c.id]) || { ym: ym, day: dateVal.slice(8, 10) };
@@ -1965,15 +2060,17 @@ function toggleCustomerCard(clientId) {
 // === عرض بطاقة العميل في شاشة مستقلة كاملة ===
 window.focusedClientId = null;
 
-function toggleCustomerCard(clientId) {
-    if (window.focusedClientId === clientId) {
-        window.focusedClientId = null;
-    } else {
-        window.focusedClientId = clientId;
-    }
-    render();
+function toggleCustomerCard(cid) {
+  if (window.focusedClientId === cid) {
+    window.focusedClientId = null;
+  } else {
+    window.focusedClientId = cid;
+    currentFilter = 'all';
+  }
+  render();
 }
-function applyFullScreenCardMode() {
+
+  function applyFullScreenCardMode() {
     const cid = window.focusedClientId;
     const oldOverlay = document.getElementById('fullScreenCardOverlay');
     if (oldOverlay) oldOverlay.remove();
