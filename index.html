@@ -162,10 +162,11 @@
           <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
         </div>
     </div>
-  <div class="tabs">
+<div class="tabs">
 <div class="tab active" id="tab_daily" onclick="switchTab('daily')">🥖 توزيع خبز</div>
 <div class="tab" id="tab_flour" onclick="switchTab('flour')">🌾 توزيع الدقيق</div>
-    </div>
+<div class="tab" id="tab_admin" onclick="requestPin('openAdmin')">📊 الإدارة</div>
+</div>
 </div>
 
 <div class="container">
@@ -485,7 +486,11 @@ function calcFinancials(client, rec, ymOverride, depth) {
         };
     }
   function switchTab(tab) {
-        activeTab = tab;
+          document.querySelectorAll('.container > .card').forEach(function(card) {
+            card.style.display = 'block';
+        });
+
+    activeTab = tab;
         currentFilter = 'all';
         document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
         document.getElementById('tab_' + tab).classList.add('active');
@@ -915,11 +920,18 @@ function togglePauseCard(clientId) {
         const num = parseFloat(val);
         rec[field] = isNaN(num) ? 0 : num;
 
-        if (field === 'flourDispensed') {
-            const inputPrice = parseFloat(document.getElementById('pFlour').value);
-            const price = !isNaN(inputPrice) && inputPrice > 0 ? inputPrice : (parseFloat(appData.prices.flour) || 0);
-            rec.flourAmount = Number((rec.flourDispensed * price).toFixed(2));
-        }
+        const inputPrice = parseFloat(document.getElementById('pFlour').value);
+        const subPrice = !isNaN(inputPrice) && inputPrice > 0 ? inputPrice : (parseFloat(appData.prices.flour) || 2.50);
+        const disp = parseFloat(rec.flourDispensed) || 0;
+        const extraKg = parseFloat(rec.flourExtraKg) || 0;
+        const soldKg = parseFloat(rec.flourSoldKg) || 0;
+        const freePrice = parseFloat(rec.flourFreePrice) || 0;
+
+        // حساب صافي المطلوب = (المنصرف المدعم × سعر المدعم) + (الإضافي × السعر الحر) - (المباع × السعر الحر)
+        const baseMoney = disp * subPrice;
+        const extraMoney = extraKg * freePrice;
+        const soldMoney = soldKg * freePrice;
+        rec.flourAmount = Number((baseMoney + extraMoney - soldMoney).toFixed(2));
 
         rec.updatedAt = Date.now();
         saveAll();
@@ -1139,7 +1151,6 @@ function togglePauseCard(clientId) {
 
         }, 'image/png');
     }
-
     function sendFlourWhatsApp(clientId) {
         const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
         if (!c) return;
@@ -1151,20 +1162,39 @@ function togglePauseCard(clientId) {
         const carry = getFlourPrevCarry(c.id, ym, 0);
         const totalDue = quota + carry;
         const dispensed = parseFloat(rec.flourDispensed) || 0;
-        const remaining = Math.max(0, totalDue - dispensed);
-        const money = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : Number((dispensed * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
+        const extraKg = parseFloat(rec.flourExtraKg) || 0;
+        const soldKg = parseFloat(rec.flourSoldKg) || 0;
+        const freePrice = parseFloat(rec.flourFreePrice) || 0;
+        const remaining = Math.max(0, Number((totalDue - dispensed - soldKg).toFixed(2)));
+        
+        const subPrice = parseFloat(appData.prices.flour) || 2.50;
+        const calcMoney = Number(((dispensed * subPrice) + (extraKg * freePrice) - (soldKg * freePrice)).toFixed(2));
+        const money = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
         const paid = parseFloat(rec.flourPaid) || 0;
         const unpaid = Math.max(0, Number((money - paid).toFixed(2)));
 
         const lines = [
             { text: "العميل: " + c.name, bold: true },
             { text: "المستحق: " + totalDue + " كجم (حصة " + quota + " + ترحيل " + carry + ")" },
-            { text: "المنصرف: " + dispensed + " كجم  |  المتبقي: " + remaining + " كجم" },
-            { text: "المطلوب: " + money + " ج.م  |  المدفوع: " + paid + " ج.م" },
-            { text: "المتبقي للسداد: " + unpaid + " ج.م", bold: true }
+            { text: "المنصرف: " + dispensed + " كجم  |  المتبقي: " + remaining + " كجم" }
         ];
 
-        shareReceiptAsImage("كشف حساب الدقيق", "شهر " + monthName, lines, c.phone);
+        if (extraKg > 0) {
+            lines.push({ text: "دقيق إضافي: +" + extraKg + " كجم (بسعر " + freePrice + " ج.م)" });
+        }
+        if (soldKg > 0) {
+            lines.push({ text: "مُباع من الحصة: -" + soldKg + " كجم (بسعر " + freePrice + " ج.م)" });
+        }
+
+        lines.push({ text: "صافي المطلوب: " + money + " ج.م  |  المدفوع: " + paid + " ج.م" });
+
+        if (money < 0) {
+            lines.push({ text: "له رصيد دائن: " + Math.abs(money + paid).toFixed(2) + " ج.م", bold: true });
+        } else {
+            lines.push({ text: "المتبقي للسداد: " + unpaid + " ج.م", bold: true });
+        }
+
+        shareReceiptAsImage("كشف حساب الدقيق", "شهر " + monthName, lines, c.phone, "دقيق-" + c.name);
     }
 
     function sendMonthlyReportWA() {
@@ -1205,6 +1235,146 @@ function togglePauseCard(clientId) {
 
         openWhatsAppLink('', msg);
     }
+    function addBakeryExpense() {
+        const titleEl = document.getElementById('expTitle');
+        const amtEl = document.getElementById('expAmt');
+        const title = (titleEl.value || '').trim();
+        const amt = parseFloat(amtEl.value) || 0;
+        if (!title || amt <= 0) return alert('اكتب بيان المصروف والمبلغ بشكل صحيح');
+
+        const ym = getMonthKey();
+        appData.expenses = appData.expenses || {};
+        appData.expenses[ym] = appData.expenses[ym] || [];
+        appData.expenses[ym].push({
+            id: Date.now(),
+            title: title,
+            amount: amt,
+            date: document.getElementById('workDate').value || todayStr
+        });
+        saveAll();
+        render();
+    }
+
+    function deleteBakeryExpense(expId) {
+        const ym = getMonthKey();
+        if (!appData.expenses || !appData.expenses[ym]) return;
+        appData.expenses[ym] = appData.expenses[ym].filter(function(x) { return x.id !== expId; });
+        saveAll();
+        render();
+    }
+
+    function renderAdmin(container) {
+        document.getElementById('daySummaryBox').style.display = 'none';
+        const filterBox = document.getElementById('filterPillsBox') || document.querySelector('.pills-row');
+        if (filterBox) filterBox.style.display = 'none';
+        if (!container) return;
+        // إخفاء جميع بطاقات الإضافة والبحث وملخصات الدقيق والخبز عند فتح الإدارة
+        document.querySelectorAll('.container > div').forEach(function(el) {
+            if (!el.querySelector('#workDate') && el.id !== 'clientsList' && !el.contains(container)) {
+                el.style.display = 'none';
+            }
+        });
+
+        const ym = getMonthKey();
+        const parts = ym.split('-');
+        const monthName = MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0];
+
+        let breadReq = 0, breadPaid = 0, breadDebt = 0;
+        let debtors = [];
+        const breadList = appData.clients.daily || [];
+        breadList.forEach(function(c) {
+            const f = calcFinancials(c, getRecord('daily', c.id, ym), ym);
+            breadReq += Math.max(0, f.netRequired);
+            breadPaid += f.paidThisMonth;
+            if (f.balance > 0.01) {
+                breadDebt += f.balance;
+                debtors.push({ name: c.name, type: 'خبز', amount: f.balance });
+            }
+        });
+
+        let flourReq = 0, flourPaid = 0, flourDebt = 0;
+        const flourList = appData.clients.flour || [];
+        flourList.forEach(function(fc) {
+            const r = getRecord('flour', fc.id, ym);
+            const d = parseFloat(r.flourDispensed) || 0;
+            const m = r.flourAmount !== undefined ? parseFloat(r.flourAmount) : Number((d * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
+            const p = parseFloat(r.flourPaid) || 0;
+            const u = Math.max(0, Number((m - p).toFixed(2)));
+            flourReq += m;
+            flourPaid += p;
+            if (u > 0.01) {
+                flourDebt += u;
+                debtors.push({ name: fc.name, type: 'دقيق', amount: u });
+            }
+        });
+
+        debtors.sort(function(a, b) { return b.amount - a.amount; });
+        const topDebtors = debtors.slice(0, 10);
+
+        const expList = (appData.expenses && appData.expenses[ym]) || [];
+        let totalExpenses = 0;
+        let expRowsHtml = '';
+        expList.forEach(function(ex) {
+            totalExpenses += ex.amount;
+            expRowsHtml += '<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #f1f5f9; font-size:0.84rem;">' +
+                '<span><b>' + ex.title + '</b> <small style="color:#64748b;">(' + ex.date + ')</small></span>' +
+                '<div style="display:flex; align-items:center; gap:8px;">' +
+                    '<span style="color:#dc2626; font-weight:bold;">-' + ex.amount.toFixed(2) + ' ج.م</span>' +
+                    '<button type="button" onclick="deleteBakeryExpense(' + ex.id + ')" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:2px 6px; cursor:pointer;">✕</button>' +
+                '</div>' +
+            '</div>';
+        });
+
+        const totalCollected = breadPaid + flourPaid;
+        const totalDebt = breadDebt + flourDebt;
+        const netProfit = totalCollected - totalExpenses;
+
+        let debtorsHtml = topDebtors.length === 0
+            ? '<div style="text-align:center; color:#16a34a; padding:10px; font-weight:bold;">🎉 لا توجد ديون متأخرة على العملاء</div>'
+            : topDebtors.map(function(d, idx) {
+                return '<div style="display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid #f1f5f9; font-size:0.85rem;">' +
+                    '<span>' + (idx + 1) + '. <b>' + d.name + '</b> <small style="background:#f1f5f9; padding:1px 6px; border-radius:4px;">' + d.type + '</small></span>' +
+                    '<span style="color:#dc2626; font-weight:bold;">' + d.amount.toFixed(2) + ' ج.م</span>' +
+                '</div>';
+            }).join('');
+
+        container.innerHTML =
+            '<div style="background:#1e293b; color:#fff; padding:12px; border-radius:10px; margin-bottom:10px; text-align:center;">' +
+                '<div style="font-size:1.05rem; font-weight:bold;">📊 لوحة الإدارة والحسابات - ' + monthName + '</div>' +
+                '<div style="font-size:0.78rem; color:#94a3b8; margin-top:2px;">ملخص الإيرادات، المصروفات، وصافي الربح الفعلي</div>' +
+            '</div>' +
+            '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">' +
+                '<div style="background:#dcfce7; border:1px solid #86efac; padding:10px; border-radius:8px; text-align:center;">' +
+                    '<div style="font-size:0.78rem; color:#166534;">💰 إجمالي المحصّل</div>' +
+                    '<div style="font-size:1.15rem; font-weight:bold; color:#14532d;">' + totalCollected.toFixed(2) + ' ج.م</div>' +
+                '</div>' +
+                '<div style="background:#fee2e2; border:1px solid #fca5a5; padding:10px; border-radius:8px; text-align:center;">' +
+                    '<div style="font-size:0.78rem; color:#991b1b;">⚠️ ديون لدى العملاء</div>' +
+                    '<div style="font-size:1.15rem; font-weight:bold; color:#7f1d1d;">' + totalDebt.toFixed(2) + ' ج.م</div>' +
+                '</div>' +
+                '<div style="background:#fef3c7; border:1px solid #fcd34d; padding:10px; border-radius:8px; text-align:center;">' +
+                    '<div style="font-size:0.78rem; color:#92400e;">🧾 مصروفات المخبز</div>' +
+                    '<div style="font-size:1.15rem; font-weight:bold; color:#78350f;">' + totalExpenses.toFixed(2) + ' ج.م</div>' +
+                '</div>' +
+                '<div style="background:#e0f2fe; border:1px solid #7dd3fc; padding:10px; border-radius:8px; text-align:center;">' +
+                    '<div style="font-size:0.78rem; color:#075985;">💎 صافي الربح (المحصّل - المصروف)</div>' +
+                    '<div style="font-size:1.15rem; font-weight:bold; color:' + (netProfit >= 0 ? '#0369a1' : '#dc2626') + ';">' + netProfit.toFixed(2) + ' ج.م</div>' +
+                '</div>' +
+            '</div>' +
+            '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:10px;">' +
+                '<div style="font-weight:bold; color:#1e293b; margin-bottom:8px; font-size:0.9rem;">🧾 تسجيل مصروفات المخبز (أجور، صيانة، خامات...)</div>' +
+                '<div style="display:flex; gap:6px; margin-bottom:8px;">' +
+                    '<input type="text" id="expTitle" placeholder="بيان المصروف (مثلاً: أجرة عمال)" style="flex:2; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">' +
+                    '<input type="number" id="expAmt" placeholder="المبلغ" style="flex:1; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem; text-align:center;">' +
+                    '<button type="button" onclick="addBakeryExpense()" style="background:#0f172a; color:#fff; border:none; border-radius:6px; padding:7px 12px; font-weight:bold; cursor:pointer;">+ إضافة</button>' +
+                '</div>' +
+                (expRowsHtml || '<div style="text-align:center; color:#94a3b8; font-size:0.8rem; padding:6px;">لا توجد مصروفات مسجلة لهذا الشهر</div>') +
+            '</div>' +
+            '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px;">' +
+                '<div style="font-weight:bold; color:#991b1b; margin-bottom:8px; font-size:0.9rem;">📌 أعلى العملاء مديونية (أكبر 10 حسابات متبقية)</div>' +
+                debtorsHtml +
+            '</div>';
+    }
 
   function render() {
     window.openCardIds = window.openCardIds || {};
@@ -1216,6 +1386,10 @@ function togglePauseCard(clientId) {
         if (activeTab === 'flour') {
             renderFlour();
             return;
+        }
+        if (activeTab === 'admin') {
+renderAdmin(document.getElementById('clientsList'));
+          return;
         }
 
         document.getElementById('daySummaryBox').style.display = 'flex';
@@ -1313,7 +1487,6 @@ const logsHtml = rec.logs.map(function(l) {
               '</div>' +
 '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
 '<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 10px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b>' + c.name + '</b><div style="display:flex; gap:6px;"><button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل الاسم</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
-
               (function() {
                         const savedF = (window.flexDates && window.flexDates[c.id]) || { ym: ym, day: dateVal.slice(8, 10) };
                         let mOpts = '';
@@ -1328,14 +1501,25 @@ const logsHtml = rec.logs.map(function(l) {
                             const dStr = String(d).padStart(2, '0');
                             dOpts += '<option value="' + dStr + '"' + (savedF.day === dStr ? ' selected' : '') + '>' + d + '</option>';
                         }
-                        return '<div style="display:flex; gap:4px; margin-bottom:8px; background:#f0f9ff; border:1px solid #bae6fd; padding:6px; border-radius:8px; align-items:center;">' +
-                            '<select id="flex_ym_' + c.id + '" style="flex:1.4; padding:5px; font-size:0.75rem;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:this.value, day:document.getElementById(\'flex_day_' + c.id + '\').value};">' + mOpts + '</select>' +
-                            '<select id="flex_day_' + c.id + '" style="flex:0.7; padding:5px; font-size:0.75rem;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:document.getElementById(\'flex_ym_' + c.id + '\').value, day:this.value};">' + dOpts + '</select>' +
-                            '<input type="number" id="flex_amt_' + c.id + '" placeholder="الكمية" style="flex:0.9; padding:5px; font-size:0.78rem; text-align:center;">' +
-                            '<button type="button" style="flex:1; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.74rem; font-weight:bold; cursor:pointer;" onclick="flexibleDispense(\'' + c.id + '\')">+ صرف مرن</button>' +
+                        const defaultAmt = dailyStep || 5;
+                        return '<div style="background:#f0fdf4; border:1px solid #86efac; padding:8px; border-radius:10px; margin-bottom:8px;">' +
+                            '<div style="display:flex; gap:5px; margin-bottom:6px; align-items:center;">' +
+                                '<span style="font-size:0.75rem; font-weight:bold; color:#166534;">📅 التاريخ:</span>' +
+                                '<select id="flex_day_' + c.id + '" style="flex:0.8; padding:5px; font-size:0.8rem; border-radius:6px; border:1px solid #cbd5e1; background:#fff;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:document.getElementById(\'flex_ym_' + c.id + '\').value, day:this.value};">' + dOpts + '</select>' +
+                                '<select id="flex_ym_' + c.id + '" style="flex:1.6; padding:5px; font-size:0.8rem; border-radius:6px; border:1px solid #cbd5e1; background:#fff;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:this.value, day:document.getElementById(\'flex_day_' + c.id + '\').value};">' + mOpts + '</select>' +
+                            '</div>' +
+                            '<div style="display:flex; gap:4px; align-items:center;">' +
+                                '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-5);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-5</button>' +
+                                '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-1);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-1</button>' +
+                                '<input type="number" id="flex_amt_' + c.id + '" value="' + defaultAmt + '" style="flex:1; min-width:45px; padding:6px 2px; font-size:0.95rem; font-weight:bold; text-align:center; border:2px solid #16a34a; border-radius:6px; background:#fff; color:#14532d;">' +
+                                '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=(parseInt(el.value)||0)+1;" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+1</button>' +
+                                '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=(parseInt(el.value)||0)+5;" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+5</button>' +
+                                '<button type="button" onclick="flexibleDispense(\'' + c.id + '\')" style="flex:1.5; background:#16a34a; color:#fff; border:none; border-radius:6px; padding:8px 6px; font-size:0.84rem; font-weight:bold; cursor:pointer;">✓ صرف</button>' +
+                            '</div>' +
                         '</div>';
-                    })() +          
-     (function() {
+                    })() +
+
+              (function() {
     const fc = (appData.clients.flour || []).find(function(x) { return x.name && c.name && x.name.trim() === c.name.trim(); });
     if (!fc) return '';
     const fRec = getRecord('flour', fc.id, ym);
@@ -1610,7 +1794,12 @@ const logsHtml = rec.logs.map(function(l) {
         if (val !== (appData.pin || '0000')) {
             return alert('❌ الرقم السري غير صحيح');
         }
-        if (pendingAction === 'deleteClient' && pendingTargetId) {
+            if (pendingAction === 'openAdmin') {
+            closeModal('pinModal');
+            switchTab('admin');
+            return;
+        }
+      if (pendingAction === 'deleteClient' && pendingTargetId) {
             const targetId = pendingTargetId;
 
             // 1. حذف العميل من التبويب الحالي (ومن جميع التبويبات إن وجد)
@@ -1857,10 +2046,15 @@ function renderFlour() {
         const carry = getFlourPrevCarry(c.id, ym, 0);
         const totalDue = quota + carry;
         const disp = parseFloat(rec.flourDispensed) || 0;
-        const remKg = Math.max(0, totalDue - disp);
+        const extraKg = parseFloat(rec.flourExtraKg) || 0;
+        const soldKg = parseFloat(rec.flourSoldKg) || 0;
+        const freePrice = parseFloat(rec.flourFreePrice) || 0;
+        const remKg = Math.max(0, Number((totalDue - disp - soldKg).toFixed(2)));
 
-        const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : Number((disp * pricePerKg).toFixed(2));
-        const moneyPaid = parseFloat(rec.flourPaid) || 0;
+        const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice)).toFixed(2));
+        const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
+
+      const moneyPaid = parseFloat(rec.flourPaid) || 0;
         const isPaid = moneyReq > 0 && moneyPaid >= (moneyReq - 0.01);
 
         if (isPaid) cntPaid++; else if (moneyReq > 0) cntUnpaid++;
@@ -1877,10 +2071,12 @@ function renderFlour() {
      window.flourRenderLimit = window.flourRenderLimit || 60;
      if (shown > window.flourRenderLimit) return;
 
+        const moneyUnpaid = Math.max(0, Number((moneyReq - moneyPaid).toFixed(2)));
         const payBtnHtml = isPaid
-            ? '<button type="button" onclick="toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:4px 10px; font-weight:bold; font-size:0.78rem; cursor:pointer;">✅ دفع (' + moneyPaid + ' ج.م)</button>'
-            : '<button type="button" onclick="toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:8px; padding:4px 10px; font-weight:bold; font-size:0.78rem; cursor:pointer;">❌ لم يدفع (' + moneyReq + ' ج.م)</button>';
-        const isCardOpen = !!window.openCardIds[c.id];
+            ? '<button type="button" onclick="toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:4px 10px; font-weight:bold; font-size:0.78rem; cursor:pointer;">✅ خالص (' + moneyPaid + ' ج.م)</button>'
+            : '<button type="button" onclick="toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:8px; padding:4px 10px; font-weight:bold; font-size:0.78rem; cursor:pointer;">❌ متبقي (' + moneyUnpaid + ' ج.م من ' + moneyReq + ')</button>';
+
+      const isCardOpen = !!window.openCardIds[c.id];
         container.innerHTML +=
             '<div class="card person-card' + (isPaid ? ' fully-paid-card' : '') + '" style="padding:10px;">' +
                 '<div onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')" style="display:flex; align-items:center; gap:6px; cursor:pointer;">' +
@@ -1893,8 +2089,8 @@ function renderFlour() {
                     '<div style="display:flex; gap:6px; margin-bottom:8px;">' +
                         '<input type="text" value="' + c.name + '" onchange="updateClientInfo(\'flour\',\'' + c.id + '\',\'name\',this.value)" style="flex:1; font-weight:bold; border:1px dashed #cbd5e1; border-radius:6px; padding:5px 8px; background:#f8fafc;">' +
                         '<button class="btn-wa" onclick="sendFlourWhatsApp(\'' + c.id + '\')">📲</button>' +
-                        '<button class="btn-x" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">✕</button>' +
-                    '</div>' +
+                                '<button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button>' + 
+          '</div>' +
                     '<div style="margin-bottom:8px;">' + payBtnHtml + '</div>' +
                     '<div class="info-grid" style="grid-template-columns: repeat(3, 1fr);">' +
                         '<div class="info-cell"><span>الحصة (كجم)</span><input type="number" value="' + quota + '" onchange="updateFlourField(\'' + c.id + '\',\'flourQuota\',this.value)"></div>' +
@@ -1904,7 +2100,15 @@ function renderFlour() {
                         '<div class="info-cell"><span>المدفوع (ج.م)</span><input type="number" value="' + moneyPaid + '" onchange="updateFlourField(\'' + c.id + '\',\'flourPaid\',this.value)"></div>' +
                         '<div class="info-cell"><span>المتبقي دقيق</span><strong style="color:' + (remKg === 0 ? '#16a34a' : '#d97706') + ';">' + remKg + ' كجم</strong></div>' +
                     '</div>' +
-                '</div>' +
+                     '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px; margin-top:8px;">' +
+                        '<div style="font-size:0.78rem; font-weight:bold; color:#92400e; margin-bottom:6px;">⚖️ دقيق إضافي (فوق الحصة) أو مُباع من الحصة:</div>' +
+                        '<div class="info-grid" style="grid-template-columns: repeat(3, 1fr); gap:6px;">' +
+                            '<div class="info-cell" style="background:#fff;"><span>إضافي (كجم)</span><input type="number" step="0.5" value="' + extraKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourExtraKg\',this.value)"></div>' +
+                            '<div class="info-cell" style="background:#fff;"><span>مُباع منه (كجم)</span><input type="number" step="0.5" value="' + soldKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourSoldKg\',this.value)"></div>' +
+                            '<div class="info-cell" style="background:#fff;"><span>سعر الحر (ج.م)</span><input type="number" step="0.5" value="' + freePrice + '" onchange="updateFlourField(\'' + c.id + '\',\'flourFreePrice\',this.value)"></div>' +
+                        '</div>' +
+                    '</div>' +            
+          '</div>' +
             '</div>';
     });
    if (shown > window.flourRenderLimit) {
@@ -1949,21 +2153,21 @@ function renderFlour() {
     const actualStockRem = Number((totalIncomingKg - totalOutgoingKg).toFixed(2));
 
     document.getElementById('statsArea').innerHTML =
-        '<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
-            '<div style="font-size:0.82rem; font-weight:bold; color:#92400e; margin-bottom:8px;">⚖️ تسجيل بيع أو شراء دقيق حر (بسعر متغير):</div>' +
-            '<div style="display:flex; gap:6px; margin-bottom:6px;">' +
+'<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
+            '<div style="display:none; font-size:0.82rem; font-weight:bold; color:#92400e; margin-bottom:8px;">⚖️ تسجيل بيع أو شراء دقيق حر (بسعر متغير):</div>' +
+            '<div style="display:none; gap:6px; margin-bottom:6px;">' +
                 '<select id="fTradeType" style="flex:1; padding:7px; border:1px solid #f59e0b; border-radius:6px; font-weight:bold; background:#fff;">' +
                     '<option value="sell">📤 بيع دقيق (صادر)</option>' +
                     '<option value="buy">📥 شراء دقيق (وارد)</option>' +
                 '</select>' +
                 '<input type="text" id="fTradeName" placeholder="اسم العميل / التاجر" style="flex:1.2; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px;">' +
             '</div>' +
-            '<div style="display:flex; gap:6px; margin-bottom:8px;">' +
+            '<div style="display:none; gap:6px; margin-bottom:8px;">' +
                 '<input type="number" step="0.5" id="fTradeKg" placeholder="الوزن (كجم)" style="flex:1; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold;">' +
                 '<input type="number" step="0.25" id="fTradePrice" placeholder="سعر الكيلو" style="flex:1; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold;">' +
                 '<button type="button" onclick="addFlourTrade()" style="flex:0.9; background:#b45309; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer; padding:7px;">+ تسجيل</button>' +
             '</div>' +
-            '<div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; text-align:center; background:#fff; padding:8px; border-radius:8px; border:1px solid #fef3c7;">' +
+      '<div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; text-align:center; background:#fff; padding:8px; border-radius:8px; border:1px solid #fef3c7;">' +
                 '<div><div style="font-size:0.75rem; color:#15803d; font-weight:bold;">📥 الوارد الكلي</div><div style="font-size:1rem; font-weight:bold; color:#16a34a;">' + totalIncomingKg + ' كجم</div></div>' +
                 '<div><div style="font-size:0.75rem; color:#b45309; font-weight:bold;">📤 الصادر الكلي</div><div style="font-size:1rem; font-weight:bold; color:#d97706;">' + totalOutgoingKg + ' كجم</div></div>' +
                 '<div><div style="font-size:0.75rem; color:#1e3a8a; font-weight:bold;">📦 رصيد المخزن</div><div style="font-size:1rem; font-weight:bold; color:' + (actualStockRem >= 0 ? '#1d4ed8' : '#dc2626') + ';">' + actualStockRem + ' كجم</div></div>' +
