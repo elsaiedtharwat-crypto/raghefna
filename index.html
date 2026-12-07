@@ -10,7 +10,13 @@
     <meta name="theme-color" content="#78350f">
     <style>
 
-  <style>
+      .person-card .p-title, .person-card .p-head > div:first-child { font-size: 1.05rem !important; }
+.person-card .info-cell span { font-size: 0.88rem !important; }
+.person-card .info-cell strong, .person-card .info-cell input { font-size: 1.15rem !important; }
+.person-card .badge { font-size: 0.88rem !important; padding: 4px 8px !important; }
+.person-card input, .person-card select, .person-card button { font-size: 0.98rem !important; }
+.person-card .log-row, .person-card span, .person-card label, .person-card div { font-size: 0.95rem; }
+
         :root { --primary: #78350f; --bg: #fdfbf7; --card: #ffffff; --text: #1f2937; --border: #e5e7eb; }
         * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
         body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
@@ -411,7 +417,28 @@ function calcFinancials(client, rec, ymOverride, depth) {
         const ym = ymOverride || getMonthKey();
         const members = parseInt(client.members) || 0;
         const quota = client.type === 'support' ? (members * 150) : 0;
-        const prevCarry = client.type === 'support' ? (parseFloat(rec.prevCarryManual) || 0) : 0;
+        const prevYm = getPrevMonthKey(ym);
+        const prevKey = activeTab + '_' + client.id + '_' + prevYm;
+        const prevRec = appData.records[prevKey];
+
+        let autoPrevCarry = 0;
+        if (prevRec && !prevRec.settled && client.type === 'support' && depth < 12) {
+            const prevLogsDisp = (prevRec.logs || []).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+            const prevSplitLoaves = (parseFloat(prevRec.splitFlourKg) || 0) * 15;
+            const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevRec.isPaused || (parseFloat(prevRec.prevCarryManual) > 0);
+            if (prevHasActivity) {
+                const prevActiveDays = (prevRec.isPaused && prevRec.pausedDay) ? Math.min(30, parseInt(prevRec.pausedDay, 10) || 30) : 30;
+                const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
+                const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
+                autoPrevCarry = Math.max(0, (prevEarned + prevFin.prevCarry) - prevFin.dispensed);
+            }
+        }
+
+        const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && parseFloat(rec.prevCarryManual) > 0);
+        const prevCarry = client.type === 'support'
+            ? (hasManualOverride ? (parseFloat(rec.prevCarryManual) || 0) : autoPrevCarry)
+            : 0;
+
         const totalAvail = quota + prevCarry;
         const logsDispensed = rec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
         const splitFlourKg = parseFloat(rec.splitFlourKg) || 0;
@@ -423,16 +450,21 @@ function calcFinancials(client, rec, ymOverride, depth) {
         const breadAvail = Math.max(0, totalAvail - splitFlourLoaves);
         const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
         const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
-const workDateVal = document.getElementById('workDate') ? document.getElementById('workDate').value : '';
-const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
-        const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * dayNum) : quota;
+        const workDateVal = document.getElementById('workDate') ? document.getElementById('workDate').value : '';
+        const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
+        const inheritedPause = (prevRec && prevRec.isPaused && rec.isPaused === undefined);
+        const isCurrentlyPaused = rec.isPaused || inheritedPause;
+        const effectiveDay = isCurrentlyPaused
+            ? (rec.isPaused && rec.pausedDay ? Math.min(dayNum, parseInt(rec.pausedDay, 10) || dayNum) : 0)
+            : dayNum;
+        const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * effectiveDay) : quota;
         const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry) - dispensed) : 0;
 
         const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
         const extraCost = Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
-        const splitFlourCost = Number((splitFlourKg * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
-        const monthCost = Number((supportCost + extraCost + splitFlourCost).toFixed(2));
-        
+                const splitFlourCost = 0;
+        const monthCost = Number((supportCost + extraCost).toFixed(2));
+
         const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
         const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : 0;
 
@@ -535,6 +567,25 @@ const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
     saveAll();
     render();
 }
+  document.addEventListener('focusin', function(e) {
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
+        if (e.target.value === '0' || e.target.value === '٠') {
+            e.target.placeholder = '0';
+            e.target.value = '';
+        } else {
+            setTimeout(function() { e.target.select(); }, 10);
+        }
+    }
+});
+
+document.addEventListener('focusout', function(e) {
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
+        if (e.target.value.trim() === '') {
+            e.target.value = '0';
+        }
+    }
+});
+
     function resetAllWrongCarry() {
         if (!confirm('هل تريد تصفير الترحيل السابق لجميع العملاء في هذا الشهر؟')) return;
         const ym = getMonthKey();
@@ -552,8 +603,11 @@ const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
         const list = appData.clients[activeTab] || [];
         const client = list.find(function(c) { return c.id === clientId; });
         if (!client) return;
-        const amt = parseFloat(document.getElementById('inp_' + clientId).value) || 0;
+        const inp = document.getElementById('inp_' + clientId);
+        const defaultStep = client.type === 'support' ? (parseInt(client.members) || 0) * 5 : 5;
+        const amt = (inp && parseFloat(inp.value) > 0) ? parseFloat(inp.value) : defaultStep;
         if (amt <= 0) return;
+
         const dateVal = document.getElementById('workDate').value || todayStr;
         const ym = getMonthKey();
         const rec = getRecord(activeTab, clientId, ym);
@@ -562,7 +616,10 @@ const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
         if (existingSum > 0) {
             pendingDupData = { clientId: clientId, amount: amt, dateVal: dateVal };
             document.getElementById('dupWarnMsg').innerText = "العميل (" + client.name + ") صرف بالفعل اليوم (" + existingSum + " رغيف) بتاريخ " + dateVal + "!";
-            document.getElementById('dupWarnModal').style.display = 'flex';
+            const dupM = document.getElementById('dupWarnModal');
+            document.body.appendChild(dupM);
+            dupM.style.zIndex = '100000';
+            dupM.style.display = 'flex';
             return;
         }
         executeDispense(clientId, amt, dateVal);
@@ -575,7 +632,6 @@ const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
             pendingDupData = null;
         }
     }
-
     function executeDispense(clientId, amt, dateVal) {
         const ym = dateVal.slice(0, 7);
         const rec = getRecord(activeTab, clientId, ym);
@@ -584,36 +640,54 @@ const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
             date: dateVal, amount: amt
         });
         rec.updatedAt = Date.now();
-        saveAll();
+        saveAll(true);
+        render();
     }
 
     function editLogDate(clientId, logId, newDate) {
         if (!newDate) return;
         const rec = getRecord(activeTab, clientId, getMonthKey());
         const l = rec.logs.find(function(x) { return x.id === logId; });
-        if (l) { l.date = newDate; rec.updatedAt = Date.now(); saveAll(); }
+        if (l) {
+            l.date = newDate;
+            rec.updatedAt = Date.now();
+            saveAll(true);
+            render();
+        }
     }
 
     function deleteLog(clientId, logId) {
         const rec = getRecord(activeTab, clientId, getMonthKey());
         rec.logs = rec.logs.filter(function(x) { return String(x.id) !== String(logId); });
-      rec.updatedAt = Date.now();
+        rec.updatedAt = Date.now();
         saveAll(true);
+        render();
     }
+
+
+
     window.flexDates = window.flexDates || {};
     function flexibleDispense(clientId) {
-        const list = appData.clients[activeTab] || [];
+  const list = appData.clients[activeTab] || [];
         const client = list.find(function(c) { return c.id === clientId; });
         if (!client) return;
-        const amt = parseFloat(document.getElementById('flex_amt_' + clientId).value) || 0;
-        const ym = document.getElementById('flex_ym_' + clientId).value;
-        const day = String(document.getElementById('flex_day_' + clientId).value || '1').padStart(2, '0');
+
+        const scope = document.getElementById('fullScreenCardOverlay') || document;
+        const amtEl = scope.querySelector('#flex_amt_' + clientId);
+        const ymEl = scope.querySelector('#flex_ym_' + clientId);
+        const dayEl = scope.querySelector('#flex_day_' + clientId);
+
+        const amt = amtEl ? (parseFloat(amtEl.value) || 0) : 0;
+        const ym = ymEl ? ymEl.value : getMonthKey();
+        const day = String((dayEl ? dayEl.value : '1') || '1').padStart(2, '0');
         const dateVal = ym + '-' + day;
+
         if (amt <= 0) return alert('اكتب كمية الخبز أولاً');
         window.flexDates[clientId] = { ym: ym, day: day };
         executeDispense(clientId, amt, dateVal);
-    }  
-    function addPayLog(clientId) {
+    }
+
+  function addPayLog(clientId) {
         const inp = document.getElementById('pay_' + clientId);
         const amt = parseFloat(inp.value) || 0;
         if (amt <= 0) return;
@@ -715,14 +789,98 @@ function setManualPrevDebt(clientId, val) {
         saveAll();
         alert('✓ تم حفظ الملاحظة');
     }
-     function toggleSettleMonth(clientId) {
-        const ym = getMonthKey();
-        const rec = getRecord(activeTab, clientId, ym);
-        rec.settled = !rec.settled;
+function toggleSettleMonth(clientId) {
+    const ym = getMonthKey();
+    const rec = getRecord(activeTab, clientId, ym);
+
+    if (rec.settled) {
+        if (!confirm('هل تريد إلغاء تصفية الشهر وإعادة فتحه؟')) return;
+        rec.settled = false;
         rec.updatedAt = Date.now();
-        saveAll();
+        saveAll(true);
+        render();
+        return;
     }
- 
+
+    const client = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+    if (!client) return;
+
+    const fin = calcFinancials(client, rec, ym, 0);
+    const fullRemainingLoaves = client.type === 'support' ? Math.max(0, fin.totalAvail - fin.dispensed) : 0;
+    const equivFlourKg = Number((fullRemainingLoaves / 15).toFixed(2));
+
+    let flourSummary = 'غير مسجل في كشف الدقيق';
+    const fClient = (appData.clients.flour || []).find(function(x) { return x.name && client.name && x.name.trim() === client.name.trim(); });
+    if (fClient) {
+        const fRec = getRecord('flour', fClient.id, ym);
+        const fQuota = fRec.flourQuota !== undefined ? parseFloat(fRec.flourQuota) : (parseFloat(fClient.members) || 0);
+        const fCarry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fClient.id, ym, 0) : 0;
+        const fDisp = parseFloat(fRec.flourDispensed) || 0;
+        const fRem = Number(Math.max(0, (fQuota + fCarry) - fDisp).toFixed(2));
+        flourSummary = 'مستحق: ' + (fQuota + fCarry) + ' كجم | منصرف: ' + fDisp + ' كجم | متبقي: ' + fRem + ' كجم';
+    }
+
+    const msg =
+        '📋 كشف تصفية ومستحقات العميل: ' + client.name + '\n' +
+        '━━━━━━━━━━━━━━━━━━━━\n' +
+        '🍞 رصيد الخبز المتبقي (كامل الشهر): ' + fullRemainingLoaves + ' رغيف\n' +
+        '🌾 ما يعادله دقيق (÷ 15): ' + equivFlourKg + ' كجم\n' +
+        '📦 حساب الدقيق الحالي: ' + flourSummary + '\n' +
+        '💰 المتبقي المالي على العميل: ' + Math.max(0, fin.balance).toFixed(2) + ' ج.م\n' +
+        '━━━━━━━━━━━━━━━━━━━━\n' +
+        (fullRemainingLoaves > 0
+            ? 'هل تريد تحويل باقي الخبز (' + fullRemainingLoaves + ' رغيف = ' + equivFlourKg + ' كجم دقيق) إلى كشف الدقيق وتصفية الشهر؟'
+            : 'هل تريد تأكيد تصفية وإغلاق الشهر لهذا العميل؟');
+
+    if (!confirm(msg)) return;
+
+    if (fullRemainingLoaves > 0) {
+        if (!appData.clients.flour) appData.clients.flour = [];
+        let targetFClient = fClient;
+        if (!targetFClient) {
+            targetFClient = { id: 'fl_' + Date.now(), name: client.name.trim(), members: 0, updatedAt: Date.now() };
+            appData.clients.flour.push(targetFClient);
+        }
+        const fRec = getRecord('flour', targetFClient.id, ym);
+        const currentFQuota = fRec.flourQuota !== undefined ? (parseFloat(fRec.flourQuota) || 0) : (parseFloat(targetFClient.members) || 0);
+        fRec.flourQuota = Number((currentFQuota + equivFlourKg).toFixed(2));
+        fRec.updatedAt = Date.now();
+
+        rec.logs.push({
+            id: 'conv_' + Date.now(),
+            date: document.getElementById('workDate').value || todayStr,
+            amount: fullRemainingLoaves,
+            note: 'تصفية وتحويل لدقيق (' + equivFlourKg + ' كجم)'
+        });
+    }
+
+    rec.settled = true;
+    rec.updatedAt = Date.now();
+    saveAll(true);
+    render();
+}
+function togglePauseCard(clientId) {
+    const ym = getMonthKey();
+    const rec = getRecord(activeTab, clientId, ym);
+    if (rec.isPaused) {
+        rec.isPaused = false;
+        rec.updatedAt = Date.now();
+        saveAll(true);
+        render();
+        return;
+    }
+    const workDateVal = document.getElementById('workDate') ? document.getElementById('workDate').value : '';
+    const defaultDay = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
+    const dayInput = prompt('أدخل يوم توقف البطاقة في هذا الشهر (مثلاً 7):', defaultDay);
+    if (!dayInput) return;
+    const pDay = Math.max(1, Math.min(31, parseInt(dayInput, 10) || defaultDay));
+    rec.isPaused = true;
+    rec.pausedDay = pDay;
+    rec.updatedAt = Date.now();
+    saveAll(true);
+    render();
+}
+
     function getFlourPrevCarry(clientId, ym, depth) {
         if (!depth) depth = 0;
         if (depth > 12) return 0;
@@ -1053,12 +1211,12 @@ const logsHtml = rec.logs.map(function(l) {
             container.innerHTML +=
                 '<div class="' + cardCls + '">' +
 '<div class="p-head" style="cursor:pointer; margin-bottom:0;" onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')">' +
-'<div><span>' + (idx + 1) + '- ' + c.name + '</span> <span style="cursor:pointer; font-size:0.78rem; padding:1px 4px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px; vertical-align:middle;" onclick="event.stopPropagation(); editClientName(\'' + c.id + '\')">✏️</span> ' + badgeHtml + '</div>' +
-'</div>' +
+'<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;"><span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:2px 8px; border-radius:6px; font-weight:bold; font-size:0.88rem;">' + (idx + 1) + '</span><span style="font-weight:800; font-size:1.08rem; color:#0f172a; letter-spacing:-0.2px;">' + c.name + '</span> ' + badgeHtml + '</div>' +
+              '</div>' +
 '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
-'<div class="dispense-row">' +
-'<input type="number" id="inp_' + c.id + '" value="' + dailyStep + '">' +
-'<button class="btn-quick" onclick="dispense(\'' + c.id + '\')">✓ صرف (+' + dailyStep + ')</button>' +
+'<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 10px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b>' + c.name + '</b><div style="display:flex; gap:6px;"><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل الاسم</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
+              '<div class="dispense-row">' +
+              '<button class="btn-quick" onclick="dispense(\'' + c.id + '\')">✓ صرف (+' + dailyStep + ')</button>' +
 '</div>' +
 
               (function() {
@@ -1082,7 +1240,21 @@ const logsHtml = rec.logs.map(function(l) {
                             '<button type="button" style="flex:1; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px; font-size:0.74rem; font-weight:bold; cursor:pointer;" onclick="flexibleDispense(\'' + c.id + '\')">+ صرف مرن</button>' +
                         '</div>';
                     })() +          
-                    '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
+     (function() {
+    const fc = (appData.clients.flour || []).find(function(x) { return x.name && c.name && x.name.trim() === c.name.trim(); });
+    if (!fc) return '';
+    const fRec = getRecord('flour', fc.id, ym);
+    const fQuota = fRec.flourQuota !== undefined ? parseFloat(fRec.flourQuota) : (parseFloat(fc.members) || 0);
+    const fCarry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fc.id, ym, 0) : 0;
+    const fTotal = Number((fQuota + fCarry).toFixed(2));
+    const fDisp = Number((parseFloat(fRec.flourDispensed) || 0).toFixed(2));
+    const fRem = Number(Math.max(0, fTotal - fDisp).toFixed(2));
+    return '<div style="background:#fefce8; border:1px solid #fde047; color:#854d0e; padding:6px 10px; border-radius:8px; margin:6px 0; font-size:0.84rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">' +
+        '<span><b>🌾 حساب الدقيق:</b> مستحق <b>' + fTotal + '</b> كجم</span>' +
+        '<span>صرف <b>' + fDisp + '</b> | متبقي <b style="color:#15803d;">' + fRem + ' كجم</b></span>' +
+    '</div>';
+})() +
+              '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
                     '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
                     supportGridHtml +
               '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;"><span style="color:#92400e; font-weight:bold;">🌾 حصة دقيق مقسمة (كجم):</span><input type="number" step="0.5" value="' + (rec.splitFlourKg || 0) + '" onchange="updateBreadFlourSplit(\'' + c.id + '\',this.value)" style="width:70px; text-align:center; border:1px solid #fcd34d; border-radius:5px; padding:3px; font-weight:bold;"></div>' +
@@ -1091,6 +1263,10 @@ const logsHtml = rec.logs.map(function(l) {
                         '<span style="font-weight:bold; color:' + (rec.settled ? '#15803d' : '#475569') + ';">' + (rec.settled ? '✅ الشهر مُصفّى (مُغلق ولا يُرحّل)' : '📊 حالة الشهر: تراكمي للشهر التالي') + '</span>' +
                         '<button type="button" class="btn-mini" style="background:' + (rec.settled ? '#64748b' : '#0f766e') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="toggleSettleMonth(\'' + c.id + '\')">' + (rec.settled ? '🔓 إلغاء التصفية' : '🔒 تصفية الشهر') + '</button>' +
                     '</div>' +
+'<div style="background:' + (rec.isPaused ? '#fef2f2' : '#f8fafc') + '; border:1px solid ' + (rec.isPaused ? '#fca5a5' : '#e2e8f0') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
+    '<span style="font-weight:bold; color:' + (rec.isPaused ? '#dc2626' : '#334155') + ';">' + (rec.isPaused ? '⏸️ البطاقة متوقفة منذ يوم ' + (rec.pausedDay || 1) : '▶️ حالة البطاقة: نشطة وتعمل') + '</span>' +
+    '<button type="button" class="btn-mini" style="background:' + (rec.isPaused ? '#16a34a' : '#ef4444') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="togglePauseCard(\'' + c.id + '\')">' + (rec.isPaused ? '▶️ إعادة تشغيل' : '⏸️ إيقاف مؤقت') + '</button>' +
+'</div>' +
 
                     '<div class="finance-panel">' +
                         '<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + f.extraLoaves + ' × ' + appData.prices.free + ' = ' + f.extraCost.toFixed(2) + '</b></span></div>' +
@@ -1369,13 +1545,14 @@ const logsHtml = rec.logs.map(function(l) {
             // 4. تصفير المتغيرات المؤقتة وحفظ وتحديث الشاشة فوراً
             pendingAction = null;
             pendingTargetId = null;
-            saveAll(true);
+            window.focusedClientId = null;
+            closeModal('pinModal');
             if (typeof render === 'function') render();
+            setTimeout(function() { saveAll(true); }, 10);
         }
-        closeModal('pinModal');
     }
 
-    async function exportData() {
+          async function exportData() {
         const jsonStr = JSON.stringify(appData, null, 2);
         const fileName = 'نسخة_الخبز_' + getMonthKey() + '.json';
 
@@ -1489,9 +1666,31 @@ function updateClientInfo(tab, clientId, field, newVal) {
 function updateBreadFlourSplit(clientId, kgVal) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
-    rec.splitFlourKg = parseFloat(kgVal) || 0;
+    const oldKg = parseFloat(rec.splitFlourKg) || 0;
+    const newKg = Math.max(0, parseFloat(kgVal) || 0);
+    const diffKg = Number((newKg - oldKg).toFixed(2));
+
+    rec.splitFlourKg = newKg;
     rec.updatedAt = Date.now();
-    saveAll();
+
+    const bClient = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+    if (bClient && diffKg !== 0) {
+        if (!appData.clients.flour) appData.clients.flour = [];
+        let fClient = appData.clients.flour.find(function(x) { return x.name && bClient.name && x.name.trim() === bClient.name.trim(); });
+        if (!fClient && newKg > 0) {
+            fClient = { id: 'fl_' + Date.now(), name: bClient.name.trim(), members: 0, updatedAt: Date.now() };
+            appData.clients.flour.push(fClient);
+        }
+        if (fClient) {
+            const fRec = getRecord('flour', fClient.id, ym);
+            const currentFQuota = fRec.flourQuota !== undefined ? (parseFloat(fRec.flourQuota) || 0) : (parseFloat(fClient.members) || 0);
+            fRec.flourQuota = Math.max(0, Number((currentFQuota + diffKg).toFixed(2)));
+            fRec.updatedAt = Date.now();
+        }
+    }
+
+    saveAll(true);
+    render();
 }
 
 function toggleFlourPaidStatus(clientId, totalMoney) {
@@ -1786,40 +1985,45 @@ function applyFullScreenCardMode() {
     const card = targetBody.closest('.person-card');
     if (!card) return;
 
-    // إضافة تنسيق مضغوط ذكي لجمع كل البيانات في شاشة واحدة دون تمرير
     if (!document.getElementById('compactOverlayStyle')) {
         const st = document.createElement('style');
         st.id = 'compactOverlayStyle';
         st.innerHTML =
-            '#fullScreenCardOverlay .person-card { padding: 8px !important; margin: 0 !important; font-size: 0.78rem !important; }' +
-            '#fullScreenCardOverlay .p-head { margin-bottom: 4px !important; }' +
-            '#fullScreenCardOverlay .p-title { font-size: 0.9rem !important; }' +
-            '#fullScreenCardOverlay #card_body_' + cid + ', #fullScreenCardOverlay [id^="card_body_"] { margin-top: 5px !important; padding-top: 5px !important; }' +
+            '#fullScreenCardOverlay .person-card { padding: 6px 8px !important; margin: 0 !important; font-size: 0.82rem !important; }' +
+            '#fullScreenCardOverlay .p-head { margin-bottom: 3px !important; }' +
+            '#fullScreenCardOverlay [id^="card_body_"] { margin-top: 4px !important; padding-top: 4px !important; }' +
             '#fullScreenCardOverlay .info-grid { gap: 3px !important; margin: 4px 0 !important; }' +
             '#fullScreenCardOverlay .info-cell { padding: 3px 2px !important; }' +
-            '#fullScreenCardOverlay .info-cell span { font-size: 0.65rem !important; }' +
-            '#fullScreenCardOverlay .info-cell strong, #fullScreenCardOverlay .info-cell input { font-size: 0.82rem !important; padding: 2px !important; }' +
-            '#fullScreenCardOverlay button, #fullScreenCardOverlay input, #fullScreenCardOverlay select { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 0.78rem !important; min-height: unset !important; }' +
-            '#fullScreenCardOverlay .log-btn { padding: 4px 8px !important; margin: 3px 0 !important; font-size: 0.75rem !important; }' +
-            '#fullScreenCardOverlay .calc-details { font-size: 0.72rem !important; margin: 3px 0 !important; padding: 3px !important; }';
+            '#fullScreenCardOverlay .info-cell span { font-size: 0.68rem !important; }' +
+            '#fullScreenCardOverlay .info-cell strong, #fullScreenCardOverlay .info-cell input { font-size: 0.88rem !important; padding: 1px !important; }' +
+            '#fullScreenCardOverlay button, #fullScreenCardOverlay input, #fullScreenCardOverlay select { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 0.82rem !important; min-height: unset !important; }' +
+            '#fullScreenCardOverlay .log-btn { padding: 4px 8px !important; margin: 3px 0 !important; font-size: 0.78rem !important; }' +
+            '#fullScreenCardOverlay .calc-details { font-size: 0.75rem !important; margin: 3px 0 !important; padding: 3px !important; }';
         document.head.appendChild(st);
     }
 
     const overlay = document.createElement('div');
     overlay.id = 'fullScreenCardOverlay';
-    overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:9999; overflow-y:auto; padding:6px 8px; box-sizing:border-box;';
+    overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:900; overflow-y:auto; padding:5px 8px; box-sizing:border-box;';
 
     const bar = document.createElement('div');
-    bar.innerHTML = '<button type="button" onclick="toggleCustomerCard(\'' + cid + '\')" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
+    bar.innerHTML = '<button type="button" onclick="toggleCustomerCard(\'' + cid + '\')" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
 
     targetBody.style.display = 'block';
     const arrow = card.querySelector('#card_arrow_' + cid);
     if (arrow) arrow.innerText = '▲';
-    card.style.zoom = '0.70';
+    card.style.zoom = '0.82';
     overlay.appendChild(bar);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
+
+    // نقل كل النوافذ المنبثقة فوق طبقة البطاقة المستقلة لتعمل جميع الأزرار فوراً
+    document.querySelectorAll('.modal, [id$="Modal"]').forEach(function(m) {
+        document.body.appendChild(m);
+        m.style.zIndex = '99999';
+    });
 }
+
   // === دالة فحص مساحة الذاكرة وأرشفة السجلات الأقدم من 6 شهور ===
 function getStorageUsagePercent() {
     let totalBytes = 0;
