@@ -162,10 +162,9 @@
           <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
         </div>
     </div>
-<div class="tabs">
-<div class="tab active" id="tab_daily" onclick="switchTab('daily')">🥖 توزيع خبز</div>
-<div class="tab" id="tab_flour" onclick="switchTab('flour')">🌾 توزيع الدقيق</div>
-<div class="tab" id="tab_admin" onclick="requestPin('openAdmin')">📊 الإدارة</div>
+<div class="tabs" style="display:flex; gap:6px;">
+<div class="tab active" id="tab_daily" onclick="switchTab('daily')" style="flex:1; white-space:nowrap; font-size:0.9rem; padding:9px 4px; text-align:center;">🥖 توزيع الخبز</div>
+<div class="tab" id="tab_flour" onclick="switchTab('flour')" style="flex:1; white-space:nowrap; font-size:0.9rem; padding:9px 4px; text-align:center;">🌾 تسليم الدقيق</div>
 </div>
 </div>
 
@@ -485,12 +484,8 @@ function calcFinancials(client, rec, ymOverride, depth) {
             balance: balance, clientEntitlementNet: clientEntitlementNet
         };
     }
-  function switchTab(tab) {
-          document.querySelectorAll('.container > .card').forEach(function(card) {
-            card.style.display = 'block';
-        });
-
-    activeTab = tab;
+    function switchTab(tab) {
+        activeTab = tab;
         currentFilter = 'all';
         document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
         document.getElementById('tab_' + tab).classList.add('active');
@@ -507,7 +502,7 @@ function calcFinancials(client, rec, ymOverride, depth) {
         }
         render();
     }
- 
+
     function toggleMembersInput() {
         const t = document.getElementById('newType').value;
         document.getElementById('newMembers').style.display = t === 'free' ? 'none' : 'block';
@@ -1151,7 +1146,8 @@ function togglePauseCard(clientId) {
 
         }, 'image/png');
     }
-    function sendFlourWhatsApp(clientId) {
+    document.getElementById('statsArea').style.display = '';
+  function sendFlourWhatsApp(clientId) {
         const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
         if (!c) return;
         const ym = getMonthKey();
@@ -1235,146 +1231,6 @@ function togglePauseCard(clientId) {
 
         openWhatsAppLink('', msg);
     }
-    function addBakeryExpense() {
-        const titleEl = document.getElementById('expTitle');
-        const amtEl = document.getElementById('expAmt');
-        const title = (titleEl.value || '').trim();
-        const amt = parseFloat(amtEl.value) || 0;
-        if (!title || amt <= 0) return alert('اكتب بيان المصروف والمبلغ بشكل صحيح');
-
-        const ym = getMonthKey();
-        appData.expenses = appData.expenses || {};
-        appData.expenses[ym] = appData.expenses[ym] || [];
-        appData.expenses[ym].push({
-            id: Date.now(),
-            title: title,
-            amount: amt,
-            date: document.getElementById('workDate').value || todayStr
-        });
-        saveAll();
-        render();
-    }
-
-    function deleteBakeryExpense(expId) {
-        const ym = getMonthKey();
-        if (!appData.expenses || !appData.expenses[ym]) return;
-        appData.expenses[ym] = appData.expenses[ym].filter(function(x) { return x.id !== expId; });
-        saveAll();
-        render();
-    }
-
-    function renderAdmin(container) {
-        document.getElementById('daySummaryBox').style.display = 'none';
-        const filterBox = document.getElementById('filterPillsBox') || document.querySelector('.pills-row');
-        if (filterBox) filterBox.style.display = 'none';
-        if (!container) return;
-        // إخفاء جميع بطاقات الإضافة والبحث وملخصات الدقيق والخبز عند فتح الإدارة
-        document.querySelectorAll('.container > div').forEach(function(el) {
-            if (!el.querySelector('#workDate') && el.id !== 'clientsList' && !el.contains(container)) {
-                el.style.display = 'none';
-            }
-        });
-
-        const ym = getMonthKey();
-        const parts = ym.split('-');
-        const monthName = MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0];
-
-        let breadReq = 0, breadPaid = 0, breadDebt = 0;
-        let debtors = [];
-        const breadList = appData.clients.daily || [];
-        breadList.forEach(function(c) {
-            const f = calcFinancials(c, getRecord('daily', c.id, ym), ym);
-            breadReq += Math.max(0, f.netRequired);
-            breadPaid += f.paidThisMonth;
-            if (f.balance > 0.01) {
-                breadDebt += f.balance;
-                debtors.push({ name: c.name, type: 'خبز', amount: f.balance });
-            }
-        });
-
-        let flourReq = 0, flourPaid = 0, flourDebt = 0;
-        const flourList = appData.clients.flour || [];
-        flourList.forEach(function(fc) {
-            const r = getRecord('flour', fc.id, ym);
-            const d = parseFloat(r.flourDispensed) || 0;
-            const m = r.flourAmount !== undefined ? parseFloat(r.flourAmount) : Number((d * (parseFloat(appData.prices.flour) || 0)).toFixed(2));
-            const p = parseFloat(r.flourPaid) || 0;
-            const u = Math.max(0, Number((m - p).toFixed(2)));
-            flourReq += m;
-            flourPaid += p;
-            if (u > 0.01) {
-                flourDebt += u;
-                debtors.push({ name: fc.name, type: 'دقيق', amount: u });
-            }
-        });
-
-        debtors.sort(function(a, b) { return b.amount - a.amount; });
-        const topDebtors = debtors.slice(0, 10);
-
-        const expList = (appData.expenses && appData.expenses[ym]) || [];
-        let totalExpenses = 0;
-        let expRowsHtml = '';
-        expList.forEach(function(ex) {
-            totalExpenses += ex.amount;
-            expRowsHtml += '<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid #f1f5f9; font-size:0.84rem;">' +
-                '<span><b>' + ex.title + '</b> <small style="color:#64748b;">(' + ex.date + ')</small></span>' +
-                '<div style="display:flex; align-items:center; gap:8px;">' +
-                    '<span style="color:#dc2626; font-weight:bold;">-' + ex.amount.toFixed(2) + ' ج.م</span>' +
-                    '<button type="button" onclick="deleteBakeryExpense(' + ex.id + ')" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:2px 6px; cursor:pointer;">✕</button>' +
-                '</div>' +
-            '</div>';
-        });
-
-        const totalCollected = breadPaid + flourPaid;
-        const totalDebt = breadDebt + flourDebt;
-        const netProfit = totalCollected - totalExpenses;
-
-        let debtorsHtml = topDebtors.length === 0
-            ? '<div style="text-align:center; color:#16a34a; padding:10px; font-weight:bold;">🎉 لا توجد ديون متأخرة على العملاء</div>'
-            : topDebtors.map(function(d, idx) {
-                return '<div style="display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid #f1f5f9; font-size:0.85rem;">' +
-                    '<span>' + (idx + 1) + '. <b>' + d.name + '</b> <small style="background:#f1f5f9; padding:1px 6px; border-radius:4px;">' + d.type + '</small></span>' +
-                    '<span style="color:#dc2626; font-weight:bold;">' + d.amount.toFixed(2) + ' ج.م</span>' +
-                '</div>';
-            }).join('');
-
-        container.innerHTML =
-            '<div style="background:#1e293b; color:#fff; padding:12px; border-radius:10px; margin-bottom:10px; text-align:center;">' +
-                '<div style="font-size:1.05rem; font-weight:bold;">📊 لوحة الإدارة والحسابات - ' + monthName + '</div>' +
-                '<div style="font-size:0.78rem; color:#94a3b8; margin-top:2px;">ملخص الإيرادات، المصروفات، وصافي الربح الفعلي</div>' +
-            '</div>' +
-            '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">' +
-                '<div style="background:#dcfce7; border:1px solid #86efac; padding:10px; border-radius:8px; text-align:center;">' +
-                    '<div style="font-size:0.78rem; color:#166534;">💰 إجمالي المحصّل</div>' +
-                    '<div style="font-size:1.15rem; font-weight:bold; color:#14532d;">' + totalCollected.toFixed(2) + ' ج.م</div>' +
-                '</div>' +
-                '<div style="background:#fee2e2; border:1px solid #fca5a5; padding:10px; border-radius:8px; text-align:center;">' +
-                    '<div style="font-size:0.78rem; color:#991b1b;">⚠️ ديون لدى العملاء</div>' +
-                    '<div style="font-size:1.15rem; font-weight:bold; color:#7f1d1d;">' + totalDebt.toFixed(2) + ' ج.م</div>' +
-                '</div>' +
-                '<div style="background:#fef3c7; border:1px solid #fcd34d; padding:10px; border-radius:8px; text-align:center;">' +
-                    '<div style="font-size:0.78rem; color:#92400e;">🧾 مصروفات المخبز</div>' +
-                    '<div style="font-size:1.15rem; font-weight:bold; color:#78350f;">' + totalExpenses.toFixed(2) + ' ج.م</div>' +
-                '</div>' +
-                '<div style="background:#e0f2fe; border:1px solid #7dd3fc; padding:10px; border-radius:8px; text-align:center;">' +
-                    '<div style="font-size:0.78rem; color:#075985;">💎 صافي الربح (المحصّل - المصروف)</div>' +
-                    '<div style="font-size:1.15rem; font-weight:bold; color:' + (netProfit >= 0 ? '#0369a1' : '#dc2626') + ';">' + netProfit.toFixed(2) + ' ج.م</div>' +
-                '</div>' +
-            '</div>' +
-            '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:10px;">' +
-                '<div style="font-weight:bold; color:#1e293b; margin-bottom:8px; font-size:0.9rem;">🧾 تسجيل مصروفات المخبز (أجور، صيانة، خامات...)</div>' +
-                '<div style="display:flex; gap:6px; margin-bottom:8px;">' +
-                    '<input type="text" id="expTitle" placeholder="بيان المصروف (مثلاً: أجرة عمال)" style="flex:2; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">' +
-                    '<input type="number" id="expAmt" placeholder="المبلغ" style="flex:1; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem; text-align:center;">' +
-                    '<button type="button" onclick="addBakeryExpense()" style="background:#0f172a; color:#fff; border:none; border-radius:6px; padding:7px 12px; font-weight:bold; cursor:pointer;">+ إضافة</button>' +
-                '</div>' +
-                (expRowsHtml || '<div style="text-align:center; color:#94a3b8; font-size:0.8rem; padding:6px;">لا توجد مصروفات مسجلة لهذا الشهر</div>') +
-            '</div>' +
-            '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px;">' +
-                '<div style="font-weight:bold; color:#991b1b; margin-bottom:8px; font-size:0.9rem;">📌 أعلى العملاء مديونية (أكبر 10 حسابات متبقية)</div>' +
-                debtorsHtml +
-            '</div>';
-    }
 
   function render() {
     window.openCardIds = window.openCardIds || {};
@@ -1387,10 +1243,6 @@ function togglePauseCard(clientId) {
             renderFlour();
             return;
         }
-        if (activeTab === 'admin') {
-renderAdmin(document.getElementById('clientsList'));
-          return;
-        }
 
         document.getElementById('daySummaryBox').style.display = 'flex';
         const ym = getMonthKey();
@@ -1401,8 +1253,8 @@ renderAdmin(document.getElementById('clientsList'));
       const container = document.getElementById('clientsList');
         container.innerHTML = '';
 
-        let dayTot = 0, daySup = 0, dayFre = 0;
-        let totDispensed = 0, totRem = 0, totDue = 0, totPaid = 0, totDebt = 0, totCredit = 0;
+let dayTot = 0, daySup = 0, dayFre = 0, dayReqSup = 0;
+    let totDispensed = 0, totRem = 0, totDue = 0, totPaid = 0, totDebt = 0, totCredit = 0;
         let cntSup = 0, cntFre = 0, cntUnserved = 0, cntPaid = 0, cntUnpaid = 0;
         let shown = 0;
         list.forEach(function(c, idx) {
@@ -1418,7 +1270,8 @@ renderAdmin(document.getElementById('clientsList'));
             const isClientUnpaid = f.balance > 0.01;
             if (isClientUnpaid) cntUnpaid++; else cntPaid++;
             if (currentFilter === 'paid' && isClientUnpaid) return;
-            if (currentFilter === 'unpaid' && !isClientUnpaid) return;
+                   if (c.type === 'support' && !rec.isPaused) { dayReqSup += ((parseInt(c.members) || 1) * 5); }
+          if (currentFilter === 'unpaid' && !isClientUnpaid) return;
 
             totDispensed += f.dispensed;
             totRem += f.remaining;
@@ -1482,11 +1335,15 @@ const logsHtml = rec.logs.map(function(l) {
 
             container.innerHTML +=
                 '<div class="' + cardCls + '">' +
-'<div class="p-head" style="cursor:pointer; margin-bottom:0;" onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')">' +
-'<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;"><span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:2px 8px; border-radius:6px; font-weight:bold; font-size:0.88rem;">' + (idx + 1) + '</span><span style="font-weight:800; font-size:1.08rem; color:#0f172a; letter-spacing:-0.2px;">' + c.name + '</span> ' + badgeHtml + '</div>' +
+                '<div class="p-head" style="cursor:pointer; display:flex; align-items:center; gap:6px; padding:2px 0;" onclick="toggleCustomerCard(\'' + c.id + '\')">' +
+                    '<span class="badge badge-num" style="flex-shrink:0;">' + (idx + 1) + '</span>' +
+                    '<span style="flex:1; font-weight:bold; font-size:0.95rem; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + c.name + '</span>' +
+                    '<span style="font-size:0.74rem; font-weight:bold; background:#dcfce7; color:#166534; padding:2px 6px; border-radius:6px; white-space:nowrap; flex-shrink:0;">متبقي ' + f.remaining + '</span>' +
+                    '<span style="font-size:0.78rem; font-weight:bold; color:' + (f.balance > 0.01 ? '#dc2626' : '#16a34a') + '; flex-shrink:0;">' + (f.balance > 0.01 ? '❌ ' + f.balance.toFixed(0) : '✅') + '</span>' +
+                    '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding-right:2px; flex-shrink:0;">' + (window.openCardIds[c.id] ? '▲' : '▼') + '</span>' +
               '</div>' +
 '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
-'<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 10px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b>' + c.name + '</b><div style="display:flex; gap:6px;"><button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل الاسم</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; gap:5px; background:#f8fafc; padding:5px 7px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b style="flex:1; font-size:0.88rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + c.name + '</b><div style="display:flex; gap:4px; flex-shrink:0;"><button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
               (function() {
                         const savedF = (window.flexDates && window.flexDates[c.id]) || { ym: ym, day: dateVal.slice(8, 10) };
                         let mOpts = '';
@@ -1577,11 +1434,35 @@ const logsHtml = rec.logs.map(function(l) {
         }
 
         document.getElementById('emptyMsg').style.display = shown === 0 ? 'block' : 'none';
-        document.getElementById('daySummary').innerText = dayTot + ' رغيف (دعم: ' + daySup + ' | حر: ' + dayFre + ')';
+        const dayDiff = daySup - dayReqSup;
+        let diffText = '';
+        if (dayDiff === 0) diffText = '✅ خالص (0)';
+        else if (dayDiff < 0) diffText = '⚠️ باقي للعملاء: ' + Math.abs(dayDiff) + ' رغيف';
+        else diffText = '➕ زيادة منصرفة: +' + dayDiff + ' رغيف';
+
+        document.getElementById('daySummaryBox').style.display = 'block';
+        document.getElementById('daySummary').innerHTML =
+            '<div onclick="var el=document.getElementById(\'daySummaryDetails\'); el.style.display=el.style.display===\'none\'?\'block\':\'none\';" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:0.86rem;">' +
+                '<span>المُسلّم: <b>' + dayTot + '</b> رغيف</span>' +
+                '<span><b>' + diffText + '</b> <small style="color:#15803d;">▼</small></span>' +
+            '</div>' +
+            '<div id="daySummaryDetails" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #86efac; font-size:0.83rem; color:#0f172a; line-height:1.6;">' +
+                '<div>• تفصيل المُسلّم: دعم <b>' + daySup + '</b> رغيف | حر <b>' + dayFre + '</b> رغيف</div>' +
+                '<div>• التزام بطاقات الدعم اليوم: <b>' + dayReqSup + '</b> رغيف</div>' +
+            '</div>';
+
         const statsEl = document.getElementById('statsArea');
-        statsEl.innerHTML = activeTab === 'daily'
-            ? '<div class="stat-box"><div class="stat-title">المصروف بالشهر</div><div class="stat-val">' + totDispensed + '</div></div><div class="stat-box green"><div class="stat-title">المتبقي</div><div class="stat-val">' + totRem + '</div></div>'
-            : '<div class="stat-box"><div class="stat-title">المطلوب</div><div class="stat-val">' + totDue.toFixed(0) + '</div></div><div class="stat-box green"><div class="stat-title">المحصّل</div><div class="stat-val">' + totPaid.toFixed(0) + '</div></div><div class="stat-box red"><div class="stat-title">متبقي لنا</div><div class="stat-val">' + totDebt.toFixed(0) + '</div></div><div class="stat-box blue"><div class="stat-title">رصيد لهم</div><div class="stat-val">' + totCredit.toFixed(0) + '</div></div>';
+        statsEl.style.display = '';
+        if (statsEl.parentElement) statsEl.parentElement.style.display = '';
+        const fp = document.getElementById('filterPills');
+        if (fp) {
+            fp.style.display = '';
+            if (fp.parentElement) fp.parentElement.style.display = '';
+
+        }
+        statsEl.innerHTML =
+            '<div class="stat-box"><div class="stat-title">المصروف بالشهر</div><div class="stat-val">' + totDispensed + '</div></div>' +
+            '<div class="stat-box green"><div class="stat-title">المتبقي</div><div class="stat-val">' + totRem + '</div></div>';
 
            document.getElementById('filterPills').innerHTML =
          '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
@@ -1793,11 +1674,6 @@ const logsHtml = rec.logs.map(function(l) {
         }
         if (val !== (appData.pin || '0000')) {
             return alert('❌ الرقم السري غير صحيح');
-        }
-            if (pendingAction === 'openAdmin') {
-            closeModal('pinModal');
-            switchTab('admin');
-            return;
         }
       if (pendingAction === 'deleteClient' && pendingTargetId) {
             const targetId = pendingTargetId;
@@ -2025,6 +1901,35 @@ function deleteFlourTrade(tradeId) {
         saveAll();
     }
 }
+    // تسجيل استلام دقيق وارد للمخزن
+    function addFlourIncoming() {
+        const inp = document.getElementById('flourInKgInput');
+        const noteInp = document.getElementById('flourInNoteInput');
+        const amt = parseFloat(inp.value) || 0;
+        if (amt <= 0) return alert('أدخل كمية الدقيق المستلمة بالكيلو');
+
+        const ym = getMonthKey();
+        const dateVal = document.getElementById('workDate').value || todayStr;
+        appData.flourInLogs = appData.flourInLogs || {};
+        appData.flourInLogs[ym] = appData.flourInLogs[ym] || [];
+        appData.flourInLogs[ym].push({
+            id: String(Date.now()),
+            amount: amt,
+            note: (noteInp && noteInp.value.trim()) || 'استلام حصة دقيق',
+            date: dateVal
+        });
+        saveAll();
+        renderFlour();
+    }
+
+    // حذف سجل استلام دقيق
+    function deleteFlourIncoming(logId) {
+        const ym = getMonthKey();
+        if (!appData.flourInLogs || !appData.flourInLogs[ym]) return;
+        appData.flourInLogs[ym] = appData.flourInLogs[ym].filter(function(x) { return String(x.id) !== String(logId); });
+        saveAll();
+        renderFlour();
+    }
 
 function renderFlour() {
     document.getElementById('daySummaryBox').style.display = 'none';
@@ -2154,7 +2059,19 @@ function renderFlour() {
 
     document.getElementById('statsArea').innerHTML =
 '<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
-            '<div style="display:none; font-size:0.82rem; font-weight:bold; color:#92400e; margin-bottom:8px;">⚖️ تسجيل بيع أو شراء دقيق حر (بسعر متغير):</div>' +
+               '<div style="display:flex; gap:5px; margin-bottom:6px; align-items:center;">' +
+                '<input type="number" step="1" id="flourInKgInput" placeholder="الكمية (كجم)" style="flex:1; min-width:0; padding:6px; border:1px solid #86efac; border-radius:6px; text-align:center; font-weight:bold; background:#fff; font-size:0.82rem;">' +
+                '<input type="text" id="flourInNoteInput" placeholder="ملاحظة (اختياري)" style="flex:1.1; min-width:0; padding:6px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.82rem;">' +
+                '<button type="button" onclick="addFlourIncoming()" style="background:#15803d; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer; padding:6px 10px; font-size:0.8rem; white-space:nowrap;">📥 + استلام</button>' +
+                (inLogs.length > 0 ? '<button type="button" onclick="var el=document.getElementById(\'flourInHistoryBox\'); el.style.display=el.style.display===\'none\'?\'block\':\'none\';" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold; cursor:pointer; padding:6px 8px; font-size:0.78rem; white-space:nowrap;">📋 (' + inLogs.length + ')</button>' : '') +
+            '</div>' +
+            (inLogs.length > 0 ? '<div id="flourInHistoryBox" style="display:none; margin-bottom:8px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:4px 8px; max-height:110px; overflow-y:auto;">' + inLogs.map(function(l) {
+                return '<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.76rem; padding:4px 0; border-bottom:1px dashed #f1f5f9;">' +
+                    '<span>📥 <b>+' + l.amount + ' كجم</b> (' + (l.note || 'وارد') + ' - ' + (l.date || '') + ')</span>' +
+                    '<button type="button" onclick="deleteFlourIncoming(\'' + l.id + '\')" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:2px 6px; cursor:pointer;">✕</button>' +
+                '</div>';
+            }).join('') + '</div>' : '') +   
+      '<div style="display:none; font-size:0.82rem; font-weight:bold; color:#92400e; margin-bottom:8px;">⚖️ تسجيل بيع أو شراء دقيق حر (بسعر متغير):</div>' +
             '<div style="display:none; gap:6px; margin-bottom:6px;">' +
                 '<select id="fTradeType" style="flex:1; padding:7px; border:1px solid #f59e0b; border-radius:6px; font-weight:bold; background:#fff;">' +
                     '<option value="sell">📤 بيع دقيق (صادر)</option>' +
@@ -2174,10 +2091,17 @@ function renderFlour() {
             '</div>' +
             (trades.length > 0 ? '<button type="button" class="log-btn" style="margin-top:8px; background:#fef3c7; border-color:#fde68a; color:#92400e;" onclick="var el=document.getElementById(\'flourTradesBox\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل البيع والشراء الحر (' + trades.length + ' عمليات | مبيعات: ' + tradeSellMoney + ' ج.م)</button><div class="logs-box" id="flourTradesBox">' + tradesHtml + '</div>' : '') +
         '</div>' +
-        '<div class="stat-box"><div class="stat-title">مستحق البطاقات</div><div class="stat-val">' + totDueKg + ' كجم</div></div>' +
+        '<div class="stat-box"><div class="stat-title">مستحق الشهر</div><div class="stat-val">' + totDueKg + ' كجم</div></div>' +
+        '<div class="stat-box blue"><div class="stat-title">المعدل اليومي (÷30)</div><div class="stat-val">' + (totDueKg / 30).toFixed(1) + ' كجم</div></div>' +
         '<div class="stat-box green"><div class="stat-title">متبقي للبطاقات</div><div class="stat-val">' + totRemKg + ' كجم</div></div>' +
         '<div class="stat-box red"><div class="stat-title">لم يُدفع (بطاقات)</div><div class="stat-val">' + totUnpaidMoney.toFixed(0) + ' ج.م</div></div>';
-    document.getElementById('filterPills').innerHTML =
+    const fpFlour = document.getElementById('filterPills');
+    if (fpFlour) {
+        fpFlour.style.display = '';
+        if (fpFlour.parentElement) fpFlour.parentElement.style.display = '';
+    }
+
+      document.getElementById('filterPills').innerHTML =
         '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
         '<div class="pill ' + (currentFilter === 'unpaid' ? 'active' : '') + '" onclick="setFilter(\'unpaid\')">❌ لم يدفع (' + cntUnpaid + ')</div>' +
         '<div class="pill ' + (currentFilter === 'paid' ? 'active' : '') + '" onclick="setFilter(\'paid\')">✅ دفع (' + cntPaid + ')</div>'+
