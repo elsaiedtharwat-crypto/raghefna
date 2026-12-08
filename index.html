@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -9,6 +9,10 @@
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#78350f">
     <style>
+input[type="number"] {
+    font-variant-numeric: lining-nums;
+    direction: ltr;
+}
 
       .person-card .p-title, .person-card .p-head > div:first-child { font-size: 1.05rem !important; }
 .person-card .info-cell span { font-size: 0.88rem !important; }
@@ -188,6 +192,17 @@
                 <input type="number" step="0.1" id="pFlour" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
         </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#92400e; white-space:nowrap; margin-bottom:2px;">حصة الفرد خبز (رغيف):</label>
+                <input type="number" step="1" id="pBreadQuota" value="150" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box; border:1px solid #fde68a; background:#fffbeb;">
+            </div>
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#166534; white-space:nowrap; margin-bottom:2px;">حصة الفرد دقيق (كجم):</label>
+                <input type="number" step="0.5" id="pFlourQuota" value="10" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box; border:1px solid #bbf7d0; background:#f0fdf4;">
+            </div>
+        </div>
+
 <div style="margin-top:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 10px;">
     <div onclick="var b=document.getElementById('toolsGridBody'); var a=document.getElementById('toolsGridArrow'); if(b.style.display==='none'){b.style.display='grid';a.innerText='▲';}else{b.style.display='none';a.innerText='▼';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:bold; font-size:0.8rem; color:#334155;">
         <span>⚙️ التقارير والجرد وإغلاق الشهر</span>
@@ -445,7 +460,7 @@
         }
 
         const prevCarry = getPrevMonthCarry(tab, client, prevYm, depth + 1);
-        const prevQuota = (parseInt(client.members) || 0) * 150;
+const prevQuota = (parseInt(client.members) || 0) * (appData.prices.breadQuota || 150);
         const prevDisp = prevRec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0) + ((parseFloat(prevRec.splitFlourKg) || 0) * 15);
         return Math.max(0, (prevQuota + prevCarry) - prevDisp);
     }
@@ -467,7 +482,8 @@ function calcFinancials(client, rec, ymOverride, depth) {
         if (!depth) depth = 0;
         const ym = ymOverride || getMonthKey();
         const members = parseInt(client.members) || 0;
-        const quota = client.type === 'support' ? (members * 150) : 0;
+  const quota = client.type === 'support' ? (members * (appData.prices.breadQuota || 150)) : 0;
+
         const prevYm = getPrevMonthKey(ym);
         const prevKey = activeTab + '_' + client.id + '_' + prevYm;
         const prevRec = appData.records[prevKey];
@@ -544,8 +560,8 @@ function calcFinancials(client, rec, ymOverride, depth) {
         const memInp = document.getElementById('newMembers');
         if (tab === 'flour') {
             sel.style.display = 'none';
-            memInp.placeholder = 'حصة الدقيق (كجم)';
-            memInp.value = '10';
+            memInp.placeholder = 'عدد الأفراد (الفرد = 10 كجم)';
+            memInp.value = '1';
         } else {
             sel.style.display = 'block';
             memInp.placeholder = 'عدد الأفراد';
@@ -563,11 +579,12 @@ function calcFinancials(client, rec, ymOverride, depth) {
         currentFilter = f;
         render();
     }
-
     function updatePrices() {
         appData.prices.support = parseFloat(document.getElementById('pSupport').value) || 0;
         appData.prices.free = parseFloat(document.getElementById('pFree').value) || 0;
         appData.prices.flour = parseFloat(document.getElementById('pFlour').value) || 0;
+        appData.prices.breadQuota = parseFloat(document.getElementById('pBreadQuota').value) || 150;
+        appData.prices.flourQuota = parseFloat(document.getElementById('pFlourQuota').value) || 10;
         saveAll();
     }
 
@@ -576,7 +593,9 @@ function calcFinancials(client, rec, ymOverride, depth) {
         if (!name) return alert('اكتب اسم العميل أولاً');
         const type = activeTab === 'flour' ? 'support' : document.getElementById('newType').value;
         const phone = document.getElementById('newPhone').value.trim();
-        const members = parseFloat(document.getElementById('newMembers').value) || 1;
+        const rawMembers = parseFloat(document.getElementById('newMembers').value) || 1;
+        const unitFlour = (appData.prices && appData.prices.flourQuota) ? appData.prices.flourQuota : 10;
+        const members = activeTab === 'flour' ? (rawMembers * unitFlour) : rawMembers;
         if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
         appData.clients[activeTab].push({
             id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
@@ -584,8 +603,100 @@ function calcFinancials(client, rec, ymOverride, depth) {
         });
         document.getElementById('newName').value = '';
         document.getElementById('newPhone').value = '';
+        document.getElementById('newMembers').value = '1';
         saveAll();
     }
+
+function convertFlourToBreadCard(flourClientId, breadTab, flourKg = 5) {
+    // 1. جلب بيانات عميل الدقيق
+    const fCust = (appData.clients.flour || []).find(c => c.id === flourClientId);
+    if (!fCust) return alert('العميل غير موجود في قائمة الدقيق!');
+
+    // 2. البحث التلقائي عن القائمة التي تحتوي على عملاء الخبز (الـ 18 عميل)
+    let targetTab = null;
+    for (const key in appData.clients) {
+        if (key !== 'flour' && Array.isArray(appData.clients[key]) && appData.clients[key].length > 0) {
+            targetTab = key;
+            break;
+        }
+    }
+    if (!targetTab) targetTab = 'daily';
+
+    const loavesToAdd = flourKg * 15; // 5 كجم × 15 = 75 رغيف
+    if (!confirm('هل تريد تحويل ' + flourKg + ' كجم دقيق (' + loavesToAdd + ' رغيف) للعميل (' + fCust.name + ') إلى قسم (' + targetTab + ')؟')) {
+        return;
+    }
+
+    const currentYm = getMonthKey();
+
+    // 3. خصم الـ 5 كيلو من سجل الدقيق
+    const fRec = getRecord('flour', fCust.id, currentYm);
+    const currentConv = parseFloat(fRec.flourConvertedToBread) || 0;
+    fRec.flourConvertedToBread = Number((currentConv + flourKg).toFixed(2));
+    fRec.updatedAt = Date.now();
+
+    // 4. إنشاء بطاقة جديدة بنفس الاسم في قائمة الخبز الصحيحة
+    let bCust = appData.clients[targetTab].find(c => c.name.trim() === fCust.name.trim());
+
+    if (!bCust) {
+        bCust = {
+            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+            name: fCust.name.trim(),
+            type: 'support',
+            phone: fCust.phone || '',
+            members: 0
+        };
+        appData.clients[targetTab].push(bCust);
+    }
+
+    // 5. إضافة الـ 75 رغيف لرصيد بطاقة الخبز
+    const bRec = getRecord(targetTab, bCust.id, currentYm);
+    const currentCarry = parseFloat(bRec.prevCarryManual) || 0;
+    bRec.prevCarryManual = currentCarry + loavesToAdd;
+    bRec.updatedAt = Date.now();
+
+    // 6. حفظ وتحديث الواجهة
+    saveAll();
+    alert('✅ تم إنشاء البطاقة باسم "' + fCust.name + '" برصيد ' + loavesToAdd + ' رغيف بنجاح!');
+}
+
+  function giveFlourClientBreadCard(flourClientId, breadTab = 'daily', kgAmount = 5) {
+    // 1. جلب بيانات عميل الدقيق
+    const fCust = (appData.clients.flour || []).find(c => c.id === flourClientId);
+    if (!fCust) return alert('العميل غير موجود في قائمة الدقيق!');
+
+    // 2. التأكد من وجود قائمة الخبز (daily أو monthly)
+    if (!appData.clients[breadTab]) appData.clients[breadTab] = [];
+
+    // 3. البحث هل للعميل بطاقة خبز بنفس الاسم مسبقاً؟
+    let bCust = appData.clients[breadTab].find(c => c.name.trim() === fCust.name.trim());
+
+    if (!bCust) {
+        // إنشاء بطاقة جديدة بنفس الاسم في قسم الخبز
+        bCust = {
+            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+            name: fCust.name.trim(),
+            type: 'support', // تموين (أو 'free' حسب رغبتك)
+            phone: fCust.phone || '',
+            members: 1
+        };
+        appData.clients[breadTab].push(bCust);
+    }
+
+    // 4. حساب الرغيف (5 كيلو × 15 = 75 رغيف حسب معادلة تطبيقك)
+    const loavesToAdd = kgAmount * 15;
+    const currentYm = typeof ym !== 'undefined' ? ym : new Date().toISOString().slice(0, 7);
+
+    // 5. تسجيل الحصة في سجل الخبز للشهر الحالي
+    const bRec = getRecord(breadTab, bCust.id, currentYm);
+    // ملاحظة: إذا كان حقل الحصة في سجل الخبز اسمه quota أو extraLoaves عدّله هنا
+    bRec.extraLoaves = (parseFloat(bRec.extraLoaves) || 0) + loavesToAdd;
+    bRec.updatedAt = Date.now();
+
+    // 6. حفظ وتحديث الواجهة
+    saveAll();
+    alert('✅ تم إنشاء بطاقة خبز لـ (' + fCust.name + ') وإضافة ' + kgAmount + ' كيلو (' + loavesToAdd + ' رغيف) بنجاح!');
+}
 
     function updateMemberCount(clientId, val) {
         const list = appData.clients[activeTab] || [];
@@ -1387,9 +1498,13 @@ const logsHtml = rec.logs.map(function(l) {
             const payStatusBadge = f.balance > 0.01
                 ? '<span class="badge badge-debt">❌ لم يدفع (' + f.balance.toFixed(0) + ')</span>'
                 : '<span class="badge badge-rem">✅ دفع</span>';
-            const badgeHtml = (c.type === 'support'
+            const todayStatusBadge = servedToday
+                ? '<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">✅ صرف اليوم (' + todayAmt + ')</span>'
+                : '<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d;">⏳ لم يصرف</span>';
+            const badgeHtml = todayStatusBadge + ' ' + (c.type === 'support'
                 ? '<span class="badge ' + (f.remaining >= 0 ? 'badge-rem' : 'badge-debt') + '">متبقي ' + f.remaining + '</span>'
                 : '<span class="badge badge-free">حر</span>') + ' ' + payStatusBadge;
+
           const supportGridHtml = c.type === 'support'
                 ? '<div class="info-grid"><div class="info-cell"><span>الأفراد</span><input type="number" value="' + c.members + '" onchange="updateMemberCount(\'' + c.id + '\',this.value)"></div><div class="info-cell"><span>الحصة</span><strong>' + f.quota + '</strong></div><div class="info-cell"><span>ترحيل سابق</span><input type="number" style="color:' + (f.prevCarry > 0 ? '#0284c7' : '#333') + '; font-weight:bold;" value="' + f.prevCarry + '" onchange="updatePrevCarry(\'' + c.id + '\',this.value)"></div><div class="info-cell"><span>المنصرف</span><strong>' + f.dispensed + '</strong></div><div class="info-cell"><span>زيادة إضافية</span><strong style="color:' + (f.extraLoaves > 0 ? '#d97706' : '#333') + '">' + f.extraLoaves + '</strong></div><div class="info-cell"><span>المتبقي</span><strong style="color:' + (f.remaining === 0 ? '#16a34a' : '#d97706') + '">' + f.remaining + '</strong></div></div>'
                 : '';
@@ -1414,16 +1529,21 @@ const logsHtml = rec.logs.map(function(l) {
                 : '';
 
             container.innerHTML +=
-                '<div class="' + cardCls + '">' +
-                '<div class="p-head" style="cursor:pointer; display:flex; align-items:center; gap:6px; padding:2px 0;" onclick="toggleCustomerCard(\'' + c.id + '\')">' +
-                    '<span class="badge badge-num" style="flex-shrink:0;">' + (idx + 1) + '</span>' +
-                    '<span style="flex:1; font-weight:bold; font-size:0.95rem; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + c.name + '</span>' +
-                    '<span style="font-size:0.74rem; font-weight:bold; background:#dcfce7; color:#166534; padding:2px 6px; border-radius:6px; white-space:nowrap; flex-shrink:0;">متبقي ' + f.remaining + '</span>' +
-                    '<span style="font-size:0.78rem; font-weight:bold; color:' + (f.balance > 0.01 ? '#dc2626' : '#16a34a') + '; flex-shrink:0;">' + (f.balance > 0.01 ? '❌ ' + f.balance.toFixed(0) : '✅') + '</span>' +
-                    '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding-right:2px; flex-shrink:0;">' + (window.openCardIds[c.id] ? '▲' : '▼') + '</span>' +
-              '</div>' +
-'<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
-                    '<div style="display:flex; justify-content:space-between; align-items:center; gap:5px; background:#f8fafc; padding:5px 7px; border-radius:6px; margin-bottom:8px; border:1px solid #e2e8f0;"><b style="flex:1; font-size:0.88rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + c.name + '</b><div style="display:flex; gap:4px; flex-shrink:0;"><button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button><button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل</button><button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button></div></div>' +
+'<div class="' + cardCls + '">' +
+    '<div class="p-head" style="cursor:pointer; display:flex; align-items:center; gap:5px; padding:2px 0;" onclick="toggleCustomerCard(\'' + c.id + '\')">' +
+        '<span class="badge badge-num" style="flex-shrink:0;">' + (idx + 1) + '</span>' +
+        '<span style="flex:1; min-width:0; font-weight:bold; font-size:0.92rem; color:#1e293b; line-height:1.25; white-space:normal; word-break:break-word;">' + c.name + '</span>' +
+        '<span style="font-size:0.72rem; font-weight:bold; padding:2px 5px; border-radius:6px; white-space:nowrap; flex-shrink:0; ' + (servedToday ? 'background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;">✅ ' + todayAmt : 'background:#fef3c7; color:#b45309; border:1px solid #fcd34d;">⏳') + '</span>' +
+        '<span style="font-size:0.72rem; font-weight:bold; background:#dcfce7; color:#166534; padding:2px 5px; border-radius:6px; white-space:nowrap; flex-shrink:0;">' + f.remaining + '</span>' +
+        '<span id="card_arrow_' + c.id + '" style="font-size:0.80rem; color:#64748b; flex-shrink:0;">' + (window.openCardIds[c.id] ? '▲' : '▼') + '</span>' +
+    '</div>' +
+    '<div id="card_body_' + c.id + '" style="display:' + (window.openCardIds[c.id] ? 'block' : 'none') + '; margin-top:8px; border-top:1px dashed #e2e8f0; padding-top:8px;">' +
+        '<div style="display:flex; justify-content:flex-end; gap:4px; margin-bottom:8px;">' +
+            '<button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold; font-size:0.75rem; padding:4px 6px;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button>' +
+            '<button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155; font-size:0.75rem; padding:4px 6px;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل</button>' +
+            '<button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:0.75rem; padding:4px 6px;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button>' +
+        '</div>' +
+
               (function() {
                         const savedF = (window.flexDates && window.flexDates[c.id]) || { ym: ym, day: dateVal.slice(8, 10) };
                         let mOpts = '';
@@ -1723,6 +1843,9 @@ statsEl.innerHTML =
                     document.getElementById('pSupport').value = appData.prices.support;
                     document.getElementById('pFree').value = appData.prices.free;
                     document.getElementById('pFlour').value = appData.prices.flour || 2.5;
+                  if (document.getElementById('pBreadQuota')) document.getElementById('pBreadQuota').value = appData.prices.breadQuota || 150;
+if (document.getElementById('pFlourQuota')) document.getElementById('pFlourQuota').value = appData.prices.flourQuota || 10;
+
                     render();
                 }
             }
@@ -2131,21 +2254,38 @@ const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixe
      window.flourRenderLimit = window.flourRenderLimit || 60;
      if (shown > window.flourRenderLimit) return;
 
-        const moneyUnpaid = Math.max(0, Number((moneyReq - moneyPaid).toFixed(2)));
-        const payBtnHtml = isPaid
-            ? '<button type="button" onclick="toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:4px 10px; font-weight:bold; font-size:0.78rem; cursor:pointer;">✅ خالص (' + moneyPaid + ' ج.م)</button>'
-            : '<button type="button" onclick="toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:8px; padding:4px 10px; font-weight:bold; font-size:0.78rem; cursor:pointer;">❌ متبقي (' + moneyUnpaid + ' ج.م من ' + moneyReq + ')</button>';
+        const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
+        let payBtnHtml = '';
+        let headStatusIcon = '';
 
-      const isCardOpen = !!window.openCardIds[c.id];
+        if (moneyReq === 0 && moneyRem === 0) {
+            payBtnHtml = '<div style="background:#f8fafc; color:#64748b; border:1px solid #e2e8f0; border-radius:8px; padding:6px 10px; font-weight:bold; font-size:0.80rem; text-align:center;">⚪ لا توجد معاملات مالية</div>';
+            headStatusIcon = '';
+        } else if (isPaid || moneyRem === 0) {
+            const clearNote = moneyReq < 0
+                ? 'تم دفع مستحقاته (' + Math.abs(moneyReq) + ' ج.م)'
+                : 'تم سداد المستحق عليه (' + moneyPaid + ' ج.م)';
+            payBtnHtml = '<button type="button" onclick="if(confirm(\'هل تريد إلغاء حالة السداد وإرجاع المبلغ كغير مدفوع؟\')) toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:6px 10px; font-weight:bold; font-size:0.80rem; cursor:pointer; width:100%;">✅ خالص — ' + clearNote + '</button>';
+            headStatusIcon = '✅';
+        } else if (moneyRem > 0) {
+            payBtnHtml = '<button type="button" onclick="if(confirm(\'هل تؤكد استلام مبلغ ' + moneyRem + ' ج.م من العميل وتسوية الحساب؟\')) toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:8px; padding:6px 10px; font-weight:bold; font-size:0.80rem; cursor:pointer; width:100%;">🔴 عليه للمخبز: ' + moneyRem + ' ج.م (من أصل ' + moneyReq + ' ج.م)</button>';
+            headStatusIcon = '🔴';
+        } else {
+            payBtnHtml = '<button type="button" onclick="if(confirm(\'هل تؤكد تسليم مبلغ ' + Math.abs(moneyRem) + ' ج.م للعميل وتسوية مستحقاته؟\')) toggleFlourPaidStatus(\'' + c.id + '\',' + moneyReq + ')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; border-radius:8px; padding:6px 10px; font-weight:bold; font-size:0.80rem; cursor:pointer; width:100%;">🔵 له عند المخبز: ' + Math.abs(moneyRem) + ' ج.م (من أصل ' + Math.abs(moneyReq) + ' ج.م)</button>';
+            headStatusIcon = '🔵';
+        }
+
+        const isCardOpen = !!window.openCardIds[c.id];
         container.innerHTML +=
             '<div class="card person-card' + (isPaid ? ' fully-paid-card' : '') + '" style="padding:10px;">' +
                 '<div onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')" style="display:flex; align-items:center; gap:6px; cursor:pointer;">' +
                     '<span class="badge badge-num">' + (idx + 1) + '</span>' +
                     '<span style="flex:1; font-weight:bold; font-size:1rem; color:#1e293b;">' + c.name + '</span>' +
-                    '<span style="font-size:0.75rem; font-weight:bold; color:' + (isPaid ? '#16a34a' : '#dc2626') + ';">' + (isPaid ? '✅' : (moneyReq > 0 ? '❌' : '')) + '</span>' +
+                    '<span style="font-size:0.80rem; font-weight:bold;">' + headStatusIcon + '</span>' +
                     '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (isCardOpen ? '▲' : '▼') + '</span>' +
                 '</div>' +
-                '<div id="card_body_' + c.id + '" style="display:' + (isCardOpen ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
+
+      '<div id="card_body_' + c.id + '" style="display:' + (isCardOpen ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
                     '<div style="display:flex; gap:6px; margin-bottom:8px;">' +
                         '<input type="text" value="' + c.name + '" onchange="updateClientInfo(\'flour\',\'' + c.id + '\',\'name\',this.value)" style="flex:1; font-weight:bold; border:1px dashed #cbd5e1; border-radius:6px; padding:5px 8px; background:#f8fafc;">' +
                         '<button class="btn-wa" onclick="sendFlourWhatsApp(\'' + c.id + '\')">📲</button>' +
@@ -2170,6 +2310,8 @@ const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixe
                     '</div>' +            
  '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:6px 10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
     '<span style="color:#166534; font-weight:bold;">🔄 تم صرفه خبز (كجم) <small style="font-weight:normal;">(' + (convBreadKg * 15) + ' رغيف)</small>:</span>' +
+'<button type="button" onclick="convertFlourToBreadCard(\'' + c.id + '\', \'monthly\', 5)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; margin:0 4px;">🍞 +5 كجم خبز</button>' +
+
     '<input type="number" step="0.5" value="' + convBreadKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourConvertedToBread\',this.value)" style="width:70px; text-align:center; border:1px solid #4ade80; border-radius:5px; padding:3px; font-weight:bold; color:#15803d; background:#fff;">' +
 '</div>' +
   
@@ -3036,6 +3178,15 @@ function sendDailyDoughWA() {
         shareReceiptAsImage("جرد يومي - المخبز", "تاريخ " + dateStr, lines, "", "جرد-يومي-" + dateStr);
     }
 }
+// إجبار جميع خانات الأرقام في التطبيق على العرض بالشكل الإنجليزي (12345)
+setInterval(function() {
+    document.querySelectorAll('input[type="number"]').forEach(function(inp) {
+        inp.type = 'text';
+        inp.setAttribute('inputmode', 'decimal');
+        inp.setAttribute('lang', 'en');
+        inp.style.direction = 'ltr';
+    });
+}, 500);
 
   </script>
 </body>
