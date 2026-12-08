@@ -188,13 +188,20 @@
                 <input type="number" step="0.1" id="pFlour" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
         </div>
-<div style="margin-top:8px; display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <button class="btn-wa" style="padding:7px 6px; font-size:0.78rem; border-radius:8px; margin:0;" onclick="sendMonthlyReportWA()">📊 تقرير شهري (واتساب)</button>
-            <button type="button" onclick="openProtectedDailyInventory()" style="padding:7px 6px; background:#b45309; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📋 جرد يومي 🔒</button>
-            <button type="button" onclick="closeAndCarryOverMonth()" style="padding:7px 6px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">🔒 إغلاق الشهر وترحيل</button>
-            <button type="button" onclick="archiveOldMonths()" style="padding:7px 6px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">🧹 أرشفة الذاكرة</button>
-        </div>
-<div id="doughReportBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px; box-sizing:border-box;">
+<div style="margin-top:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 10px;">
+    <div onclick="var b=document.getElementById('toolsGridBody'); var a=document.getElementById('toolsGridArrow'); if(b.style.display==='none'){b.style.display='grid';a.innerText='▲';}else{b.style.display='none';a.innerText='▼';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:bold; font-size:0.8rem; color:#334155;">
+        <span>⚙️ التقارير والجرد وإغلاق الشهر</span>
+        <span id="toolsGridArrow" style="font-size:0.75rem; color:#64748b;">▼</span>
+    </div>
+    <div id="toolsGridBody" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; grid-template-columns:1fr 1fr; gap:6px;">
+        <button class="btn-wa" style="padding:7px 6px; font-size:0.78rem; border-radius:8px; margin:0;" onclick="sendMonthlyReportWA()">📊 تقرير شهري (واتساب)</button>
+        <button type="button" onclick="openProtectedDailyInventory()" style="padding:7px 6px; background:#b45309; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📋 جرد يومي 🔒</button>
+        <button type="button" onclick="closeAndCarryOverMonth()" style="padding:7px 6px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">🔒 إغلاق الشهر وترحيل</button>
+        <button type="button" onclick="archiveOldMonths()" style="padding:7px 6px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">🧹 أرشفة الذاكرة</button>
+    </div>
+</div>
+
+  <div id="doughReportBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px; box-sizing:border-box;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; border-bottom:1px dashed #f59e0b; padding-bottom:6px;">
                 <span style="font-weight:bold; color:#92400e; font-size:0.82rem;">📋 جرد يومي (<span id="dr_date_label"></span>)</span>
                 <div style="display:flex; align-items:center; gap:5px; margin-right:auto;">
@@ -239,8 +246,12 @@
         <span id="daySummary" style="font-weight:bold;">0 رغيف</span>
     </div>
 
-    <div class="card" id="addClientBox" style="padding:8px;">
-        <div style="font-weight:bold; font-size:0.82rem; margin-bottom:6px; color:var(--primary);">➕ إضافة عميل جديد</div>
+<div class="card" id="addClientBox" style="padding:8px;">
+    <div onclick="var b=document.getElementById('addClientBody'); var a=document.getElementById('addClientArrow'); if(b.style.display==='none'){b.style.display='block';a.innerText='▲';}else{b.style.display='none';a.innerText='▼';}" style="font-weight:bold; font-size:0.82rem; color:var(--primary); display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+        <span>➕ إضافة عميل جديد</span>
+        <span id="addClientArrow" style="font-size:0.75rem; color:#6b7280;">▼</span>
+    </div>
+    <div id="addClientBody" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #e5e7eb;">
         <div class="controls-grid" style="display:grid; grid-template-columns:1.3fr 1fr; gap:5px;">
             <input type="text" id="newName" placeholder="الاسم بالكامل..." style="font-size:0.78rem; padding:4px 8px; height:32px; box-sizing:border-box;">
             <select id="newType" onchange="toggleMembersInput()" style="font-size:0.75rem; padding:4px 4px; height:32px; box-sizing:border-box;">
@@ -1554,9 +1565,17 @@ const logsHtml = rec.logs.map(function(l) {
             if (fp.parentElement) fp.parentElement.style.display = '';
 
         }
-        statsEl.innerHTML =
-            '<div class="stat-box"><div class="stat-title">المصروف بالشهر</div><div class="stat-val">' + totDispensed + '</div></div>' +
-            '<div class="stat-box green"><div class="stat-title">المتبقي</div><div class="stat-val">' + totRem + '</div></div>';
+statsEl.innerHTML =
+    '<div class="stat-box" style="border-top: 3px solid #9a3412;"><div class="stat-title">المصروف بالشهر</div><div class="stat-val">' + totDispensed + '</div></div>' +
+    '<div class="stat-box green" style="border-top: 3px solid #16a34a;"><div class="stat-title">المتبقي</div><div class="stat-val">' + totRem + '</div></div>' +
+    '<div class="stat-box" style="border-top: 3px solid #0284c7;"><div class="stat-title">المستحق اليوم (دعم)</div><div class="stat-val" style="color: #0284c7;">' + dayReqSup + '</div></div>' +
+    '<div class="stat-box" style="border-top: 3px solid #d97706;">' +
+        '<div class="stat-title">متبقي تسليمه اليوم</div>' +
+        '<div class="stat-val" style="color: #d97706;">' + Math.max(0, dayReqSup - daySup) + '</div>' +
+        '<div style="width:85%; height:4px; background:#fef3c7; border-radius:4px; margin:4px auto 0; overflow:hidden;">' +
+            '<div style="width:' + (dayReqSup > 0 ? Math.min(100, Math.round((daySup / dayReqSup) * 100)) : 0) + '%; height:100%; background:#d97706; transition:width 0.3s;"></div>' +
+        '</div>' +
+    '</div>';
 
            document.getElementById('filterPills').innerHTML =
          '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
@@ -1994,10 +2013,15 @@ function toggleFlourPaidStatus(clientId, totalMoney) {
 // === دوال البيع والشراء الحر للدقيق بسعر متغير ===
 function addFlourTrade() {
     const type = document.getElementById('fTradeType').value; // 'sell' أو 'buy'
-    const name = document.getElementById('fTradeName').value.trim() || (type === 'sell' ? 'بيع حر' : 'شراء مخزن');
-    const kg = parseFloat(document.getElementById('fTradeKg').value) || 0;
-    const price = parseFloat(document.getElementById('fTradePrice').value) || 0;
-    if (kg <= 0 || price <= 0) return alert('اكتب الوزن بالكيلو وسعر الكيلو أولاً');
+    const sacks = parseFloat(document.getElementById('fTradeKg').value) || 0;
+    const sackPrice = parseFloat(document.getElementById('fTradePrice').value) || 0;
+    if (sacks <= 0 || sackPrice <= 0) return alert('اكتب عدد الشكائر وسعر الشيكارة أولاً');
+
+    const kg = sacks * 50; // تحويل الشكائر إلى كيلو تلقائياً
+    const kgPrice = Number((sackPrice / 50).toFixed(2)); // سعر الكيلو المعادل
+    const rawName = document.getElementById('fTradeName').value.trim();
+    const baseName = rawName || (type === 'sell' ? 'بيع حر' : 'شراء مخزن');
+    const finalName = baseName + ' (' + sacks + ' شيكارة)';
 
     const ym = getMonthKey();
     const dateVal = document.getElementById('workDate').value || todayStr;
@@ -2008,10 +2032,10 @@ function addFlourTrade() {
         id: 'ftr_' + Date.now(),
         date: dateVal,
         type: type,
-        name: name,
+        name: finalName,
         kg: kg,
-        price: price,
-        total: Number((kg * price).toFixed(2))
+        price: kgPrice,
+        total: Number((sacks * sackPrice).toFixed(2))
     });
 
     document.getElementById('fTradeName').value = '';
@@ -2028,11 +2052,15 @@ function deleteFlourTrade(tradeId) {
     }
 }
     // تسجيل استلام دقيق وارد للمخزن
-    function addFlourIncoming() {
+function addFlourIncoming() {
         const inp = document.getElementById('flourInKgInput');
         const noteInp = document.getElementById('flourInNoteInput');
-        const amt = parseFloat(inp.value) || 0;
-        if (amt <= 0) return alert('أدخل كمية الدقيق المستلمة بالكيلو');
+        const sacks = parseFloat(inp.value) || 0;
+        if (sacks <= 0) return alert('أدخل عدد الشكائر المستلمة');
+
+        const amtKg = sacks * 50; // تحويل الشكائر إلى كيلو تلقائياً
+        const userNote = noteInp && noteInp.value.trim();
+        const finalNote = sacks + ' شيكارة' + (userNote ? ' - ' + userNote : '');
 
         const ym = getMonthKey();
         const dateVal = document.getElementById('workDate').value || todayStr;
@@ -2040,8 +2068,8 @@ function deleteFlourTrade(tradeId) {
         appData.flourInLogs[ym] = appData.flourInLogs[ym] || [];
         appData.flourInLogs[ym].push({
             id: String(Date.now()),
-            amount: amt,
-            note: (noteInp && noteInp.value.trim()) || 'استلام حصة دقيق',
+            amount: amtKg,
+            note: finalNote,
             date: dateVal
         });
         saveAll();
@@ -2181,47 +2209,114 @@ const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixe
                '<span>' + badge + ' (' + formatDayName(t.date) + ') <b>' + t.name + '</b>: ' + t.kg + ' كجم × ' + t.price + ' = <b>' + t.total + ' ج.م</b></span>' +
                '<button class="btn-del-log" onclick="deleteFlourTrade(\'' + t.id + '\')">✕</button></div>';
     }).join('');
+    const allMonthInLogs = (appData.flourInLogs && appData.flourInLogs[ym]) ? appData.flourInLogs[ym] : [];
+    const curDate = document.getElementById('workDate').value || todayStr;
+    
+    // تحديد تاريخ بداية الجرد (أقدم تاريخ سجلت فيه وارد شكائر، ليتجاهل ما قبله تلقائياً)
+    const stockStartDate = allMonthInLogs.length > 0 
+        ? allMonthInLogs.reduce(function(min, l) { return (l.date && l.date < min) ? l.date : min; }, allMonthInLogs[0].date) 
+        : curDate;
 
-    const inLogs = (appData.flourInLogs && appData.flourInLogs[ym]) ? appData.flourInLogs[ym] : [];
-    const baseIncomingKg = inLogs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+    // 1. حساب الوارد من تاريخ البداية وحتى التاريخ المحدد
+    const inLogsUntilToday = allMonthInLogs.filter(function(l) { return (l.date || '') >= stockStartDate && (l.date || '') <= curDate; });
+    const totalIncomingKg = inLogsUntilToday.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0) + (typeof tradeBuyKg !== 'undefined' ? tradeBuyKg : 0);
 
-    const totalIncomingKg = baseIncomingKg + tradeBuyKg;
-    const totalOutgoingKg = grandTotDispKg + tradeSellKg;
-    const actualStockRem = Number((totalIncomingKg - totalOutgoingKg).toFixed(2));
+    // 2. حساب الخبز المنصرف من تاريخ البداية وحتى التاريخ المحدد + خبز اليوم
+    let totalLoavesUntilToday = 0;
+    let todayLoaves = 0;
+    if (appData.customers && appData.records) {
+        appData.customers.forEach(function(c) {
+            const r = appData.records[c.id + '_' + ym];
+            if (r && r.logs) {
+                r.logs.forEach(function(lg) {
+                    const qty = parseFloat(lg.qty) || 0;
+                    if ((lg.date || '') >= stockStartDate && (lg.date || '') <= curDate) totalLoavesUntilToday += qty;
+                    if (lg.date === curDate) todayLoaves += qty;
+                });
+            }
+        });
+    }
+    const totalBakedFlourKg = Number(((totalLoavesUntilToday / 725) * 50).toFixed(2));
+    const todayBakedFlourKg = Number(((todayLoaves / 725) * 50).toFixed(2));
+
+    // 3. حساب الدقيق المُسلّم من تاريخ البداية وحتى التاريخ المحدد + دقيق اليوم
+    let totalFlourDispUntilToday = 0;
+    let todayFlourDispKg = 0;
+    const flourCusts = appData.flourCustomers || [];
+    const flourRecs = appData.flourRecords || {};
+    flourCusts.forEach(function(fc) {
+        const fr = flourRecs[fc.id + '_' + ym];
+        if (fr && fr.logs) {
+            fr.logs.forEach(function(lg) {
+                const qty = parseFloat(lg.qty) || 0;
+                if ((lg.date || '') >= stockStartDate && (lg.date || '') <= curDate) totalFlourDispUntilToday += qty;
+                if (lg.date === curDate) todayFlourDispKg += qty;
+            });
+        }
+    });
+
+  // الرصيد الفعلي المتاح للعمل (الوارد التراكمي - المنصرف التراكمي)
+    const totalOutgoingKg = Number((totalFlourDispUntilToday + totalBakedFlourKg + (typeof tradeSellKg !== 'undefined' ? tradeSellKg : 0)).toFixed(2));
+  const actualStockRem = Number((totalIncomingKg - totalOutgoingKg).toFixed(2));
+    
+    // تحويل المتبقي الفعلي إلى شكائر وأرغفة
+    const remSacks = (actualStockRem / 50).toFixed(1);
+    const remLoavesEq = Math.max(0, Math.round((actualStockRem / 50) * 725));
 
     document.getElementById('statsArea').innerHTML =
-'<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
-               '<div style="display:flex; gap:5px; margin-bottom:6px; align-items:center;">' +
-                '<input type="number" step="1" id="flourInKgInput" placeholder="الكمية (كجم)" style="flex:1; min-width:0; padding:6px; border:1px solid #86efac; border-radius:6px; text-align:center; font-weight:bold; background:#fff; font-size:0.82rem;">' +
+        '<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
+            '<div style="display:flex; gap:5px; margin-bottom:8px; align-items:center;">' +
+                '<input type="number" step="0.5" id="flourInKgInput" placeholder="عدد الشكائر" style="flex:1; min-width:0; padding:6px; border:1px solid #86efac; border-radius:6px; text-align:center; font-weight:bold; background:#fff; font-size:0.82rem;">' +
                 '<input type="text" id="flourInNoteInput" placeholder="ملاحظة (اختياري)" style="flex:1.1; min-width:0; padding:6px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.82rem;">' +
                 '<button type="button" onclick="addFlourIncoming()" style="background:#15803d; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer; padding:6px 10px; font-size:0.8rem; white-space:nowrap;">📥 + استلام</button>' +
-                (inLogs.length > 0 ? '<button type="button" onclick="var el=document.getElementById(\'flourInHistoryBox\'); el.style.display=el.style.display===\'none\'?\'block\':\'none\';" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold; cursor:pointer; padding:6px 8px; font-size:0.78rem; white-space:nowrap;">📋 (' + inLogs.length + ')</button>' : '') +
+                (inLogsUntilToday.length > 0 ? '<button type="button" onclick="var el=document.getElementById(\'flourInHistoryBox\'); el.style.display=el.style.display===\'none\'?\'block\':\'none\';" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold; cursor:pointer; padding:6px 8px; font-size:0.78rem; white-space:nowrap;">📋 (' + inLogsUntilToday.length + ')</button>' : '') +
             '</div>' +
-            (inLogs.length > 0 ? '<div id="flourInHistoryBox" style="display:none; margin-bottom:8px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:4px 8px; max-height:110px; overflow-y:auto;">' + inLogs.map(function(l) {
+            (inLogsUntilToday.length > 0 ? '<div id="flourInHistoryBox" style="display:none; margin-bottom:8px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:4px 8px; max-height:110px; overflow-y:auto;">' + inLogsUntilToday.map(function(l) {
                 return '<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.76rem; padding:4px 0; border-bottom:1px dashed #f1f5f9;">' +
                     '<span>📥 <b>+' + l.amount + ' كجم</b> (' + (l.note || 'وارد') + ' - ' + (l.date || '') + ')</span>' +
                     '<button type="button" onclick="deleteFlourIncoming(\'' + l.id + '\')" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:2px 6px; cursor:pointer;">✕</button>' +
                 '</div>';
-            }).join('') + '</div>' : '') +   
-      '<div style="display:none; font-size:0.82rem; font-weight:bold; color:#92400e; margin-bottom:8px;">⚖️ تسجيل بيع أو شراء دقيق حر (بسعر متغير):</div>' +
-            '<div style="display:none; gap:6px; margin-bottom:6px;">' +
-                '<select id="fTradeType" style="flex:1; padding:7px; border:1px solid #f59e0b; border-radius:6px; font-weight:bold; background:#fff;">' +
-                    '<option value="sell">📤 بيع دقيق (صادر)</option>' +
-                    '<option value="buy">📥 شراء دقيق (وارد)</option>' +
-                '</select>' +
-                '<input type="text" id="fTradeName" placeholder="اسم العميل / التاجر" style="flex:1.2; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px;">' +
+            }).join('') + '</div>' : '') +
+            '<div style="margin-bottom:8px; background:#fff; border:1px solid #fde68a; border-radius:8px; padding:7px 10px;">' +
+                '<div onclick="var tb=document.getElementById(\'flourTradeBox\'); var ta=document.getElementById(\'flourTradeArrow\'); if(tb.style.display===\'none\'){tb.style.display=\'block\';ta.innerText=\'▲\';}else{tb.style.display=\'none\';ta.innerText=\'▼\';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-size:0.8rem; font-weight:bold; color:#92400e;">' +
+                    '<span>⚖️ بيع / شراء دقيق حر (تجار)</span>' +
+                    '<span id="flourTradeArrow" style="font-size:0.75rem; color:#64748b;">▼</span>' +
+                '</div>' +
+                '<div id="flourTradeBox" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed #fde68a;">' +
+                    '<div style="display:flex; gap:6px; margin-bottom:6px;">' +
+                        '<select id="fTradeType" style="flex:1; padding:7px; border:1px solid #f59e0b; border-radius:6px; font-weight:bold; background:#fff;">' +
+                            '<option value="sell">📤 بيع دقيق (صادر)</option>' +
+                            '<option value="buy">📥 شراء دقيق (وارد)</option>' +
+                        '</select>' +
+                        '<input type="text" id="fTradeName" placeholder="اسم العميل / التاجر" style="flex:1.2; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px;">' +
+                    '</div>' +
+                    '<div style="display:flex; gap:6px;">' +
+'<input type="number" step="0.5" id="fTradeKg" placeholder="عدد الشكائر" style="flex:1; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold;">' +
+'<input type="number" step="1" id="fTradePrice" placeholder="سعر الشيكارة" style="flex:1; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold;">' +
+      '<button type="button" onclick="addFlourTrade()" style="flex:0.9; background:#b45309; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer; padding:7px;">+ تسجيل</button>' +
+                    '</div>' +
+                '</div>' +
             '</div>' +
-            '<div style="display:none; gap:6px; margin-bottom:8px;">' +
-                '<input type="number" step="0.5" id="fTradeKg" placeholder="الوزن (كجم)" style="flex:1; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold;">' +
-                '<input type="number" step="0.25" id="fTradePrice" placeholder="سعر الكيلو" style="flex:1; min-width:0; padding:7px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold;">' +
-                '<button type="button" onclick="addFlourTrade()" style="flex:0.9; background:#b45309; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer; padding:7px;">+ تسجيل</button>' +
+
+      '<div style="background:#fff; padding:9px 12px; border-radius:8px; border:1px solid #fde68a;">' +
+                '<div onclick="var el=document.getElementById(\'flourStockDetails\'); var ar=document.getElementById(\'flourStockArrow\'); if(el.style.display===\'none\'){el.style.display=\'grid\';ar.innerText=\'▲\';}else{el.style.display=\'none\';ar.innerText=\'▼\';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;">' +
+                    '<div>' +
+                        '<div style="font-size:0.85rem; color:#1e3a8a; font-weight:bold;">📦 رصيد الدقيق المتاح بالمخزن</div>' +
+                        '<div style="font-size:0.74rem; color:#64748b; margin-top:2px;">يعادل <b>' + remSacks + '</b> شيكارة | <b>' + remLoavesEq + '</b> رغيف</div>' +
+                    '</div>' +
+                    '<div style="text-align:left;">' +
+                        '<span style="font-size:1.1rem; font-weight:bold; color:' + (actualStockRem >= 0 ? '#1d4ed8' : '#dc2626') + ';">' + actualStockRem + ' كجم</span>' +
+                        '<small id="flourStockArrow" style="font-size:0.75rem; color:#64748b; margin-right:5px;">▼</small>' +
+                    '</div>' +
+                '</div>' +
+                '<div id="flourStockDetails" style="display:none; grid-template-columns:repeat(3, 1fr); gap:6px; text-align:center; margin-top:8px; padding-top:8px; border-top:1px dashed #fde68a;">' +
+                    '<div style="background:#f0fdf4; padding:6px 4px; border-radius:6px;"><div style="font-size:0.7rem; color:#15803d; font-weight:bold;">📥 الرصيد الوارد</div><div style="font-size:0.88rem; font-weight:bold; color:#16a34a;">' + totalIncomingKg + ' كجم</div></div>' +
+                    '<div style="background:#fffbeb; padding:6px 4px; border-radius:6px;"><div style="font-size:0.7rem; color:#b45309; font-weight:bold;">🌾 دقيق اليوم</div><div style="font-size:0.88rem; font-weight:bold; color:#d97706;">' + todayFlourDispKg.toFixed(1) + ' كجم</div></div>' +
+                    '<div style="background:#eff6ff; padding:6px 4px; border-radius:6px;"><div style="font-size:0.7rem; color:#1d4ed8; font-weight:bold;">🥖 خبز اليوم (' + todayLoaves + ')</div><div style="font-size:0.88rem; font-weight:bold; color:#2563eb;">' + todayBakedFlourKg + ' كجم</div></div>' +
+                '</div>' +
             '</div>' +
-      '<div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; text-align:center; background:#fff; padding:8px; border-radius:8px; border:1px solid #fef3c7;">' +
-                '<div><div style="font-size:0.75rem; color:#15803d; font-weight:bold;">📥 الوارد الكلي</div><div style="font-size:1rem; font-weight:bold; color:#16a34a;">' + totalIncomingKg + ' كجم</div></div>' +
-                '<div><div style="font-size:0.75rem; color:#b45309; font-weight:bold;">📤 الصادر الكلي</div><div style="font-size:1rem; font-weight:bold; color:#d97706;">' + totalOutgoingKg + ' كجم</div></div>' +
-                '<div><div style="font-size:0.75rem; color:#1e3a8a; font-weight:bold;">📦 رصيد المخزن</div><div style="font-size:1rem; font-weight:bold; color:' + (actualStockRem >= 0 ? '#1d4ed8' : '#dc2626') + ';">' + actualStockRem + ' كجم</div></div>' +
-            '</div>' +
-            (trades.length > 0 ? '<button type="button" class="log-btn" style="margin-top:8px; background:#fef3c7; border-color:#fde68a; color:#92400e;" onclick="var el=document.getElementById(\'flourTradesBox\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل البيع والشراء الحر (' + trades.length + ' عمليات | مبيعات: ' + tradeSellMoney + ' ج.م)</button><div class="logs-box" id="flourTradesBox">' + tradesHtml + '</div>' : '') +
+
+  (trades.length > 0 ? '<button type="button" class="log-btn" style="margin-top:8px; background:#fef3c7; border-color:#fde68a; color:#92400e;" onclick="var el=document.getElementById(\'flourTradesBox\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل البيع والشراء الحر (' + trades.length + ' عمليات | مبيعات: ' + tradeSellMoney + ' ج.م)</button><div class="logs-box" id="flourTradesBox">' + tradesHtml + '</div>' : '') +
         '</div>' +
         '<div class="stat-box"><div class="stat-title">مستحق الشهر</div><div class="stat-val">' + totDueKg + ' كجم</div></div>' +
         '<div class="stat-box blue"><div class="stat-title">المعدل اليومي (÷30)</div><div class="stat-val">' + (totDueKg / 30).toFixed(1) + ' كجم</div></div>' +
