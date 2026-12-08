@@ -1790,13 +1790,14 @@ statsEl.innerHTML =
             return String(b.id).localeCompare(String(a.id));
         });
     }
-
-    function mergeData(local, remote) {
+function mergeData(local, remote) {
         if (!remote) return local;
         if (!local) return remote;
         const out = JSON.parse(JSON.stringify(local));
         const delSet = new Set([].concat(local.deletedIds || [], remote.deletedIds || []));
         out.deletedIds = Array.from(delSet);
+
+        const isLocalNewer = (local.updatedAt || 0) >= (remote.updatedAt || 0);
 
         ['daily', 'monthly', 'flour'].forEach(function(tab) {
             const map = {};
@@ -1805,8 +1806,12 @@ statsEl.innerHTML =
             });
             (remote.clients && remote.clients[tab] ? remote.clients[tab] : []).forEach(function(c) {
                 if (!delSet.has(c.id)) {
-                    // الاحتفاظ ببيانات العميل الأحدث تعديلاً أو دمجها
-                    map[c.id] = Object.assign({}, map[c.id] || {}, c);
+                    if (!map[c.id]) {
+                        map[c.id] = c;
+                    } else if (!isLocalNewer) {
+                        // نأخذ بيانات السيرفر فقط إذا كانت أحدث فعلاً من جهازك
+                        map[c.id] = Object.assign({}, map[c.id], c);
+                    }
                 }
             });
             out.clients[tab] = Object.values(map);
@@ -1815,7 +1820,6 @@ statsEl.innerHTML =
         out.records = {};
         const allKeys = new Set([].concat(Object.keys(local.records || {}), Object.keys(remote.records || {})));
         allKeys.forEach(function(k) {
-            // تجاهل وحذف سجلات أي عميل تم حذفه نهائياً
             let isDeletedClient = false;
             delSet.forEach(function(delId) {
                 if (k.indexOf('_' + delId + '_') !== -1) isDeletedClient = true;
@@ -1827,17 +1831,18 @@ statsEl.innerHTML =
             if (!lr) { out.records[k] = rr; return; }
             if (!rr) { out.records[k] = lr; return; }
 
-            // دمج ذكي: نأخذ الإعدادات الأحدث، ولكن ندمج قوائم الصرف والدفعات والمرتجعات حتى لا يضيع أي إدخال من أي جهاز
-            const newer = (rr.updatedAt || 0) >= (lr.updatedAt || 0) ? rr : lr;
+            // نعتمد النسخة الأحدث بناءً على وقت التحديث العام أو السجل
+            const useRemote = (rr.updatedAt || 0) > (lr.updatedAt || 0) && !isLocalNewer;
+            const newer = useRemote ? rr : lr;
             const mergedRec = JSON.parse(JSON.stringify(newer));
             mergedRec.logs = mergeLogsById(lr.logs, rr.logs);
             mergedRec.paymentLogs = mergeLogsById(lr.paymentLogs, rr.paymentLogs);
             mergedRec.refundLogs = mergeLogsById(lr.refundLogs, rr.refundLogs);
-            mergedRec.updatedAt = Math.max(lr.updatedAt || 0, rr.updatedAt || 0);
+            mergedRec.updatedAt = Math.max(lr.updatedAt || 0, rr.updatedAt || 0, local.updatedAt || 0);
             out.records[k] = mergedRec;
         });
 
-        if ((remote.updatedAt || 0) > (local.updatedAt || 0)) {
+        if (!isLocalNewer) {
             if (remote.prices) out.prices = remote.prices;
             if (remote.pin) out.pin = remote.pin;
         }
@@ -3499,6 +3504,8 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
     if (!primary.name.includes(secondary.name)) {
         primary.name = primary.name + ' + ' + secondary.name;
     }
+    appData.deletedIds = appData.deletedIds || [];
+    if (!appData.deletedIds.includes(secondary.id)) appData.deletedIds.push(secondary.id);
 
     appData.clients[sectionTab] = list.filter(c => c.id !== secondary.id);
     saveAll();
