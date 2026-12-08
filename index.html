@@ -266,23 +266,34 @@ input[type="number"] {
         <span>➕ إضافة عميل جديد</span>
         <span id="addClientArrow" style="font-size:0.75rem; color:#6b7280;">▼</span>
     </div>
-    <div id="addClientBody" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #e5e7eb;">
+<div id="addClientBody" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #e5e7eb;">
         <div class="controls-grid" style="display:grid; grid-template-columns:1.3fr 1fr; gap:5px;">
             <input type="text" id="newName" placeholder="الاسم بالكامل..." style="font-size:0.78rem; padding:4px 8px; height:32px; box-sizing:border-box;">
             <select id="newType" onchange="toggleMembersInput()" style="font-size:0.75rem; padding:4px 4px; height:32px; box-sizing:border-box;">
                 <option value="support">دعم (5 يومي)</option>
+                <option value="both">🥖+🌾 خبز + دقيق معاً</option>
                 <option value="free">حر (نقدي)</option>
             </select>
             <input type="text" id="newPhone" placeholder="واتساب (اختياري)" style="font-size:0.78rem; padding:4px 8px; height:32px; box-sizing:border-box;">
-            <div style="display:flex; align-items:center; gap:4px;">
+            <div id="singleMembersBox" style="display:flex; align-items:center; gap:4px;">
                 <span style="font-size:0.7rem; color:#4b5563; white-space:nowrap;">الأفراد:</span>
                 <input type="number" id="newMembers" value="1" placeholder="العدد" style="width:100%; font-size:0.78rem; padding:4px 4px; height:32px; text-align:center; box-sizing:border-box;">
+            </div>
+        </div>
+        <div id="bothMembersBox" style="display:none; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; background:#fffbeb; padding:6px; border:1px solid #fde68a; border-radius:6px;">
+            <div style="display:flex; align-items:center; gap:4px;">
+                <span style="font-size:0.72rem; font-weight:bold; color:#1e3a8a; white-space:nowrap;">🥖 أفراد خبز:</span>
+                <input type="number" id="newBreadMembers" value="5" min="1" style="width:100%; font-size:0.8rem; padding:4px; height:30px; text-align:center; border:1px solid #cbd5e1; border-radius:5px; box-sizing:border-box;">
+            </div>
+            <div style="display:flex; align-items:center; gap:4px;">
+                <span style="font-size:0.72rem; font-weight:bold; color:#b45309; white-space:nowrap;">🌾 أفراد دقيق:</span>
+                <input type="number" id="newFlourMembers" value="2" min="1" style="width:100%; font-size:0.8rem; padding:4px; height:30px; text-align:center; border:1px solid #cbd5e1; border-radius:5px; box-sizing:border-box;">
             </div>
         </div>
         <button class="btn-add" onclick="addClient()" style="margin-top:6px; padding:6px; font-size:0.82rem; height:34px; width:100%;">✓ حفظ الاسم</button>
     </div>
 
-    <div class="card" style="padding:8px;">
+  <div class="card" style="padding:8px;">
         <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="render()" style="font-size:0.8rem; padding:4px 8px; height:32px; margin-bottom:6px; box-sizing:border-box;">
         <div class="pills" id="filterPills" style="gap:4px;"></div>
     </div>
@@ -569,11 +580,12 @@ function calcFinancials(client, rec, ymOverride, depth) {
         }
         render();
     }
-
-    function toggleMembersInput() {
-        const t = document.getElementById('newType').value;
-        document.getElementById('newMembers').style.display = t === 'free' ? 'none' : 'block';
-    }
+function toggleMembersInput() {
+    const t = document.getElementById('newType').value;
+    const isBoth = (t === 'both');
+    if (document.getElementById('bothMembersBox')) document.getElementById('bothMembersBox').style.display = isBoth ? 'grid' : 'none';
+    if (document.getElementById('singleMembersBox')) document.getElementById('singleMembersBox').style.display = isBoth ? 'none' : 'flex';
+}
 
     function setFilter(f) {
         currentFilter = f;
@@ -588,13 +600,60 @@ function calcFinancials(client, rec, ymOverride, depth) {
         saveAll();
     }
 
-    function addClient() {
+function addClient() {
         const name = document.getElementById('newName').value.trim();
         if (!name) return alert('اكتب اسم العميل أولاً');
-        const type = activeTab === 'flour' ? 'support' : document.getElementById('newType').value;
+          const normName = name.replace(/\s+/g, ' ').trim();
+
+          // فحص تكرار الاسم في الخبز أو الدقيق قبل الإضافة
+          const selectedType = document.getElementById('newType').value;
+        const existsInDaily = (appData.clients.daily || []).some(c => c.name.replace(/\s+/g, ' ').trim() === normName);
+        const existsInFlour = (appData.clients.flour || []).some(c => c.name.replace(/\s+/g, ' ').trim() === normName);
+
+        if (selectedType === 'both' && (existsInDaily || existsInFlour)) {
+            if (!confirm('⚠️ تنبيه: الاسم (' + name + ') مسجل بالفعل في ' + (existsInDaily && existsInFlour ? 'الخبز والدقيق' : (existsInDaily ? 'قسم الخبز' : 'قسم الدقيق')) + '!\nهل تريد إضافته مرة أخرى رغم التكرار؟')) return;
+        } else if (selectedType !== 'both') {
+            const existsHere = (activeTab === 'flour') ? existsInFlour : existsInDaily;
+            if (existsHere) {
+                if (!confirm('⚠️ تنبيه: الاسم (' + name + ') مسجل بالفعل في هذا القسم!\nهل أنت متأكد أنك تريد إضافة بطاقة مكررة؟')) return;
+            }
+        }
+
         const phone = document.getElementById('newPhone').value.trim();
+        const unitFlour = (appData.prices && appData.prices.flourQuota) ? parseFloat(appData.prices.flourQuota) : 10;
+
+        // حالة إضافة عميل مشترك (خبز + دقيق معاً)
+        if (selectedType === 'both') {
+            const bMembers = parseFloat(document.getElementById('newBreadMembers').value) || 0;
+            const fMembers = parseFloat(document.getElementById('newFlourMembers').value) || 0;
+            if (bMembers <= 0 && fMembers <= 0) return alert('أدخل عدد الأفراد للخبز أو الدقيق');
+
+            const baseId = 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100);
+                      if (bMembers > 0) {
+                if (!appData.clients.daily) appData.clients.daily = [];
+                appData.clients.daily.push({
+                    id: baseId + '_b',
+                    name: name, type: 'support', phone: phone, members: bMembers
+                });
+            }
+
+            if (fMembers > 0) {
+                if (!appData.clients.flour) appData.clients.flour = [];
+                appData.clients.flour.push({
+                    id: baseId + '_f',
+                    name: name, type: 'support', phone: phone, members: Number((fMembers * unitFlour).toFixed(2))
+                });
+            }
+            document.getElementById('newName').value = '';
+            document.getElementById('newPhone').value = '';
+            saveAll();
+            alert('✅ تم إضافة (' + name + ') في قسم الخبز (' + bMembers + ' أفراد) وقسم الدقيق (' + (fMembers * unitFlour) + ' كجم) بنجاح!');
+            return;
+        }
+
+        // الحالة العادية (قسم واحد فقط)
+        const type = activeTab === 'flour' ? 'support' : selectedType;
         const rawMembers = parseFloat(document.getElementById('newMembers').value) || 1;
-        const unitFlour = (appData.prices && appData.prices.flourQuota) ? appData.prices.flourQuota : 10;
         const members = activeTab === 'flour' ? (rawMembers * unitFlour) : rawMembers;
         if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
         appData.clients[activeTab].push({
@@ -1079,8 +1138,13 @@ function getFlourPrevCarry(clientId, ym, depth) {
         const rec = getRecord('flour', clientId, ym);
         const num = parseFloat(val);
         rec[field] = isNaN(num) ? 0 : num;
+    if (field === 'flourStopDays') {
+        const daysVal = Math.min(30, Math.max(0, parseInt(num) || 0));
+        rec.flourStopDays = daysVal;
+        rec.flourStopManualDate = new Date().toISOString().slice(0, 10);
+    }
 
-        const inputPrice = parseFloat(document.getElementById('pFlour').value);
+      const inputPrice = parseFloat(document.getElementById('pFlour').value);
         const subPrice = !isNaN(inputPrice) && inputPrice > 0 ? inputPrice : (parseFloat(appData.prices.flour) || 2.50);
         const disp = parseFloat(rec.flourDispensed) || 0;
         const extraKg = parseFloat(rec.flourExtraKg) || 0;
@@ -1542,6 +1606,7 @@ const logsHtml = rec.logs.map(function(l) {
             '<button type="button" class="btn-mini" style="background:#dcfce7; border:1px solid #86efac; color:#166534; font-weight:bold; font-size:0.75rem; padding:4px 6px;" onclick="sendClientWhatsApp(\'' + c.id + '\')">📲 واتساب</button>' +
             '<button type="button" class="btn-mini" style="background:#fff; border:1px solid #cbd5e1; color:#334155; font-size:0.75rem; padding:4px 6px;" onclick="editClientName(\'' + c.id + '\')">✏️ تعديل</button>' +
             '<button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:0.75rem; padding:4px 6px;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button>' +
+              '<button type="button" class="btn-mini" style="background:#e0e7ff; border:1px solid #a5b4fc; color:#3730a3; font-weight:bold; white-space:nowrap; font-size:0.75rem; padding:4px 6px;" onclick="mergeTwoCards(activeTab,\'' + c.id + '\')">🔗 دمج</button>' +
         '</div>' +
 
               (function() {
@@ -2207,6 +2272,75 @@ function addFlourIncoming() {
         saveAll();
         renderFlour();
     }
+// حساب أيام التوقف التلقائية لدقيق البطاقة في الشهر الحالي
+function getFlourStopInfo(clientId, ym) {
+    const rec = getRecord('flour', clientId, ym);
+    let stopped = rec.flourStopped === true;
+    let stopStart = rec.flourStopStart || '';
+
+    if (rec.flourStopped === undefined) {
+        const parts = ym.split('-');
+        let py = parseInt(parts[0]), pm = parseInt(parts[1]) - 1;
+        if (pm === 0) { pm = 12; py -= 1; }
+        const prevYm = py + '-' + String(pm).padStart(2, '0');
+        const prevRec = (appData.records && appData.records.flour && appData.records.flour[clientId])
+            ? appData.records.flour[clientId][prevYm] : null;
+        if (prevRec && prevRec.flourStopped === true) {
+            stopped = true;
+            stopStart = ym + '-01';
+        }
+    }
+
+    let stopDays = parseFloat(rec.flourStopDays) || 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (rec.flourStopManualDate) {
+        if (stopped) {
+            const mDate = new Date(rec.flourStopManualDate + 'T00:00:00');
+            const extraDays = Math.max(0, Math.floor((today - mDate) / (1000 * 60 * 60 * 24)));
+            stopDays = stopDays + extraDays;
+        }
+    } else if (stopped && stopStart) {
+        const parts = ym.split('-');
+        const mStart = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
+        const mEnd = new Date(parseInt(parts[0]), parseInt(parts[1]), 0);
+        const sDate = new Date(stopStart + 'T00:00:00');
+        const effectiveStart = sDate < mStart ? mStart : sDate;
+        const effectiveEnd = today < mEnd ? today : mEnd;
+
+        if (effectiveEnd >= effectiveStart) {
+            const diffDays = Math.floor((effectiveEnd - effectiveStart) / (1000 * 60 * 60 * 24)) + 1;
+            stopDays = Math.min(30, diffDays);
+        }
+    }
+
+    return { stopped: stopped, stopDays: Math.min(30, Math.max(0, stopDays)), stopStart: stopStart };
+}
+
+function toggleFlourCardStop(clientId) {
+    const ym = getMonthKey();
+    const rec = getRecord('flour', clientId, ym);
+    const info = getFlourStopInfo(clientId, ym);
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    if (!info.stopped) {
+        if (!confirm('⛔ هل تريد إيقاف بطاقة الدقيق لهذا العميل بدءاً من اليوم؟\nسيتم خصم حصة أيام التوقف تلقائياً.')) return;
+        rec.flourStopped = true;
+        rec.allStopped = true;
+        rec.flourStopStart = todayStr;
+    } else {
+        const msg = (parseFloat(rec.stoppedSubQuota) > 0 && !rec.allStopped)
+            ? '✅ هل عادت البطاقة المدمجة المتوقفة للعمل؟\nسيتم تثبيت أيام التوقف (' + info.stopDays + ' يوم) على حصتها فقط.'
+            : '✅ هل عادت البطاقة للعمل؟\nسيتم تثبيت أيام التوقف (' + info.stopDays + ' يوم) وحساب الحصة المتبقية.';
+        if (!confirm(msg)) return;
+        rec.flourStopped = false;
+        rec.allStopped = false;
+        rec.flourStopDays = info.stopDays;
+        rec.flourStopStart = '';
+    }
+    saveAll();
+}
 
 function renderFlour() {
     document.getElementById('daySummaryBox').style.display = 'none';
@@ -2224,15 +2358,31 @@ function renderFlour() {
 
     list.forEach(function(c, idx) {
         const rec = getRecord('flour', c.id, ym);
-        const quota = rec.flourQuota !== undefined ? parseFloat(rec.flourQuota) : (parseFloat(c.members) || 0);
-        const carry = getFlourPrevCarry(c.id, ym, 0);
-        const totalDue = quota + carry;
+        const rawQuota = rec.flourQuota !== undefined ? parseFloat(rec.flourQuota) : (parseFloat(c.members) || 0);
+        const stopInfo = getFlourStopInfo(c.id, ym);
+        // خصم نسبة أيام التوقف من الحصة الأساسية (على أساس 30 يوماً في الشهر)            ? Number((rawQuota * ((30 - stopInfo.stopDays) / 30)).toFixed(2))
+        const subStoppedQuota = parseFloat(rec.stoppedSubQuota) || 0;
+        const activeQuota = Math.max(0, rawQuota - subStoppedQuota);
+        let quota = rawQuota;
+        if (stopInfo.stopDays > 0) {
+            if (subStoppedQuota > 0 && !rec.allStopped) {
+                // الخصم يطبق على حصة البطاقة المدمجة المتوقفة فقط
+                const subAfterStop = subStoppedQuota * ((30 - stopInfo.stopDays) / 30);
+                quota = Number((activeQuota + subAfterStop).toFixed(2));
+            } else {
+                // الخصم يطبق على كامل الحصة إذا كانت البطاقة كلها متوقفة
+                quota = Number((rawQuota * ((30 - stopInfo.stopDays) / 30)).toFixed(2));
+            }
+        }
+
+      const carry = getFlourPrevCarry(c.id, ym, 0);
+        const totalDue = Number((quota + carry).toFixed(2));
         const disp = parseFloat(rec.flourDispensed) || 0;
         const extraKg = parseFloat(rec.flourExtraKg) || 0;
         const soldKg = parseFloat(rec.flourSoldKg) || 0;
         const freePrice = parseFloat(rec.flourFreePrice) || 0;
-const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
-const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixed(2)));
+        const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
+        const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixed(2)));
 
         const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice)).toFixed(2));
         const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
@@ -2281,8 +2431,8 @@ const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixe
                 '<div onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')" style="display:flex; align-items:center; gap:6px; cursor:pointer;">' +
                     '<span class="badge badge-num">' + (idx + 1) + '</span>' +
                     '<span style="flex:1; font-weight:bold; font-size:1rem; color:#1e293b;">' + c.name + '</span>' +
-                    '<span style="font-size:0.80rem; font-weight:bold;">' + headStatusIcon + '</span>' +
-                    '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (isCardOpen ? '▲' : '▼') + '</span>' +
+'<span style="font-size:0.75rem; font-weight:bold; color:#dc2626;">' + (stopInfo.stopped ? '⛔ متوقفة ' : '') + headStatusIcon + '</span>' +
+          '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (isCardOpen ? '▲' : '▼') + '</span>' +
                 '</div>' +
 
       '<div id="card_body_' + c.id + '" style="display:' + (isCardOpen ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
@@ -2290,10 +2440,24 @@ const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixe
                         '<input type="text" value="' + c.name + '" onchange="updateClientInfo(\'flour\',\'' + c.id + '\',\'name\',this.value)" style="flex:1; font-weight:bold; border:1px dashed #cbd5e1; border-radius:6px; padding:5px 8px; background:#f8fafc;">' +
                         '<button class="btn-wa" onclick="sendFlourWhatsApp(\'' + c.id + '\')">📲</button>' +
                                 '<button type="button" class="btn-mini" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626;" onclick="requestPin(\'deleteClient\',\'' + c.id + '\')">🗑️ حذف</button>' + 
+          '<button type="button" class="btn-mini" style="background:#e0e7ff; border:1px solid #a5b4fc; color:#3730a3; font-weight:bold;" onclick="mergeTwoCards(\'flour\',\'' + c.id + '\')">🔗 دمج</button>' +
+          (rec.mergedBackup ? '<button type="button" onclick="unmergeCard(\'' + c.id + '\',\'flour\')" style="background:#f59e0b; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; white-space:nowrap;">🔓 فك الدمج</button>' : '') +
+
           '</div>' +
-                    '<div style="margin-bottom:8px;">' + payBtnHtml + '</div>' +
-                    '<div class="info-grid" style="grid-template-columns: repeat(3, 1fr);">' +
-                        '<div class="info-cell"><span>الحصة (كجم)</span><input type="number" value="' + quota + '" onchange="updateFlourField(\'' + c.id + '\',\'flourQuota\',this.value)"></div>' +
+          '<div style="margin-bottom:8px;">' + payBtnHtml + '</div>' +
+          ((parseFloat(rec.stoppedSubQuota) > 0 && !rec.allStopped && stopInfo.stopDays > 0)
+    ? '<div style="background:#fff7ed; border:1px solid #fdba74; color:#9a3412; font-size:0.75rem; font-weight:bold; padding:5px 8px; border-radius:6px; margin-bottom:6px; text-align:center;">⚠️ ملاحظة: الإيقاف يخص الحصة المدمجة (' + rec.stoppedSubQuota + ' كجم) فقط</div>'
+    : '') +
+'<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:' + (stopInfo.stopped ? '#fef2f2' : '#f8fafc') + '; border:1px solid ' + (stopInfo.stopped ? '#fca5a5' : '#e2e8f0') + '; border-radius:8px; padding:6px 8px; margin-bottom:8px;">' +
+    '<button type="button" onclick="toggleFlourCardStop(\'' + c.id + '\')" style="background:' + (stopInfo.stopped ? '#16a34a' : '#dc2626') + '; color:#fff; border:none; border-radius:6px; padding:5px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; white-space:nowrap;">' + (stopInfo.stopped ? '✅ إعادة تشغيل البطاقة' : '⛔ إيقاف البطاقة') + '</button>' +
+
+          '<div style="display:flex; align-items:center; gap:4px; font-size:0.75rem; font-weight:bold; color:#7f1d1d;">' +
+        '<span>أيام توقف:</span>' +
+        '<input type="number" min="0" max="30" value="' + stopInfo.stopDays + '" onchange="updateFlourField(\'' + c.id + '\',\'flourStopDays\',this.value)" style="width:45px; text-align:center; border:1px solid #cbd5e1; border-radius:5px; padding:3px; font-weight:bold; background:#fff;">' +
+    '</div>' +
+'</div>' +
+'<div class="info-grid" style="grid-template-columns: repeat(3, 1fr);">' +
+    '<div class="info-cell"><span>الحصة (كجم)</span><input type="number" value="' + rawQuota + '" onchange="updateFlourField(\'' + c.id + '\',\'flourQuota\',this.value)"></div>' +
                         '<div class="info-cell"><span>ترحيل سابق</span><input type="number" value="' + carry + '" onchange="updateFlourField(\'' + c.id + '\',\'flourCarryManual\',this.value)"></div>' +
                         '<div class="info-cell"><span>إجمالي المستحق</span><strong style="color:#15803d;">' + totalDue + ' كجم</strong></div>' +
                         '<div class="info-cell"><span>المنصرف (كجم)</span><input type="number" value="' + disp + '" onchange="updateFlourField(\'' + c.id + '\',\'flourDispensed\',this.value)"></div>' +
@@ -2420,6 +2584,7 @@ const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixe
                 '</div>';
             }).join('') + '</div>' : '') +
             '<div style="margin-bottom:8px; background:#fff; border:1px solid #fde68a; border-radius:8px; padding:7px 10px;">' +
+
                 '<div onclick="var tb=document.getElementById(\'flourTradeBox\'); var ta=document.getElementById(\'flourTradeArrow\'); if(tb.style.display===\'none\'){tb.style.display=\'block\';ta.innerText=\'▲\';}else{tb.style.display=\'none\';ta.innerText=\'▼\';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-size:0.8rem; font-weight:bold; color:#92400e;">' +
                     '<span>⚖️ بيع / شراء دقيق حر (تجار)</span>' +
                     '<span id="flourTradeArrow" style="font-size:0.75rem; color:#64748b;">▼</span>' +
@@ -3187,6 +3352,203 @@ setInterval(function() {
         inp.style.direction = 'ltr';
     });
 }, 500);
+// دالة دمج بطاقتي دعم لشخص واحد (تعمل لقسم الخبز ولقسم الدقيق)
+function mergeTwoCards(sectionTab, primaryId) {
+    const list = appData.clients[sectionTab] || [];
+    const primary = list.find(c => c.id === primaryId);
+    if (!primary) return;
+
+    // عرض قائمة ببقية العملاء لاختيار البطاقة الثانية بالرقم أو الاسم
+    const others = list.filter(c => c.id !== primaryId);
+    if (others.length === 0) return alert('لا توجد بطاقات أخرى في هذا القسم لدمجها!');
+    // إنشاء نافذة منبثقة احترافية تدعم التمرير والبحث الفوري
+    let modal = document.getElementById('customMergeModal');
+    if (modal) modal.remove();
+
+    modal = document.createElement('div');
+    modal.id = 'customMergeModal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; display:flex; align-items:center; justify-content:center; padding:12px; direction:rtl;';
+
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff; width:100%; max-width:420px; max-height:85vh; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.3); font-family:inherit;';
+
+    box.innerHTML =
+        '<div style="padding:12px 15px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">' +
+            '<strong style="font-size:0.95rem; color:#1e293b;">🔗 دمج مع: ' + primary.name + '</strong>' +
+            '<button type="button" id="closeMergeModalBtn" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:4px 10px; font-weight:bold; cursor:pointer;">✕ إغلاق</button>' +
+        '</div>' +
+        '<div style="padding:10px 15px; border-bottom:1px solid #e2e8f0;">' +
+            '<input type="text" id="mergeSearchInput" placeholder="🔍 ابحث بالاسم أو الرقم..." style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem; box-sizing:border-box;">' +
+        '</div>' +
+        '<div id="mergeCardsList" style="flex:1; overflow-y:auto; padding:10px 15px; display:flex; flex-direction:column; gap:8px;"></div>';
+
+    modal.appendChild(box);
+    document.body.appendChild(modal);
+
+    document.getElementById('closeMergeModalBtn').onclick = function() {
+        modal.remove();
+    };
+
+    const listContainer = document.getElementById('mergeCardsList');
+    const searchInput = document.getElementById('mergeSearchInput');
+
+    function renderMergeOptions(filterText) {
+        listContainer.innerHTML = '';
+        const q = (filterText || '').trim().toLowerCase();
+        others.forEach(function(c, i) {
+            const numStr = String(i + 1);
+            if (q && !c.name.toLowerCase().includes(q) && !numStr.includes(q)) return;
+
+            const unit = sectionTab === 'flour' ? (c.members + ' كجم') : (c.members + ' أفراد');
+            const item = document.createElement('div');
+            item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc;';
+            item.innerHTML =
+                '<div style="font-size:0.88rem; color:#0f172a;"><strong>' + numStr + ' - ' + c.name + '</strong> <span style="color:#64748b; font-size:0.8rem;">(' + unit + ')</span></div>' +
+                '<button type="button" style="background:#2563eb; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-weight:bold; font-size:0.8rem; cursor:pointer; white-space:nowrap;">دمج</button>';
+
+            item.querySelector('button').onclick = function() {
+                modal.remove();
+                executeMergeCards(primary, c, list, sectionTab);
+            };
+            listContainer.appendChild(item);
+        });
+    }
+
+    searchInput.oninput = function() {
+        renderMergeOptions(this.value);
+    };
+
+    renderMergeOptions('');
+}
+function executeMergeCards(primary, secondary, list, sectionTab) {
+    if (!confirm('⚠️ تأكيد الدمج النهائي:\nسيتم إضافة حصة وأرصدة (' + secondary.name + ') إلى (' + primary.name + ') ثم حذف بطاقة (' + secondary.name + ').\nهل أنت متأكد؟')) {
+        return;
+    }
+
+    const ym = getMonthKey();
+    const rec1 = getRecord(sectionTab, primary.id, ym);
+    const rec2 = getRecord(sectionTab, secondary.id, ym);
+
+    // حفظ نسخة كاملة من بيانات البطاقة الثانية لإمكانية فك الدمج مستقبلاً
+    rec1.mergedBackup = {
+        client: JSON.parse(JSON.stringify(secondary)),
+        record: JSON.parse(JSON.stringify(rec2)),
+        originalPrimaryName: primary.name,
+        originalPrimaryMembers: primary.members
+    };
+
+    if (sectionTab === 'flour') {
+        const q1 = rec1.flourQuota !== undefined ? parseFloat(rec1.flourQuota) : (parseFloat(primary.members) || 0);
+        const q2 = rec2.flourQuota !== undefined ? parseFloat(rec2.flourQuota) : (parseFloat(secondary.members) || 0);
+        primary.members = Number(((parseFloat(primary.members) || 0) + (parseFloat(secondary.members) || 0)).toFixed(2));
+        rec1.flourQuota = Number((q1 + q2).toFixed(2));
+        rec1.flourDispensed = Number(((parseFloat(rec1.flourDispensed) || 0) + (parseFloat(rec2.flourDispensed) || 0)).toFixed(2));
+        rec1.flourPaid = Number(((parseFloat(rec1.flourPaid) || 0) + (parseFloat(rec2.flourPaid) || 0)).toFixed(2));
+        rec1.flourExtraKg = Number(((parseFloat(rec1.flourExtraKg) || 0) + (parseFloat(rec2.flourExtraKg) || 0)).toFixed(2));
+        rec1.flourSoldKg = Number(((parseFloat(rec1.flourSoldKg) || 0) + (parseFloat(rec2.flourSoldKg) || 0)).toFixed(2));
+        rec1.flourConvertedToBread = Number(((parseFloat(rec1.flourConvertedToBread) || 0) + (parseFloat(rec2.flourConvertedToBread) || 0)).toFixed(2));
+
+        const stop1 = getFlourStopInfo(primary.id, ym);
+        const stop2 = getFlourStopInfo(secondary.id, ym);
+
+        let subStopped = parseFloat(rec1.stoppedSubQuota) || 0;
+        if (stop1.stopped && subStopped === 0) subStopped += q1;
+        if (stop2.stopped) subStopped += q2;
+
+        if (subStopped > 0) {
+            rec1.stoppedSubQuota = subStopped;
+            rec1.allStopped = (stop1.stopped && stop2.stopped);
+        }
+
+        if (stop1.stopped || stop2.stopped) {
+            rec1.flourStopped = true;
+            rec1.flourStopStart = stop2.stopStart || stop1.stopStart || new Date().toISOString().slice(0, 10);
+        }
+
+        const maxStopDays = Math.max(stop1.stopDays, stop2.stopDays);
+        if (maxStopDays > 0) {
+            rec1.flourStopDays = maxStopDays;
+            if (rec2.flourStopManualDate) {
+                rec1.flourStopManualDate = rec2.flourStopManualDate;
+            }
+        }
+
+        const c1 = getFlourPrevCarry(primary.id, ym, 0);
+        const c2 = getFlourPrevCarry(secondary.id, ym, 0);
+        if (c1 !== 0 || c2 !== 0) rec1.flourCarryManual = Number((c1 + c2).toFixed(2));
+    } else {
+        primary.members = (parseFloat(primary.members) || 0) + (parseFloat(secondary.members) || 0);
+        if (rec2.days) {
+            rec1.days = rec1.days || {};
+            for (const d in rec2.days) {
+                rec1.days[d] = (parseFloat(rec1.days[d]) || 0) + (parseFloat(rec2.days[d]) || 0);
+            }
+        }
+        rec1.paid = Number(((parseFloat(rec1.paid) || 0) + (parseFloat(rec2.paid) || 0)).toFixed(2));
+        rec1.carryManual = Number(((parseFloat(rec1.carryManual) || 0) + (parseFloat(rec2.carryManual) || 0)).toFixed(2));
+    }
+
+    if (!primary.name.includes(secondary.name)) {
+        primary.name = primary.name + ' + ' + secondary.name;
+    }
+
+    appData.clients[sectionTab] = list.filter(c => c.id !== secondary.id);
+    saveAll();
+    alert('✅ تم دمج البطاقتين بنجاح!');
+}
+
+function unmergeCard(primaryId, sectionTab) {
+    const ym = getMonthKey();
+    const list = appData.clients[sectionTab] || [];
+    const primary = list.find(c => c.id === primaryId);
+    if (!primary) return;
+
+    const rec1 = getRecord(sectionTab, primaryId, ym);
+    const backup = rec1.mergedBackup;
+    if (!backup || !backup.client) {
+        return alert('⚠️ لا توجد بيانات دمج محفوظة لفكها في هذه البطاقة.');
+    }
+
+    if (!confirm('🔓 هل تريد فك الدمج وإعادة بطاقة (' + backup.client.name + ') كبطاقة مستقلة؟')) {
+        return;
+    }
+
+    const secClient = backup.client;
+    const secRec = backup.record || {};
+
+    // استعادة البطاقة الثانية لقائمة العملاء
+    appData.clients[sectionTab].push(secClient);
+    appData.records[sectionTab] = appData.records[sectionTab] || {};
+    appData.records[sectionTab][secClient.id] = appData.records[sectionTab][secClient.id] || {};
+    appData.records[sectionTab][secClient.id][ym] = secRec;
+
+    // إعادة اسم وحصة البطاقة الأولى كما كانت
+    primary.name = backup.originalPrimaryName || primary.name.replace(' + ' + secClient.name, '');
+    primary.members = backup.originalPrimaryMembers !== undefined ? backup.originalPrimaryMembers : Math.max(0, (parseFloat(primary.members) || 0) - (parseFloat(secClient.members) || 0));
+
+    if (sectionTab === 'flour') {
+        const q2 = secRec.flourQuota !== undefined ? parseFloat(secRec.flourQuota) : (parseFloat(secClient.members) || 0);
+        rec1.flourQuota = Math.max(0, Number(((parseFloat(rec1.flourQuota) || 0) - q2).toFixed(2)));
+        rec1.flourDispensed = Math.max(0, Number(((parseFloat(rec1.flourDispensed) || 0) - (parseFloat(secRec.flourDispensed) || 0)).toFixed(2)));
+        rec1.flourPaid = Math.max(0, Number(((parseFloat(rec1.flourPaid) || 0) - (parseFloat(secRec.flourPaid) || 0)).toFixed(2)));
+        rec1.flourExtraKg = Math.max(0, Number(((parseFloat(rec1.flourExtraKg) || 0) - (parseFloat(secRec.flourExtraKg) || 0)).toFixed(2)));
+        rec1.flourSoldKg = Math.max(0, Number(((parseFloat(rec1.flourSoldKg) || 0) - (parseFloat(secRec.flourSoldKg) || 0)).toFixed(2)));
+        rec1.flourConvertedToBread = Math.max(0, Number(((parseFloat(rec1.flourConvertedToBread) || 0) - (parseFloat(secRec.flourConvertedToBread) || 0)).toFixed(2)));
+        
+        // تصفير حالة التوقف الجزئي من البطاقة الأولى إذا كانت هي نفسها نشطة
+        if (!rec1.allStopped) {
+            rec1.flourStopped = false;
+            rec1.flourStopDays = 0;
+            rec1.flourStopStart = '';
+        }
+        delete rec1.stoppedSubQuota;
+        delete rec1.allStopped;
+    }
+
+    delete rec1.mergedBackup;
+    saveAll();
+    alert('✅ تم فك الدمج وإعادة بطاقة (' + secClient.name + ') بنجاح!');
+}
 
   </script>
 </body>
