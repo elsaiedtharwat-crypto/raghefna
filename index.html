@@ -3290,10 +3290,9 @@ function renderFlour() {
       document.getElementById('filterPills').innerHTML =
         '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
         '<div class="pill ' + (currentFilter === 'unpaid' ? 'active' : '') + '" onclick="setFilter(\'unpaid\')">❌ لم يدفع (' + cntUnpaid + ')</div>' +
-        '<div class="pill ' + (currentFilter === 'paid' ? 'active' : '') + '" onclick="setFilter(\'paid\')">✅ دفع (' + cntPaid + ')</div>'+
-      '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>'+
-      '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>' +
-        '<button id="eodBackupBtn" type="button" onclick="window.exportDailyBackup(); this.style.display=\'none\';" style="display:none; width:100%; margin-top:8px; padding:9px 12px; border:1px solid #d97706; border-radius:10px; background:#fef3c7; color:#92400e; font-weight:bold; font-size:0.85rem; cursor:pointer;">نسخة احتياطية لنهاية اليوم</button>' +
+        '<div class="pill ' + (currentFilter === 'paid' ? 'active' : '') + '" onclick="setFilter(\'paid\')">✅ دفع (' + cntPaid + ')</div>' +
+        '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>' +
+        '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
 
     applyFullScreenCardMode();
 }
