@@ -723,8 +723,8 @@ let isConvertingFlourCard = false;
 
 function convertFlourToBreadCard(flourClientId, breadTab, flourKg = 5) {
   if (isConvertingFlourCard) return;
+const fCust = (appData.clients.flour || []).find((c) => String(c.id) === String(flourClientId));
 
-  const fCust = (appData.clients.flour || []).find((c) => c.id === flourClientId);
   if (!fCust) return alert('العميل غير موجود في قائمة الدقيق!');
 
   const addKg = Number(parseFloat(flourKg).toFixed(2));
@@ -771,10 +771,12 @@ const targetTab = 'daily';
     if (!Array.isArray(appData.clients[targetTab])) {
       appData.clients[targetTab] = [];
     }
+    const delSet = new Set((appData.deletedIds || []).map(String));
 
-    const existingById = appData.clients[targetTab].find(
-      (c) => c.sourceFlourClientId === fCust.id
-    );
+const existingById = appData.clients[targetTab].find(
+  (c) => !delSet.has(String(c.id)) && String(c.sourceFlourClientId) === String(fCust.id)
+);
+
     const existingByName = !existingById
       ? appData.clients[targetTab].find(
           (c) =>
