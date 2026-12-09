@@ -502,17 +502,18 @@ function calcFinancials(client, rec, ymOverride, depth) {
         let autoPrevCarry = 0;
         if (prevRec && !prevRec.settled && client.type === 'support' && depth < 12) {
             const prevLogsDisp = (prevRec.logs || []).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-            const prevSplitLoaves = (parseFloat(prevRec.splitFlourKg) || 0) * 15;
-            const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevRec.isPaused || (parseFloat(prevRec.prevCarryManual) > 0);
-            if (prevHasActivity) {
-                const prevActiveDays = (prevRec.isPaused && prevRec.pausedDay) ? Math.min(30, parseInt(prevRec.pausedDay, 10) || 30) : 30;
-                const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
-                const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
-                autoPrevCarry = Math.max(0, (prevEarned + prevFin.prevCarry) - prevFin.dispensed);
-            }
-        }
+const prevSplitLoaves = (parseFloat(prevRec.splitFlourKg) || 0) * 15;
+const prevActiveDays = countActiveDaysInMonth(client, prevYm, 30, prevRec);
+const prevWasPaused = prevActiveDays < 30;
+const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevWasPaused || (parseFloat(prevRec.prevCarryManual) > 0);
+              if (prevHasActivity) {
+        const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
+        const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
+        autoPrevCarry = Math.max(0, (prevEarned + prevFin.prevCarry) - prevFin.dispensed);
+    }
+}
+const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && String(rec.prevCarryManual).trim() !== '' && !isNaN(parseFloat(rec.prevCarryManual)) && parseFloat(rec.prevCarryManual) >= 0);
 
-        const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && parseFloat(rec.prevCarryManual) > 0);
         const prevCarry = client.type === 'support'
             ? (hasManualOverride ? (parseFloat(rec.prevCarryManual) || 0) : autoPrevCarry)
             : 0;
@@ -524,22 +525,25 @@ function calcFinancials(client, rec, ymOverride, depth) {
         const dispensed = logsDispensed + splitFlourLoaves;
         const convertedLoaves = rec.logs.filter(function(l) { return String(l.id).startsWith('conv_'); }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
         const actualBreadLogs = Math.max(0, logsDispensed - convertedLoaves);
+const workDateVal = getSelectedWorkDate();
+const dayNum = workDateVal.startsWith(ym + '-')
+    ? (parseInt(workDateVal.split('-')[2], 10) || 1)
+    : 30;
+const effectiveDay = countActiveDaysInMonth(client, ym, dayNum, rec);
+const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * effectiveDay) : quota;
+const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry) - dispensed) : 0;
 
-        const breadAvail = Math.max(0, totalAvail - splitFlourLoaves);
-        const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
-        const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
-        const workDateVal = document.getElementById('workDate') ? document.getElementById('workDate').value : '';
-        const dayNum = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
-        const inheritedPause = (prevRec && prevRec.isPaused && rec.isPaused === undefined);
-        const isCurrentlyPaused = rec.isPaused || inheritedPause;
-        const effectiveDay = isCurrentlyPaused
-            ? (rec.isPaused && rec.pausedDay ? Math.min(dayNum, parseInt(rec.pausedDay, 10) || dayNum) : 0)
-            : dayNum;
-        const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * effectiveDay) : quota;
-        const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry) - dispensed) : 0;
+const capQuota = effectiveDay < dayNum ? earnedQuota : quota;
+const breadAvail = Math.max(0, (capQuota + prevCarry) - splitFlourLoaves);
+const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
+const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
 
         const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
-        const extraCost = Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
+  const chargeExtraAsFree = !!rec.chargeExtraAsFree;
+const extraCost = chargeExtraAsFree
+    ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
+    : 0;
+
                 const splitFlourCost = 0;
         const monthCost = Number((supportCost + extraCost).toFixed(2));
 
@@ -628,43 +632,57 @@ function addClient() {
             const fMembers = parseFloat(document.getElementById('newFlourMembers').value) || 0;
             if (bMembers <= 0 && fMembers <= 0) return alert('أدخل عدد الأفراد للخبز أو الدقيق');
 
-            const baseId = 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100);
-                      if (bMembers > 0) {
-                if (!appData.clients.daily) appData.clients.daily = [];
-                appData.clients.daily.push({
-                    id: baseId + '_b',
-                    name: name, type: 'support', phone: phone, members: bMembers
-                });
-            }
+const baseId = 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100);
 
-            if (fMembers > 0) {
-                if (!appData.clients.flour) appData.clients.flour = [];
-                appData.clients.flour.push({
-                    id: baseId + '_f',
-                    name: name, type: 'support', phone: phone, members: Number((fMembers * unitFlour).toFixed(2))
-                });
-            }
-            document.getElementById('newName').value = '';
-            document.getElementById('newPhone').value = '';
-            saveAll();
-            alert('✅ تم إضافة (' + name + ') في قسم الخبز (' + bMembers + ' أفراد) وقسم الدقيق (' + (fMembers * unitFlour) + ' كجم) بنجاح!');
-            return;
-        }
+if (bMembers > 0) {
+    if (!appData.clients.daily) appData.clients.daily = [];
+    appData.clients.daily.push({
+        id: baseId + '_b',
+        name: name,
+        type: 'support',
+        phone: phone,
+        members: bMembers,
+        pauseHistory: []
+    });
+}
 
-        // الحالة العادية (قسم واحد فقط)
-        const type = activeTab === 'flour' ? 'support' : selectedType;
-        const rawMembers = parseFloat(document.getElementById('newMembers').value) || 1;
-        const members = activeTab === 'flour' ? (rawMembers * unitFlour) : rawMembers;
-        if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
-        appData.clients[activeTab].push({
-            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
-            name: name, type: type, phone: phone, members: members
-        });
-        document.getElementById('newName').value = '';
-        document.getElementById('newPhone').value = '';
-        document.getElementById('newMembers').value = '1';
-        saveAll();
-    }
+if (fMembers > 0) {
+    if (!appData.clients.flour) appData.clients.flour = [];
+    appData.clients.flour.push({
+        id: baseId + '_f',
+        name: name,
+        type: 'support',
+        phone: phone,
+        members: Number((fMembers * unitFlour).toFixed(2)),
+        pauseHistory: []
+    });
+}
+
+document.getElementById('newName').value = '';
+document.getElementById('newPhone').value = '';
+saveAll();
+alert('✅ تم إضافة (' + name + ') في قسم الخبز (' + bMembers + ' أفراد) وقسم الدقيق (' + (fMembers * unitFlour) + ' كجم) بنجاح!');
+return;
+}
+
+// الحالة العادية (قسم واحد فقط)
+const type = activeTab === 'flour' ? 'support' : selectedType;
+const rawMembers = parseFloat(document.getElementById('newMembers').value) || 1;
+const members = activeTab === 'flour' ? (rawMembers * unitFlour) : rawMembers;
+if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
+appData.clients[activeTab].push({
+    id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+    name: name,
+    type: type,
+    phone: phone,
+    members: members,
+    pauseHistory: []
+});
+document.getElementById('newName').value = '';
+document.getElementById('newPhone').value = '';
+document.getElementById('newMembers').value = '1';
+saveAll();
+}
 
 function convertFlourToBreadCard(flourClientId, breadTab, flourKg = 5) {
     // 1. جلب بيانات عميل الدقيق
@@ -887,26 +905,57 @@ document.addEventListener('focusout', function(e) {
 
 
 
-    window.flexDates = window.flexDates || {};
-    function flexibleDispense(clientId) {
-  const list = appData.clients[activeTab] || [];
-        const client = list.find(function(c) { return c.id === clientId; });
-        if (!client) return;
-
-        const scope = document.getElementById('fullScreenCardOverlay') || document;
-        const amtEl = scope.querySelector('#flex_amt_' + clientId);
-        const ymEl = scope.querySelector('#flex_ym_' + clientId);
-        const dayEl = scope.querySelector('#flex_day_' + clientId);
-
-        const amt = amtEl ? (parseFloat(amtEl.value) || 0) : 0;
-        const ym = ymEl ? ymEl.value : getMonthKey();
-        const day = String((dayEl ? dayEl.value : '1') || '1').padStart(2, '0');
-        const dateVal = ym + '-' + day;
-
-        if (amt <= 0) return alert('اكتب كمية الخبز أولاً');
-        window.flexDates[clientId] = { ym: ym, day: day };
-        executeDispense(clientId, amt, dateVal);
+function getCardDate(clientId) {
+    const fd = window.flexDates && window.flexDates[clientId];
+    if (fd && fd.ym && fd.day) {
+        return fd.ym + '-' + String(fd.day).padStart(2, '0');
     }
+    return getSelectedWorkDate();
+}
+
+window.flexDates = window.flexDates || {};
+function flexibleDispense(clientId, btnEl) {
+    const list = appData.clients[activeTab] || [];
+    const client = list.find(function (c) { return c.id === clientId; });
+    if (!client) return;
+
+    const trigger = btnEl || (typeof event !== 'undefined' ? event.target : null);
+    const cardScope = trigger && trigger.closest ? trigger.closest('.person-card, #fullScreenCardOverlay') : null;
+    const scope = cardScope || document;
+
+    const amtEl = scope.querySelector('#flex_amt_' + clientId);
+    const ymEl = scope.querySelector('#flex_ym_' + clientId);
+    const dayEl = scope.querySelector('#flex_day_' + clientId);
+
+    const rawAmt = amtEl ? (amtEl.value !== undefined ? amtEl.value : amtEl.textContent) : '';
+    const amt = parseFloat(String(rawAmt).trim()) || 0;
+    const ym = (ymEl && ymEl.value) ? ymEl.value : getMonthKey();
+    const dayNum = Math.max(1, Math.min(31, parseInt(dayEl ? dayEl.value : '1', 10) || 1));
+    const day = String(dayNum).padStart(2, '0');
+    const dateVal = ym + '-' + day;
+
+    if (amt <= 0) return alert('اكتب كمية الخبز أولاً');
+
+    const rec = getRecord(activeTab, clientId, ym);
+    const activePause = getActivePause(client, dateVal, rec, ym);
+    if (activePause) {
+      if (activePause) {
+    const ok = confirm(
+        'البطاقة متوقفة منذ ' + formatDateDMY(activePause.from) +
+        '. تسجيل الصرف في ' + formatDateDMY(dateVal) + '؟ (ما فوق المستحق يظهر زيادة فقط)'
+    );
+    if (!ok) return;
+}
+
+    }
+
+    const workDateEl = document.getElementById('workDate');
+    if (workDateEl && workDateEl.value !== dateVal) {
+        workDateEl.value = dateVal;
+    }
+    window.flexDates[clientId] = { ym: ym, day: day };
+    executeDispense(clientId, amt, dateVal);
+}
 
   function addPayLog(clientId) {
         const inp = document.getElementById('pay_' + clientId);
@@ -1080,23 +1129,146 @@ function toggleSettleMonth(clientId) {
     saveAll(true);
     render();
 }
+function getSelectedWorkDate() {
+    const el = document.getElementById('workDate');
+    if (el && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) return el.value;
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+}
+
+function findClientById(clientId) {
+    const groups = Object.values(appData.clients || {});
+    for (let i = 0; i < groups.length; i++) {
+        const list = groups[i];
+        if (!Array.isArray(list)) continue;
+        const found = list.find(function (item) { return item.id === clientId; });
+        if (found) return found;
+    }
+    return null;
+}
+
+function migrateLegacyPause(client, rec, ym) {
+    if (!client) return [];
+    if (!Array.isArray(client.pauseHistory)) client.pauseHistory = [];
+    if (rec && rec.isPaused && /^\d{4}-\d{2}$/.test(ym || '')) {
+        const day = Math.max(1, Math.min(31, parseInt(rec.pausedDay, 10) || 1));
+        const fromDate = ym + '-' + String(day).padStart(2, '0');
+        const hasOpen = client.pauseHistory.some(function (p) { return p.to === null; });
+        if (!hasOpen) {
+            client.pauseHistory.push({ from: fromDate, to: null });
+        }
+        delete rec.isPaused;
+        delete rec.pausedDay;
+    }
+    return client.pauseHistory;
+}
+
+function getActivePause(client, selectedDate, rec, ym) {
+    const history = migrateLegacyPause(client, rec, ym);
+    return history.find(function (p) {
+        return selectedDate >= p.from && (p.to === null || selectedDate < p.to);
+    }) || null;
+}
+
+function formatDateDMY(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '';
+    const parts = isoDate.split('-');
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+}
+function countActiveDaysInMonth(client, ym, maxDay, rec) {
+    const history = migrateLegacyPause(client, rec, ym);
+    const limit = Math.max(1, Math.min(30, parseInt(maxDay, 10) || 30));
+    let active = 0;
+    for (let d = 1; d <= limit; d++) {
+        const iso = ym + '-' + String(d).padStart(2, '0');
+        const paused = history.some(function (p) {
+            return iso >= p.from && (p.to === null || iso < p.to);
+        });
+        if (!paused) active++;
+    }
+    return active;
+}
+function toggleChargeExtra(clientId) {
+    const ym = getMonthKey();
+    const rec = getRecord(activeTab, clientId, ym);
+    rec.chargeExtraAsFree = !rec.chargeExtraAsFree;
+    rec.updatedAt = Date.now();
+    saveAll(true);
+    render();
+}
+
 function togglePauseCard(clientId) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
-    if (rec.isPaused) {
-        rec.isPaused = false;
+    const client = findClientById(clientId);
+    if (!client) return;
+
+    const refDate = getCardDate(clientId);
+    const history = migrateLegacyPause(client, rec, ym);
+
+    if (history.length === 0) {
+        const fromInput = prompt('تاريخ بداية الإيقاف (YYYY-MM-DD):', refDate);
+        if (!fromInput) return;
+        const fromDate = fromInput.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) return alert('استخدم الصيغة YYYY-MM-DD');
+        history.push({ from: fromDate, to: null });
         rec.updatedAt = Date.now();
         saveAll(true);
         render();
         return;
     }
-    const workDateVal = document.getElementById('workDate') ? document.getElementById('workDate').value : '';
-    const defaultDay = workDateVal ? (parseInt(workDateVal.split('-')[2], 10) || 1) : 1;
-    const dayInput = prompt('أدخل يوم توقف البطاقة في هذا الشهر (مثلاً 7):', defaultDay);
-    if (!dayInput) return;
-    const pDay = Math.max(1, Math.min(31, parseInt(dayInput, 10) || defaultDay));
-    rec.isPaused = true;
-    rec.pausedDay = pDay;
+
+    const summary = history.map(function (p, i) {
+        return (i + 1) + ') من ' + formatDateDMY(p.from) + ' إلى ' + (p.to ? formatDateDMY(p.to) : 'الآن');
+    }).join('\n');
+
+    const choice = prompt(
+        'فترات الإيقاف:\n' + summary + '\n\n' +
+        '1 = تعديل بداية آخر فترة\n' +
+        '2 = إنهاء/تعديل إعادة التشغيل\n' +
+        '3 = مسح الإيقاف (تشغيل كامل)\n' +
+        '4 = إضافة فترة جديدة',
+        '1'
+    );
+    if (!choice) return;
+
+    const last = history[history.length - 1];
+    const act = choice.trim();
+
+    if (act === '1') {
+        const v = prompt('تاريخ البداية الجديد (YYYY-MM-DD):', last.from);
+        if (!v) return;
+        const d = v.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+        if (last.to && d > last.to) return alert('البداية لا تكون بعد النهاية');
+        last.from = d;
+    } else if (act === '2') {
+        const v = prompt('تاريخ إعادة التشغيل (YYYY-MM-DD) أو اتركه فارغًا لاستمرار الإيقاف:', last.to || refDate);
+        if (v === null) return;
+        const d = v.trim();
+        if (d === '') {
+            last.to = null;
+        } else {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+            if (d < last.from) return alert('النهاية لا تكون قبل ' + last.from);
+            last.to = d;
+        }
+    } else if (act === '3') {
+        if (!confirm('مسح كل فترات الإيقاف لهذه البطاقة؟')) return;
+        client.pauseHistory = [];
+    } else if (act === '4') {
+        const v = prompt('بداية الفترة الجديدة (YYYY-MM-DD):', refDate);
+        if (!v) return;
+        const d = v.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+        history.push({ from: d, to: null });
+    } else {
+        return;
+    }
+
     rec.updatedAt = Date.now();
     saveAll(true);
     render();
@@ -1527,7 +1699,8 @@ let dayTot = 0, daySup = 0, dayFre = 0, dayReqSup = 0;
             const isClientUnpaid = f.balance > 0.01;
             if (isClientUnpaid) cntUnpaid++; else cntPaid++;
             if (currentFilter === 'paid' && isClientUnpaid) return;
-                   if (c.type === 'support' && !rec.isPaused) { dayReqSup += ((parseInt(c.members) || 1) * 5); }
+          if (c.type === 'support' && !getActivePause(c, getSelectedWorkDate(), rec, ym)) { dayReqSup += ((parseInt(c.members) || 1) * 5); }
+
           if (currentFilter === 'unpaid' && !isClientUnpaid) return;
 
             totDispensed += f.dispensed;
@@ -1630,7 +1803,8 @@ cardsHtml +=
                             '<div style="display:flex; gap:5px; margin-bottom:6px; align-items:center;">' +
                                 '<span style="font-size:0.75rem; font-weight:bold; color:#166534;">📅 التاريخ:</span>' +
                                 '<select id="flex_day_' + c.id + '" style="flex:0.8; padding:5px; font-size:0.8rem; border-radius:6px; border:1px solid #cbd5e1; background:#fff;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:document.getElementById(\'flex_ym_' + c.id + '\').value, day:this.value};">' + dOpts + '</select>' +
-                                '<select id="flex_ym_' + c.id + '" style="flex:1.6; padding:5px; font-size:0.8rem; border-radius:6px; border:1px solid #cbd5e1; background:#fff;" onchange="window.flexDates=window.flexDates||{}; window.flexDates[\'' + c.id + '\']={ym:this.value, day:document.getElementById(\'flex_day_' + c.id + '\').value};">' + mOpts + '</select>' +
+                          '<select id="flex_ym_' + c.id + '" style="flex:1.6; padding:5px; font-size:0.8rem; border-radius:6px; border:1px solid #cbd5e1; background:#fff;" onchange="window.flexDates=window.flexDates||{}; var dEl=document.getElementById(\'flex_day_' + c.id + '\'); var dVal=dEl?dEl.value:\'1\'; window.flexDates[\'' + c.id + '\']={ym:this.value, day:dVal}; var wd=document.getElementById(\'workDate\'); if(wd){wd.value=this.value+\'-\'+String(dVal).padStart(2,\'0\'); render();}">' + mOpts + '</select>' +
+
                             '</div>' +
                             '<div style="display:flex; gap:4px; align-items:center;">' +
                                 '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-5);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-5</button>' +
@@ -1638,7 +1812,8 @@ cardsHtml +=
                                 '<input type="number" id="flex_amt_' + c.id + '" value="' + defaultAmt + '" style="flex:1; min-width:45px; padding:6px 2px; font-size:0.95rem; font-weight:bold; text-align:center; border:2px solid #16a34a; border-radius:6px; background:#fff; color:#14532d;">' +
                                 '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=(parseInt(el.value)||0)+1;" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+1</button>' +
                                 '<button type="button" onclick="var el=document.getElementById(\'flex_amt_' + c.id + '\'); el.value=(parseInt(el.value)||0)+5;" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+5</button>' +
-                                '<button type="button" onclick="flexibleDispense(\'' + c.id + '\')" style="flex:1.5; background:#16a34a; color:#fff; border:none; border-radius:6px; padding:8px 6px; font-size:0.84rem; font-weight:bold; cursor:pointer;">✓ صرف</button>' +
+                          '<button type="button" onclick="flexibleDispense(\'' + c.id + '\', this)" style="flex:1.5; background:#16a34a; color:#fff; border:none; border-radius:6px; padding:8px 6px; font-size:0.84rem; font-weight:bold; cursor:pointer;">✓ صرف</button>' +
+
                             '</div>' +
                         '</div>';
                     })() +
@@ -1691,13 +1866,18 @@ cardsHtml +=
                         '<span style="font-weight:bold; color:' + (rec.settled ? '#15803d' : '#475569') + ';">' + (rec.settled ? '✅ الشهر مُصفّى (مُغلق ولا يُرحّل)' : '📊 حالة الشهر: تراكمي للشهر التالي') + '</span>' +
                         '<button type="button" class="btn-mini" style="background:' + (rec.settled ? '#64748b' : '#0f766e') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="toggleSettleMonth(\'' + c.id + '\')">' + (rec.settled ? '🔓 إلغاء التصفية' : '🔒 تصفية الشهر') + '</button>' +
                     '</div>' +
-'<div style="background:' + (rec.isPaused ? '#fef2f2' : '#f8fafc') + '; border:1px solid ' + (rec.isPaused ? '#fca5a5' : '#e2e8f0') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
-    '<span style="font-weight:bold; color:' + (rec.isPaused ? '#dc2626' : '#334155') + ';">' + (rec.isPaused ? '⏸️ البطاقة متوقفة منذ يوم ' + (rec.pausedDay || 1) : '▶️ حالة البطاقة: نشطة وتعمل') + '</span>' +
-    '<button type="button" class="btn-mini" style="background:' + (rec.isPaused ? '#16a34a' : '#ef4444') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="togglePauseCard(\'' + c.id + '\')">' + (rec.isPaused ? '▶️ إعادة تشغيل' : '⏸️ إيقاف مؤقت') + '</button>' +
-'</div>' +
+  (function () {
+    var activePause = getActivePause(c, getCardDate(c.id), rec, getMonthKey());
+
+    return '<div style="background:' + (activePause ? '#fef2f2' : '#f8fafc') + '; border:1px solid ' + (activePause ? '#fca5a5' : '#e2e8f0') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
+        '<span style="font-weight:bold; color:' + (activePause ? '#dc2626' : '#334155') + ';">' + (activePause ? '⏸️ البطاقة متوقفة منذ ' + formatDateDMY(activePause.from) : '▶️ حالة البطاقة: نشطة وتعمل') + '</span>' +
+        '<button type="button" class="btn-mini" style="background:' + (activePause ? '#16a34a' : '#ef4444') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="togglePauseCard(\'' + c.id + '\')">' + (activePause ? '▶️ إعادة تشغيل' : '⏸️ إيقاف مؤقت') + '</button>' +
+    '</div>';
+})() +
 
                     '<div class="finance-panel">' +
-                        '<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + f.extraLoaves + ' × ' + appData.prices.free + ' = ' + f.extraCost.toFixed(2) + '</b></span></div>' +
+  '<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + (f.chargeExtraAsFree ? (f.extraLoaves + ' × ' + appData.prices.free + ' = ') : '') + f.extraCost.toFixed(2) + '</b>' + (f.extraLoaves > 0 ? ' <button type="button" class="btn-mini" style="margin-right:4px; background:' + (f.chargeExtraAsFree ? '#d97706' : '#e2e8f0') + '; color:' + (f.chargeExtraAsFree ? '#fff' : '#334155') + '; border:none; padding:2px 6px;" onclick="toggleChargeExtra(\'' + c.id + '\')">' + (f.chargeExtraAsFree ? '✓ مُضاف للحر' : '+ أضف للحر') + '</button>' : '') + '</span></div>' +
+
               '<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; margin-bottom:6px; background:#fef2f2; padding:4px 8px; border-radius:6px; border:1px solid #fecaca;"><span style="color:#991b1b; font-weight:bold;">⚠️ متأخرات سابقة (ج.م):</span><input type="number" step="0.5" value="' + f.prevDebt + '" onchange="setManualPrevDebt(\'' + c.id + '\',this.value)" style="width:75px; text-align:center; border:1px solid #fca5a5; border-radius:5px; padding:2px; font-weight:bold; color:#dc2626;"></div>' +
                         debtBannerHtml +
                         creditBannerHtml +
@@ -2090,23 +2270,93 @@ const MASTER_PIN = '998877';
             alert('✓ تم فتح النسخة الاحتياطية ونسخها! احفظ النص في مكان آمن.');
         }
     }
-  function importData(e) {
-  const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(ev) {
-            try {
-                const parsed = JSON.parse(ev.target.result);
-                if (parsed && parsed.clients) {
-                    appData = parsed;
-                    if (!appData.clients.flour) appData.clients.flour = [];
-                    saveAll(true);
-                    alert('✓ تم استيراد البيانات بنجاح');
+function importData(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+        try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !parsed.clients) {
+                return alert('❌ ملف غير صالح');
+            }
+
+            const doMerge = confirm(
+                'اختر طريقة الاستيراد:\n' +
+                '• موافق (OK) = دمج البيانات الجديدة مع الحالية (يحافظ على تعديلاتك)\n' +
+                '• إلغاء (Cancel) = استبدال كامل (يمسح بيانات هذا الهاتف)'
+            );
+
+            if (!doMerge) {
+                appData = parsed;
+                if (!appData.clients.flour) appData.clients.flour = [];
+                saveAll(true);
+                render();
+                alert('✓ تم استبدال البيانات بالكامل');
+                return;
+            }
+
+            // 1) دمج العملاء دون تكرار (بالـ id) وتوحيد pauseHistory
+            Object.keys(parsed.clients || {}).forEach(function (tab) {
+                if (!Array.isArray(parsed.clients[tab])) return;
+                if (!Array.isArray(appData.clients[tab])) appData.clients[tab] = [];
+                const map = {};
+                appData.clients[tab].forEach(function (c) { map[c.id] = c; });
+
+                parsed.clients[tab].forEach(function (inc) {
+                    if (!map[inc.id]) {
+                        if (!Array.isArray(inc.pauseHistory)) inc.pauseHistory = [];
+                        appData.clients[tab].push(inc);
+                    } else if (Array.isArray(inc.pauseHistory) && inc.pauseHistory.length > 0) {
+                        const cur = map[inc.id];
+                        if (!Array.isArray(cur.pauseHistory)) cur.pauseHistory = [];
+                        inc.pauseHistory.forEach(function (p) {
+                            const exists = cur.pauseHistory.some(function (x) {
+                                return x.from === p.from && x.to === p.to;
+                            });
+                            if (!exists) cur.pauseHistory.push(p);
+                        });
+                    }
+                });
+            });
+
+            // 2) دمج سجلات الشهور والعمليات اليومية (logs / paymentLogs / refundLogs) بالـ id
+            appData.records = appData.records || {};
+            Object.keys(parsed.records || {}).forEach(function (key) {
+                const incRec = parsed.records[key];
+                if (!incRec) return;
+                const curRec = appData.records[key];
+                if (!curRec) {
+                    appData.records[key] = incRec;
+                    return;
                 }
-            } catch (err) { alert('❌ ملف غير صالح'); }
-        };
-        reader.readAsText(file);
-    }
+
+                ['logs', 'paymentLogs', 'refundLogs'].forEach(function (arrKey) {
+                    if (!Array.isArray(incRec[arrKey])) return;
+                    if (!Array.isArray(curRec[arrKey])) curRec[arrKey] = [];
+                    const seen = {};
+                    curRec[arrKey].forEach(function (item) { if (item && item.id) seen[item.id] = true; });
+                    incRec[arrKey].forEach(function (item) {
+                        if (item && (!item.id || !seen[item.id])) {
+                            curRec[arrKey].push(item);
+                        }
+                    });
+                });
+
+                curRec.updatedAt = Math.max(curRec.updatedAt || 0, incRec.updatedAt || 0);
+            });
+
+            saveAll(true);
+            render();
+            alert('✓ تم دمج البيانات الجديدة مع بياناتك الحالية بنجاح');
+        } catch (err) {
+            alert('❌ ملف غير صالح');
+        } finally {
+            e.target.value = '';
+        }
+    };
+    reader.readAsText(file);
+}
 
     function openTextBackup() {
         document.getElementById('textBackupArea').value = JSON.stringify(appData);
@@ -2284,71 +2534,102 @@ function addFlourIncoming() {
 // حساب أيام التوقف التلقائية لدقيق البطاقة في الشهر الحالي
 function getFlourStopInfo(clientId, ym) {
     const rec = getRecord('flour', clientId, ym);
-    let stopped = rec.flourStopped === true;
-    let stopStart = rec.flourStopStart || '';
+    const client = (appData.clients.flour || []).find(function (c) { return c.id === clientId; }) || findClientById(clientId);
+    if (!client) return { stopped: false, stopDays: 0 };
 
-    if (rec.flourStopped === undefined) {
-        const parts = ym.split('-');
-        let py = parseInt(parts[0]), pm = parseInt(parts[1]) - 1;
-        if (pm === 0) { pm = 12; py -= 1; }
-        const prevYm = py + '-' + String(pm).padStart(2, '0');
-        const prevRec = (appData.records && appData.records.flour && appData.records.flour[clientId])
-            ? appData.records.flour[clientId][prevYm] : null;
-        if (prevRec && prevRec.flourStopped === true) {
-            stopped = true;
-            stopStart = ym + '-01';
-        }
+    if (!Array.isArray(client.pauseHistory)) client.pauseHistory = [];
+    if (rec.flourStopped && rec.flourStopStart && !client.pauseHistory.some(function (p) { return p.to === null; })) {
+        client.pauseHistory.push({ from: rec.flourStopStart, to: null });
+        delete rec.flourStopped;
+        delete rec.flourStopStart;
     }
 
-    let stopDays = parseFloat(rec.flourStopDays) || 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    if (rec.flourStopManualDate) {
-        if (stopped) {
-            const mDate = new Date(rec.flourStopManualDate + 'T00:00:00');
-            const extraDays = Math.max(0, Math.floor((today - mDate) / (1000 * 60 * 60 * 24)));
-            stopDays = stopDays + extraDays;
-        }
-    } else if (stopped && stopStart) {
-        const parts = ym.split('-');
-        const mStart = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
-        const mEnd = new Date(parseInt(parts[0]), parseInt(parts[1]), 0);
-        const sDate = new Date(stopStart + 'T00:00:00');
-        const effectiveStart = sDate < mStart ? mStart : sDate;
-        const effectiveEnd = today < mEnd ? today : mEnd;
-
-        if (effectiveEnd >= effectiveStart) {
-            const diffDays = Math.floor((effectiveEnd - effectiveStart) / (1000 * 60 * 60 * 24)) + 1;
-            stopDays = Math.min(30, diffDays);
-        }
+    const manualDays = Math.max(0, Math.min(30, parseFloat(rec.flourStopDays) || 0));
+    if (client.pauseHistory.length === 0) {
+        return { stopped: false, stopDays: manualDays };
     }
 
-    return { stopped: stopped, stopDays: Math.min(30, Math.max(0, stopDays)), stopStart: stopStart };
+    const activeDays = countActiveDaysInMonth(client, ym, 30, rec);
+    const stopDays = Math.max(0, 30 - activeDays);
+    const activeNow = !!getActivePause(client, getSelectedWorkDate(), rec, ym);
+    return { stopped: activeNow, stopDays: stopDays };
 }
 
 function toggleFlourCardStop(clientId) {
     const ym = getMonthKey();
     const rec = getRecord('flour', clientId, ym);
-    const info = getFlourStopInfo(clientId, ym);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const client = (appData.clients.flour || []).find(function (c) { return c.id === clientId; }) || findClientById(clientId);
+    if (!client) return;
 
-    if (!info.stopped) {
-        if (!confirm('⛔ هل تريد إيقاف بطاقة الدقيق لهذا العميل بدءاً من اليوم؟\nسيتم خصم حصة أيام التوقف تلقائياً.')) return;
-        rec.flourStopped = true;
-        rec.allStopped = true;
-        rec.flourStopStart = todayStr;
-    } else {
-        const msg = (parseFloat(rec.stoppedSubQuota) > 0 && !rec.allStopped)
-            ? '✅ هل عادت البطاقة المدمجة المتوقفة للعمل؟\nسيتم تثبيت أيام التوقف (' + info.stopDays + ' يوم) على حصتها فقط.'
-            : '✅ هل عادت البطاقة للعمل؟\nسيتم تثبيت أيام التوقف (' + info.stopDays + ' يوم) وحساب الحصة المتبقية.';
-        if (!confirm(msg)) return;
-        rec.flourStopped = false;
-        rec.allStopped = false;
-        rec.flourStopDays = info.stopDays;
-        rec.flourStopStart = '';
+    if (!Array.isArray(client.pauseHistory)) client.pauseHistory = [];
+    if (rec.flourStopped && rec.flourStopStart && !client.pauseHistory.some(function (p) { return p.to === null; })) {
+        client.pauseHistory.push({ from: rec.flourStopStart, to: null });
     }
-    saveAll();
+
+    const refDate = getSelectedWorkDate();
+    const history = client.pauseHistory;
+
+    if (history.length === 0) {
+        const fromInput = prompt('تاريخ بداية إيقاف بطاقة الدقيق (YYYY-MM-DD):', refDate);
+        if (!fromInput) return;
+        const fromDate = fromInput.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) return alert('استخدم الصيغة YYYY-MM-DD');
+        history.push({ from: fromDate, to: null });
+    } else {
+        const summary = history.map(function (p, i) {
+            return (i + 1) + ') من ' + formatDateDMY(p.from) + ' إلى ' + (p.to ? formatDateDMY(p.to) : 'الآن');
+        }).join('\n');
+
+        const choice = prompt(
+            'فترات إيقاف الدقيق:\n' + summary + '\n\n' +
+            '1 = تعديل بداية آخر فترة\n' +
+            '2 = إنهاء/تعديل إعادة التشغيل\n' +
+            '3 = مسح الإيقاف (تشغيل كامل)\n' +
+            '4 = إضافة فترة جديدة',
+            '1'
+        );
+        if (!choice) return;
+
+        const last = history[history.length - 1];
+        const act = choice.trim();
+        if (act === '1') {
+            const v = prompt('تاريخ البداية الجديد (YYYY-MM-DD):', last.from);
+            if (!v) return;
+            const d = v.trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+            if (last.to && d > last.to) return alert('البداية لا تكون بعد النهاية');
+            last.from = d;
+        } else if (act === '2') {
+            const v = prompt('تاريخ إعادة التشغيل (YYYY-MM-DD) أو اتركه فارغًا لاستمرار الإيقاف:', last.to || refDate);
+            if (v === null) return;
+            const d = v.trim();
+            if (d === '') {
+                last.to = null;
+            } else {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+                if (d < last.from) return alert('النهاية لا تكون قبل ' + last.from);
+                last.to = d;
+            }
+        } else if (act === '3') {
+            if (!confirm('مسح كل فترات إيقاف الدقيق لهذه البطاقة؟')) return;
+            client.pauseHistory = [];
+        } else if (act === '4') {
+            const v = prompt('بداية الفترة الجديدة (YYYY-MM-DD):', refDate);
+            if (!v) return;
+            const d = v.trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+            history.push({ from: d, to: null });
+        } else {
+            return;
+        }
+    }
+
+    delete rec.flourStopped;
+    delete rec.flourStopStart;
+    delete rec.flourStopDays;
+    rec.updatedAt = Date.now();
+    saveAll(true);
+    render();
 }
 
 function renderFlour() {
