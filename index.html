@@ -437,6 +437,7 @@ input[type="number"] {
                 paymentLogs: [],
                 refundLogs: [],
                 prevCarryManual: null,
+              convertedFromFlourLoaves: 0,
                 prevDebt: null,
                 prevCredit: null,
                 notes: '',
@@ -454,8 +455,9 @@ input[type="number"] {
         if (!depth) depth = 0;
         if (depth > 6 || client.type !== 'support') return 0;
         const rec = getRecord(tab, client.id, ym);
-        if (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined) {
-            return parseFloat(rec.prevCarryManual) || 0;
+if (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && String(rec.prevCarryManual).trim() !== '') {
+
+      return parseFloat(rec.prevCarryManual) || 0;
         }
         const prevYm = getPrevMonthKey(ym);
         const prevKey = tab + '_' + client.id + '_' + prevYm;
@@ -466,14 +468,18 @@ input[type="number"] {
         const hasPrevLogs = prevRec.logs && prevRec.logs.length > 0;
         const hasPrevFlour = (parseFloat(prevRec.splitFlourKg) || 0) > 0;
         const hasManualCarry = prevRec.prevCarryManual !== null && prevRec.prevCarryManual !== undefined && (parseFloat(prevRec.prevCarryManual) || 0) > 0;
-        if (!hasPrevLogs && !hasPrevFlour && !hasManualCarry) {
-            return 0;
+      const hasConvertedBread = (parseFloat(prevRec.convertedFromFlourLoaves) || 0) > 0;
+
+if (!hasPrevLogs && !hasPrevFlour && !hasManualCarry && !hasConvertedBread) {
+
+      return 0;
         }
 
         const prevCarry = getPrevMonthCarry(tab, client, prevYm, depth + 1);
 const prevQuota = (parseInt(client.members) || 0) * (appData.prices.breadQuota || 150);
         const prevDisp = prevRec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0) + ((parseFloat(prevRec.splitFlourKg) || 0) * 15);
-        return Math.max(0, (prevQuota + prevCarry) - prevDisp);
+return Math.max(0, (prevQuota + prevCarry + (parseFloat(prevRec.convertedFromFlourLoaves) || 0)) - prevDisp);
+
     }
 
     function getPrevMoneyBalance(tab, client, ym, depth) {
@@ -505,20 +511,22 @@ function calcFinancials(client, rec, ymOverride, depth) {
 const prevSplitLoaves = (parseFloat(prevRec.splitFlourKg) || 0) * 15;
 const prevActiveDays = countActiveDaysInMonth(client, prevYm, 30, prevRec);
 const prevWasPaused = prevActiveDays < 30;
-const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevWasPaused || (parseFloat(prevRec.prevCarryManual) > 0);
-              if (prevHasActivity) {
-        const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
-        const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
-        autoPrevCarry = Math.max(0, (prevEarned + prevFin.prevCarry) - prevFin.dispensed);
-    }
+const prevConvBread = parseFloat(prevRec.convertedFromFlourLoaves) || 0;
+const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevWasPaused || (parseFloat(prevRec.prevCarryManual) > 0) || prevConvBread > 0;
+if (prevHasActivity) {
+    const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
+    const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
+    autoPrevCarry = Math.max(0, (prevEarned + prevFin.prevCarry + prevConvBread) - prevFin.dispensed);
 }
+        }
 const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && String(rec.prevCarryManual).trim() !== '' && !isNaN(parseFloat(rec.prevCarryManual)) && parseFloat(rec.prevCarryManual) >= 0);
 
         const prevCarry = client.type === 'support'
             ? (hasManualOverride ? (parseFloat(rec.prevCarryManual) || 0) : autoPrevCarry)
             : 0;
+  const convBreadLoaves = parseFloat(rec.convertedFromFlourLoaves) || 0;
+const totalAvail = quota + prevCarry + convBreadLoaves;
 
-        const totalAvail = quota + prevCarry;
         const logsDispensed = rec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
         const splitFlourKg = parseFloat(rec.splitFlourKg) || 0;
         const splitFlourLoaves = splitFlourKg * 15;
@@ -531,10 +539,11 @@ const dayNum = workDateVal.startsWith(ym + '-')
     : 30;
 const effectiveDay = countActiveDaysInMonth(client, ym, dayNum, rec);
 const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * effectiveDay) : quota;
-const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry) - dispensed) : 0;
+const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry + convBreadLoaves) - dispensed) : 0;
 
 const capQuota = effectiveDay < dayNum ? earnedQuota : quota;
-const breadAvail = Math.max(0, (capQuota + prevCarry) - splitFlourLoaves);
+  const breadAvail = Math.max(0, (capQuota + prevCarry + convBreadLoaves) - splitFlourLoaves);
+
 const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
 const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
 
@@ -684,96 +693,139 @@ document.getElementById('newMembers').value = '1';
 saveAll();
 }
 
+const LOAVES_PER_KG = 15;
+
+function resolveBreadTab(preferredTab) {
+  if (
+    preferredTab &&
+    preferredTab !== 'flour' &&
+    Array.isArray(appData.clients?.[preferredTab])
+  ) {
+    return preferredTab;
+  }
+  for (const key in appData.clients || {}) {
+    if (
+      key !== 'flour' &&
+      Array.isArray(appData.clients[key]) &&
+      appData.clients[key].length > 0
+    ) {
+      return key;
+    }
+  }
+  return 'daily';
+}
+
+function normalizeName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
 function convertFlourToBreadCard(flourClientId, breadTab, flourKg = 5) {
-    // 1. جلب بيانات عميل الدقيق
-    const fCust = (appData.clients.flour || []).find(c => c.id === flourClientId);
-    if (!fCust) return alert('العميل غير موجود في قائمة الدقيق!');
+  const fCust = (appData.clients.flour || []).find((c) => c.id === flourClientId);
+  if (!fCust) return alert('العميل غير موجود في قائمة الدقيق!');
 
-    // 2. البحث التلقائي عن القائمة التي تحتوي على عملاء الخبز (الـ 18 عميل)
-    let targetTab = null;
-    for (const key in appData.clients) {
-        if (key !== 'flour' && Array.isArray(appData.clients[key]) && appData.clients[key].length > 0) {
-            targetTab = key;
-            break;
-        }
+  const addKg = Number(flourKg);
+  if (!Number.isFinite(addKg) || addKg <= 0) {
+    return alert('أدخل كمية دقيق صحيحة أكبر من 0.');
+  }
+
+  const targetTab = resolveBreadTab(breadTab);
+  const currentYm = getMonthKey();
+  const fRec = getRecord('flour', fCust.id, currentYm);
+
+  // عدّل أسماء حقول الدقيق هنا إذا اختلفت في ملفك
+  const flourQuotaKg =
+    parseFloat(fCust.quota ?? fRec.quota) ||
+    (parseInt(fCust.members, 10) || 0) * (parseFloat(appData.prices?.flourQuota) || 10);
+
+  const prevFlourCarry =
+    typeof getFlourPrevCarry === 'function'
+      ? parseFloat(getFlourPrevCarry(fCust, currentYm)) || 0
+      : parseFloat(fRec.prevCarryManual) || 0;
+
+  const totalDueKg = flourQuotaKg + prevFlourCarry;
+
+  const logsFlourKg = Array.isArray(fRec.logs)
+    ? fRec.logs.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0)
+    : 0;
+
+  const usedKg =
+    (parseFloat(fRec.dispensedFlour ?? fRec.takenFlour) || logsFlourKg) +
+    (parseFloat(fRec.soldFlour) || 0) +
+    (parseFloat(fRec.flourConvertedToBread) || 0);
+
+  const remainingKg = Number((totalDueKg - usedKg).toFixed(2));
+
+  if (addKg > remainingKg) {
+    return alert(`المتبقي من الدقيق (${remainingKg} كجم) لا يكفي لتحويل ${addKg} كجم.`);
+  }
+
+  const loavesToAdd = Math.round(addKg * LOAVES_PER_KG);
+  const cleanName = normalizeName(fCust.name);
+
+  if (
+    !confirm(
+      `هل تريد تحويل ${addKg} كجم دقيق (${loavesToAdd} رغيف) للعميل (${cleanName}) إلى قسم (${targetTab})؟`
+    )
+  ) {
+    return;
+  }
+
+  const now = Date.now();
+  const nextConvKg = Number(
+    ((parseFloat(fRec.flourConvertedToBread) || 0) + addKg).toFixed(2)
+  );
+  fRec.flourConvertedToBread = nextConvKg;
+  fRec.updatedAt = now;
+
+  if (!Array.isArray(appData.clients[targetTab])) {
+    appData.clients[targetTab] = [];
+  }
+
+  const existingById = appData.clients[targetTab].find(
+    (c) => c.sourceFlourClientId === fCust.id
+  );
+  const existingByName = !existingById
+    ? appData.clients[targetTab].find(
+        (c) =>
+          (!c.sourceFlourClientId || c.sourceFlourClientId === fCust.id) &&
+          normalizeName(c.name) === cleanName
+      )
+    : null;
+
+  let bCust = existingById || existingByName;
+
+  if (!bCust) {
+    bCust = {
+      id: `c_${now}_${Math.floor(Math.random() * 10000)}`,
+      sourceFlourClientId: fCust.id,
+      name: cleanName,
+      type: 'support',
+      phone: fCust.phone || '',
+      members: 0,
+    };
+    appData.clients[targetTab].unshift(bCust);
+  } else {
+    bCust.sourceFlourClientId = fCust.id;
+    bCust.name = cleanName;
+    // إظهار البطاقة المحدّثة في أول القائمة حتى لا تضيع وسط البطاقات القديمة
+    const idx = appData.clients[targetTab].indexOf(bCust);
+    if (idx > 0) {
+      appData.clients[targetTab].splice(idx, 1);
+      appData.clients[targetTab].unshift(bCust);
     }
-    if (!targetTab) targetTab = 'daily';
+  }
 
-    const loavesToAdd = flourKg * 15; // 5 كجم × 15 = 75 رغيف
-    if (!confirm('هل تريد تحويل ' + flourKg + ' كجم دقيق (' + loavesToAdd + ' رغيف) للعميل (' + fCust.name + ') إلى قسم (' + targetTab + ')؟')) {
-        return;
-    }
+  const bRec = getRecord(targetTab, bCust.id, currentYm);
+bRec.convertedFromFlourLoaves = Math.round(nextConvKg * LOAVES_PER_KG);
+bRec.updatedAt = now;
 
-    const currentYm = getMonthKey();
 
-    // 3. خصم الـ 5 كيلو من سجل الدقيق
-    const fRec = getRecord('flour', fCust.id, currentYm);
-    const currentConv = parseFloat(fRec.flourConvertedToBread) || 0;
-    fRec.flourConvertedToBread = Number((currentConv + flourKg).toFixed(2));
-    fRec.updatedAt = Date.now();
-
-    // 4. إنشاء بطاقة جديدة بنفس الاسم في قائمة الخبز الصحيحة
-    let bCust = appData.clients[targetTab].find(c => c.name.trim() === fCust.name.trim());
-
-    if (!bCust) {
-        bCust = {
-            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
-            name: fCust.name.trim(),
-            type: 'support',
-            phone: fCust.phone || '',
-            members: 0
-        };
-        appData.clients[targetTab].push(bCust);
-    }
-
-    // 5. إضافة الـ 75 رغيف لرصيد بطاقة الخبز
-    const bRec = getRecord(targetTab, bCust.id, currentYm);
-    const currentCarry = parseFloat(bRec.prevCarryManual) || 0;
-    bRec.prevCarryManual = currentCarry + loavesToAdd;
-    bRec.updatedAt = Date.now();
-
-    // 6. حفظ وتحديث الواجهة
-    saveAll();
-    alert('✅ تم إنشاء البطاقة باسم "' + fCust.name + '" برصيد ' + loavesToAdd + ' رغيف بنجاح!');
+  saveAll();
+  alert(
+    `تم تحديث بطاقة "${cleanName}" بإضافة ${loavesToAdd} رغيف (إجمالي المحوّل: ${bRec.convertedFromFlourLoaves} رغيف).`
+  );
 }
-
-  function giveFlourClientBreadCard(flourClientId, breadTab = 'daily', kgAmount = 5) {
-    // 1. جلب بيانات عميل الدقيق
-    const fCust = (appData.clients.flour || []).find(c => c.id === flourClientId);
-    if (!fCust) return alert('العميل غير موجود في قائمة الدقيق!');
-
-    // 2. التأكد من وجود قائمة الخبز (daily أو monthly)
-    if (!appData.clients[breadTab]) appData.clients[breadTab] = [];
-
-    // 3. البحث هل للعميل بطاقة خبز بنفس الاسم مسبقاً؟
-    let bCust = appData.clients[breadTab].find(c => c.name.trim() === fCust.name.trim());
-
-    if (!bCust) {
-        // إنشاء بطاقة جديدة بنفس الاسم في قسم الخبز
-        bCust = {
-            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
-            name: fCust.name.trim(),
-            type: 'support', // تموين (أو 'free' حسب رغبتك)
-            phone: fCust.phone || '',
-            members: 1
-        };
-        appData.clients[breadTab].push(bCust);
-    }
-
-    // 4. حساب الرغيف (5 كيلو × 15 = 75 رغيف حسب معادلة تطبيقك)
-    const loavesToAdd = kgAmount * 15;
-    const currentYm = typeof ym !== 'undefined' ? ym : new Date().toISOString().slice(0, 7);
-
-    // 5. تسجيل الحصة في سجل الخبز للشهر الحالي
-    const bRec = getRecord(breadTab, bCust.id, currentYm);
-    // ملاحظة: إذا كان حقل الحصة في سجل الخبز اسمه quota أو extraLoaves عدّله هنا
-    bRec.extraLoaves = (parseFloat(bRec.extraLoaves) || 0) + loavesToAdd;
-    bRec.updatedAt = Date.now();
-
-    // 6. حفظ وتحديث الواجهة
-    saveAll();
-    alert('✅ تم إنشاء بطاقة خبز لـ (' + fCust.name + ') وإضافة ' + kgAmount + ' كيلو (' + loavesToAdd + ' رغيف) بنجاح!');
-}
+window.convertFlourToBreadCard = convertFlourToBreadCard;
 
     function updateMemberCount(clientId, val) {
         const list = appData.clients[activeTab] || [];
@@ -1723,7 +1775,7 @@ let dayTot = 0, daySup = 0, dayFre = 0, dayReqSup = 0;
             const hasClientEntitlement = f.clientEntitlementNet > 0.01;
 
 const logsHtml = rec.logs.map(function(l) {
-    return '<div class="log-row"><span>🥖 (' + formatDayName(l.date) + ') <b>' + l.amount + ' رغيف</b></span><div style="display:flex; gap:4px; align-items:center;"><input type="date" class="log-date-edit" value="' + l.date + '" onchange="editLogDate(\'' + c.id + '\',\'' + l.id + '\',this.value)"><button class="btn-del-log" onclick="deleteLog(\'' + c.id + '\',\'' + l.id + '\')">✕</button></div></div>';
+    return '<div class="log-row"><span>🥖 (' + formatDayName(l.date) + ') <b>' + l.amount + ' رغيف</b></span><div style="display:flex; gap:4px; align-items:center;"><input type="date" class="log-date-edit" value="' + l.date + '" onchange="editLogDate(\'' + c.id + '\',\'' + l.id + '\',this.value)"><button class="btn-del-log" onclick="deleteLog(\'' +  + '\',\'' + l.id + '\')">✕</button></div></div>';
 }).join('');
             const payLogsHtml = rec.paymentLogs.map(function(p) {
                 return '<div class="log-row"><span>💵 (' + formatDayName(p.date) + ') <b style="color:#15803d;">' + p.amount.toFixed(2) + ' ج.م</b></span><div style="display:flex; gap:4px; align-items:center;"><input type="date" class="log-date-edit" value="' + p.date + '" onchange="editPayLogDate(\'' + c.id + '\',\'' + p.id + '\',this.value)"><button class="btn-del-log" onclick="deletePayLog(\'' + c.id + '\',\'' + p.id + '\')">✕</button></div></div>';
@@ -1957,7 +2009,9 @@ statsEl.innerHTML =
 '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
      
         applyFullScreenCardMode();
-    }
+const eodBtn = document.getElementById('eodBackupBtn');
+if (eodBtn) eodBtn.style.display = needsEndOfDayBackup(21) ? 'block' : 'none';
+  }
     let isSyncing = false;
     let pendingPush = false;
     let pendingForce = false;
@@ -2028,10 +2082,60 @@ function mergeData(local, remote) {
         }
         return out;
     }
+const BACKUP_LIST_KEY = 'raghefna_daily_snapshots_v1';
+const BACKUP_EXPORTED_DAY_KEY = 'raghefna_last_exported_day_v1';
+
+function getTodayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function saveDailySnapshot() {
+  try {
+    const today = getTodayIso();
+    const list = JSON.parse(localStorage.getItem(BACKUP_LIST_KEY) || '[]');
+    const entry = { day: today, savedAt: Date.now(), data: appData };
+    const idx = list.findIndex((x) => x.day === today);
+    if (idx >= 0) list[idx] = entry;
+    else list.unshift(entry);
+    localStorage.setItem(BACKUP_LIST_KEY, JSON.stringify(list.slice(0, 7)));
+  } catch (e) {
+    // تجاهل امتلاء المساحة دون تعطيل الحفظ الأساسي
+  }
+}
+function exportDailyBackup() {
+  const today = getTodayIso();
+  const blob = new Blob([JSON.stringify(appData, null, 2)], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `bakery-backup-${today}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  localStorage.setItem(BACKUP_EXPORTED_DAY_KEY, today);
+}
+
+
+function needsEndOfDayBackup(endHour = 21) {
+  const now = new Date();
+  if (now.getHours() < endHour) return false;
+  return localStorage.getItem(BACKUP_EXPORTED_DAY_KEY) !== getTodayIso();
+}
+
+window.exportDailyBackup = exportDailyBackup;
 
     async function saveAll(forceOverwrite) {
         appData.updatedAt = Date.now();
         localStorage.setItem(DB_KEY, JSON.stringify(appData));
+      saveDailySnapshot();
+
         render();
         if (!roomCode) return;
 
@@ -2280,23 +2384,30 @@ function importData(e) {
             if (!parsed || !parsed.clients) {
                 return alert('❌ ملف غير صالح');
             }
+const doMerge = confirm(
+  'هل تريد دمج البيانات الجديدة مع الحالية؟\n' +
+  '• موافق = دمج (يحافظ على تعديلاتك)\n' +
+  '• إلغاء = خيارات أخرى أو إلغاء الاستيراد'
+);
 
-            const doMerge = confirm(
-                'اختر طريقة الاستيراد:\n' +
-                '• موافق (OK) = دمج البيانات الجديدة مع الحالية (يحافظ على تعديلاتك)\n' +
-                '• إلغاء (Cancel) = استبدال كامل (يمسح بيانات هذا الهاتف)'
-            );
+if (!doMerge) {
+  const doReplace = confirm(
+    'تحذير: الاستبدال الكامل سيمسح بيانات هذا الهاتف.\n' +
+    '• موافق = استبدال كامل\n' +
+    '• إلغاء = تراجع دون أي تغيير'
+  );
+  if (!doReplace) return;
+  appData = parsed;
+  if (!appData.clients) appData.clients = {};
+  if (!appData.clients.flour) appData.clients.flour = [];
+  appData.updatedAt = Date.now();
+  saveAll(true);
+  render();
+  alert('تم استبدال البيانات بالكامل');
+  return;
+}
 
-            if (!doMerge) {
-                appData = parsed;
-                if (!appData.clients.flour) appData.clients.flour = [];
-                saveAll(true);
-                render();
-                alert('✓ تم استبدال البيانات بالكامل');
-                return;
-            }
-
-            // 1) دمج العملاء دون تكرار (بالـ id) وتوحيد pauseHistory
+          // 1) دمج العملاء دون تكرار (بالـ id) وتوحيد pauseHistory
             Object.keys(parsed.clients || {}).forEach(function (tab) {
                 if (!Array.isArray(parsed.clients[tab])) return;
                 if (!Array.isArray(appData.clients[tab])) appData.clients[tab] = [];
@@ -2766,7 +2877,7 @@ function renderFlour() {
                     '</div>' +            
  '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:6px 10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
     '<span style="color:#166534; font-weight:bold;">🔄 تم صرفه خبز (كجم) <small style="font-weight:normal;">(' + (convBreadKg * 15) + ' رغيف)</small>:</span>' +
-'<button type="button" onclick="convertFlourToBreadCard(\'' + c.id + '\', \'monthly\', 5)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; margin:0 4px;">🍞 +5 كجم خبز</button>' +
+'<button type="button" onclick="window.convertFlourToBreadCard(\'' + c.id + '\', \'daily\', 5)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; margin:0 4px;">🍞 +5 كجم خبز</button>' +
 
     '<input type="number" step="0.5" value="' + convBreadKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourConvertedToBread\',this.value)" style="width:70px; text-align:center; border:1px solid #4ade80; border-radius:5px; padding:3px; font-weight:bold; color:#15803d; background:#fff;">' +
 '</div>' +
@@ -2934,7 +3045,9 @@ function renderFlour() {
         '<div class="pill ' + (currentFilter === 'unpaid' ? 'active' : '') + '" onclick="setFilter(\'unpaid\')">❌ لم يدفع (' + cntUnpaid + ')</div>' +
         '<div class="pill ' + (currentFilter === 'paid' ? 'active' : '') + '" onclick="setFilter(\'paid\')">✅ دفع (' + cntPaid + ')</div>'+
       '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>'+
-      '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
+      '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>' +
+        '<button id="eodBackupBtn" type="button" onclick="window.exportDailyBackup(); this.style.display=\'none\';" style="display:none; width:100%; margin-top:8px; padding:9px 12px; border:1px solid #d97706; border-radius:10px; background:#fef3c7; color:#92400e; font-weight:bold; font-size:0.85rem; cursor:pointer;">نسخة احتياطية لنهاية اليوم</button>' +
+
     applyFullScreenCardMode();
 }
   function closeAndCarryOverMonth() {
@@ -3413,9 +3526,11 @@ function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, curren
 
     // 2. خصم الأرغفة من الخبز وتنظيف السجلات
     const bRec = getRecord(activeTab, breadClientId, ym);
-    if (subtractBread) {
-        const baseCarry = bRec.prevCarryManual !== undefined ? (parseFloat(bRec.prevCarryManual) || 0) : (parseFloat(currentShownCarry) || 0);
-        bRec.prevCarryManual = Math.max(0, baseCarry - loavesToDeduct);
+if (subtractBread) {
+  bRec.convertedFromFlourLoaves = Math.round(
+    (parseFloat(fRec.flourConvertedToBread) || 0) * LOAVES_PER_KG
+  );
+  bRec.updatedAt = Date.now();
     }
     if (Array.isArray(bRec.logs)) {
         bRec.logs = bRec.logs.filter(function(l) { return !String(l.id).startsWith('conv_'); });
@@ -3750,7 +3865,7 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
         if (stop2.stopped) subStopped += q2;
 
         if (subStopped > 0) {
-            rec1.stoppedSubQuota = subStopped;
+            rec1.stoppedSu = subStopped;
             rec1.allStopped = (stop1.stopped && stop2.stopped);
         }
 
