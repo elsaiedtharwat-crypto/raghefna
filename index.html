@@ -516,7 +516,15 @@ const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevWasPaused
 if (prevHasActivity) {
     const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
     const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
-    autoPrevCarry = Math.max(0, (prevEarned + prevFin.prevCarry + prevConvBread) - prevFin.dispensed);
+const rawPrevCarry = (prevEarned + prevFin.prevCarry + prevConvBread) - prevFin.dispensed;
+if (prevRec.chargeExtraAsFree) {
+    autoPrevCarry = Math.max(0, rawPrevCarry);
+} else if ((prevFin.extraLoaves || 0) > 0) {
+    autoPrevCarry = -Math.max(0, prevFin.extraLoaves || 0);
+} else {
+    autoPrevCarry = Math.max(0, rawPrevCarry);
+}
+
 }
         }
 const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && String(rec.prevCarryManual).trim() !== '' && !isNaN(parseFloat(rec.prevCarryManual)) && parseFloat(rec.prevCarryManual) >= 0);
@@ -542,18 +550,18 @@ const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * effe
 const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry + convBreadLoaves) - dispensed) : 0;
 
 const capQuota = effectiveDay < dayNum ? earnedQuota : quota;
-  const breadAvail = Math.max(0, (capQuota + prevCarry + convBreadLoaves) - splitFlourLoaves);
+const breadAvail = Math.max(0, (capQuota + prevCarry) - splitFlourLoaves);
 
 const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
 const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
 
         const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
-  const chargeExtraAsFree = !!rec.chargeExtraAsFree;
+const chargeExtraAsFree = !!rec.chargeExtraAsFree;
 const extraCost = chargeExtraAsFree
     ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
     : 0;
 
-                const splitFlourCost = 0;
+  const splitFlourCost = 0;
         const monthCost = Number((supportCost + extraCost).toFixed(2));
 
         const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
