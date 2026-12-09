@@ -731,8 +731,8 @@ function convertFlourToBreadCard(flourClientId, breadTab, flourKg = 5) {
   if (!Number.isFinite(addKg) || addKg <= 0) {
     return alert('أدخل كمية دقيق صحيحة أكبر من 0.');
   }
+const targetTab = 'daily';
 
-  const targetTab = resolveBreadTab(breadTab);
   const currentYm = getMonthKey();
   const fRec = getRecord('flour', fCust.id, currentYm);
 
