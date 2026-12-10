@@ -369,9 +369,9 @@ input[type="number"] {
   const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
-    let activeTab = 'daily';
-    let currentFilter = 'all';
-    let roomCode = localStorage.getItem(ROOM_KEY);
+  let activeTab = localStorage.getItem('activeTab') || 'daily';
+let currentFilter = localStorage.getItem('filter_' + activeTab) || 'all';
+  let roomCode = localStorage.getItem(ROOM_KEY);
   let pendingAction = null;
     let pendingTargetId = null;
     let pendingDupData = null;
@@ -583,9 +583,11 @@ const extraCost = chargeExtraAsFree
             balance: balance, clientEntitlementNet: clientEntitlementNet
         };
     }
-    function switchTab(tab) {
+      function switchTab(tab) {
         activeTab = tab;
-        currentFilter = 'all';
+localStorage.setItem('activeTab', tab);
+currentFilter = localStorage.getItem('filter_' + tab) || 'all';
+
         document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
         document.getElementById('tab_' + tab).classList.add('active');
         const sel = document.getElementById('newType');
@@ -601,17 +603,19 @@ const extraCost = chargeExtraAsFree
         }
         render();
     }
+
 function toggleMembersInput() {
     const t = document.getElementById('newType').value;
     const isBoth = (t === 'both');
     if (document.getElementById('bothMembersBox')) document.getElementById('bothMembersBox').style.display = isBoth ? 'grid' : 'none';
     if (document.getElementById('singleMembersBox')) document.getElementById('singleMembersBox').style.display = isBoth ? 'none' : 'flex';
 }
+function setFilter(f) {
+  currentFilter = f;
+  localStorage.setItem('filter_' + activeTab, f);
+  render();
+}
 
-    function setFilter(f) {
-        currentFilter = f;
-        render();
-    }
     function updatePrices() {
         appData.prices.support = parseFloat(document.getElementById('pSupport').value) || 0;
         appData.prices.free = parseFloat(document.getElementById('pFree').value) || 0;
@@ -3375,22 +3379,10 @@ function toggleCustomerCard(clientId) {
         window.focusedClientId = null;
     } else {
         window.focusedClientId = clientId;
+        history.pushState({ focusedClient: true }, '');
     }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-// === عرض بطاقة العميل في شاشة مستقلة كاملة ===
-window.focusedClientId = null;
-
-function toggleCustomerCard(cid) {
-  if (window.focusedClientId === cid) {
-    window.focusedClientId = null;
-  } else {
-    window.focusedClientId = cid;
-    currentFilter = 'all';
-  }
-  render();
 }
 
   function applyFullScreenCardMode() {
@@ -4168,6 +4160,14 @@ function unmergeCard(primaryId, sectionTab) {
     saveAll();
     alert('✅ تم فك الدمج وإعادة بطاقة (' + secClient.name + ') بنجاح!');
 }
+switchTab(activeTab);
+
+window.addEventListener('popstate', function () {
+  if (window.openCardIds && Object.keys(window.openCardIds).length) {
+    window.openCardIds = {};
+    render();
+  }
+});
 
   </script>
 </body>
