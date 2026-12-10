@@ -1951,18 +1951,25 @@ function sendMonthlyReportWA() {
 
         openWhatsAppLink('', msg);
     }
-
   function render() {
+    const keepScroll = !window.focusedClientId;
+    const prevY = keepScroll ? window.scrollY : 0;
     window.openCardIds = window.openCardIds || {};
       const workDateEl = document.getElementById('workDate');
         if (!workDateEl.value) workDateEl.value = todayStr;
         const dateVal = workDateEl.value;
         document.getElementById('dayNameBadge').innerText = formatDayName(dateVal);
 
-        if (activeTab === 'flour') {
-            renderFlour();
-            return;
+    if (activeTab === 'flour') {
+        renderFlour();
+        if (keepScroll) {
+            requestAnimationFrame(() => {
+                const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+                window.scrollTo(0, Math.min(prevY, maxY));
+            });
         }
+        return;
+    }
 
         document.getElementById('daySummaryBox').style.display = 'flex';
         const ym = getMonthKey();
@@ -2253,8 +2260,15 @@ statsEl.innerHTML =
         applyFullScreenCardMode();
 const eodBtn = document.getElementById('eodBackupBtn');
 if (eodBtn) eodBtn.style.display = needsEndOfDayBackup(21) ? 'block' : 'none';
-  }
-    let isSyncing = false;
+    if (keepScroll) {
+        requestAnimationFrame(() => {
+            const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            window.scrollTo(0, Math.min(prevY, maxY));
+        });
+    }
+}
+
+  let isSyncing = false;
     let pendingPush = false;
     let pendingForce = false;
 
@@ -2593,6 +2607,12 @@ const MASTER_PIN = '998877';
             window.focusedClientId = null;
             closeModal('pinModal');
             if (typeof render === 'function') render();
+        const y = window._savedScrollY || 0;
+requestAnimationFrame(() => {
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    window.scrollTo(0, Math.min(y, maxY));
+});
+
             setTimeout(function() { saveAll(true); }, 10);
         }
     }
