@@ -3377,12 +3377,16 @@ window.focusedClientId = null;
 function toggleCustomerCard(clientId) {
     if (window.focusedClientId === clientId) {
         window.focusedClientId = null;
+        render();
+        const y = window._savedScrollY || 0;
+        requestAnimationFrame(() => window.scrollTo(0, y));
     } else {
+        window._savedScrollY = window.scrollY;
         window.focusedClientId = clientId;
-        history.pushState({ focusedClient: true }, '');
+        history.pushState({ focusedClient: clientId }, '');
+        render();
+        window.scrollTo(0, 0);
     }
-    render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
   function applyFullScreenCardMode() {
@@ -4161,12 +4165,13 @@ function unmergeCard(primaryId, sectionTab) {
     alert('✅ تم فك الدمج وإعادة بطاقة (' + secClient.name + ') بنجاح!');
 }
 switchTab(activeTab);
-
 window.addEventListener('popstate', function () {
-  if (window.openCardIds && Object.keys(window.openCardIds).length) {
-    window.openCardIds = {};
-    render();
-  }
+    if (window.focusedClientId) {
+        window.focusedClientId = null;
+        render();
+        const y = window._savedScrollY || 0;
+        requestAnimationFrame(() => window.scrollTo(0, y));
+    }
 });
 
   </script>
