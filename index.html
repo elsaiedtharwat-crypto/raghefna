@@ -228,6 +228,8 @@ input[type="number"] {
             </div>
 
   <div style="background:#fff; border:1px solid #86efac; border-radius:6px; padding:6px; margin-bottom:6px;">
+<div id="dr_needed_hint" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:5px; padding:4px 6px; font-size:0.74rem; font-weight:bold; text-align:center; margin-bottom:5px;">🥖 المطلوب عجنه لتغطية الخبز: جاري الحساب...</div>
+    
                 <div style="font-size:0.75rem; color:#15803d; font-weight:bold; text-align:center; margin-bottom:4px;">🔥 إنتاج المعجن اليوم (طوايل × أرغفة)</div>
                 <div style="display:flex; align-items:center; gap:4px;">
                     <input type="number" id="dr_trays" oninput="saveDoughReport()" placeholder="الطوايل" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
@@ -3304,6 +3306,7 @@ function renderFlour() {
     // تحويل المتبقي الفعلي إلى شكائر وأرغفة
     const remSacks = (actualStockRem / 50).toFixed(1);
     const remLoavesEq = Math.max(0, Math.round((actualStockRem / 50) * 725));
+    const pureFlourDueKg = (appData.clients.flour || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0)), 0);
 
     document.getElementById('statsArea').innerHTML =
         '<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
@@ -3361,8 +3364,9 @@ function renderFlour() {
 
   (trades.length > 0 ? '<button type="button" class="log-btn" style="margin-top:8px; background:#fef3c7; border-color:#fde68a; color:#92400e;" onclick="var el=document.getElementById(\'flourTradesBox\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل البيع والشراء الحر (' + trades.length + ' عمليات | مبيعات: ' + tradeSellMoney + ' ج.م)</button><div class="logs-box" id="flourTradesBox">' + tradesHtml + '</div>' : '') +
         '</div>' +
-        '<div class="stat-box"><div class="stat-title">مستحق الشهر</div><div class="stat-val">' + totDueKg + ' كجم</div></div>' +
-        '<div class="stat-box blue"><div class="stat-title">المعدل اليومي (÷30)</div><div class="stat-val">' + (totDueKg / 30).toFixed(1) + ' كجم</div></div>' +
+              '<div class="stat-box"><div class="stat-title">مستحق الشهر</div><div class="stat-val">' + totDueKg + ' كجم</div><div style="font-size:0.68rem; color:#64748b; margin-top:2px;">حصة ' + pureFlourDueKg + ' + ترحيل ' + Math.max(0, totDueKg - pureFlourDueKg) + '</div></div>' +
+
+              '<div class="stat-box blue"><div class="stat-title">المعدل اليومي (÷30)</div><div class="stat-val">' + (pureFlourDueKg / 30).toFixed(1) + ' كجم</div></div>' +
         '<div class="stat-box green"><div class="stat-title">متبقي للبطاقات</div><div class="stat-val">' + totRemKg + ' كجم</div></div>' +
         '<div class="stat-box red"><div class="stat-title">لم يُدفع (بطاقات)</div><div class="stat-val">' + totUnpaidMoney.toFixed(0) + ' ج.م</div></div>';
     const fpFlour = document.getElementById('filterPills');
@@ -3945,6 +3949,15 @@ function loadDoughReport() {
 }
 
 function saveDoughReport() {
+      const breadReqToday = (appData.clients.daily || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0) * 5), 0);
+    const perTrayVal = Number(document.getElementById('dr_per_tray')?.value) || 0;
+    const neededSacks = (breadReqToday / 725).toFixed(2);
+    const neededTraysText = perTrayVal > 0 ? ' | ' + (breadReqToday / perTrayVal).toFixed(1) + ' طاولة' : '';
+    const hintEl = document.getElementById('dr_needed_hint');
+    if (hintEl) {
+        hintEl.innerHTML = '🥖 المطلوب للخبز اليوم: <b>' + breadReqToday + ' رغيف</b> (' + neededSacks + ' شيكارة' + neededTraysText + ')';
+    }
+
     const dateInput = document.getElementById('workDate');
     const dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
     if (!appData.dailyDough) appData.dailyDough = {};
@@ -4274,6 +4287,20 @@ window.addEventListener('popstate', function () {
     inp.addEventListener('input', syncSearchView);
     syncSearchView();
 })();
+    function updateDoughHint() {
+        const hintEl = document.getElementById('dr_needed_hint');
+        if (!hintEl || typeof appData === 'undefined') return;
+        const breadReqToday = (appData.clients.daily || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0) * 5), 0);
+        const perTrayVal = Number(document.getElementById('dr_per_tray')?.value) || 0;
+        const neededSacks = (breadReqToday / 725).toFixed(2);
+        const neededTraysText = perTrayVal > 0 ? ' | <b>' + (breadReqToday / perTrayVal).toFixed(1) + ' طاولة</b>' : '';
+        hintEl.innerHTML = '🥖 المطلوب للخبز اليوم: <b>' + breadReqToday + ' رغيف</b> (' + neededSacks + ' شيكارة' + neededTraysText + ')';
+    }
+    const perTrayInp = document.getElementById('dr_per_tray');
+    if (perTrayInp) perTrayInp.addEventListener('input', updateDoughHint);
+    const doughBox = document.getElementById('doughReportBox');
+    if (doughBox) new MutationObserver(updateDoughHint).observe(doughBox, { attributes: true, attributeFilter: ['style'] });
+    updateDoughHint();
 
 </script>
 </body>
