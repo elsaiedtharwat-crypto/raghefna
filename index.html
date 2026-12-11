@@ -4305,12 +4305,13 @@ function forceAllFilter() {
             break;
         }
     }
-
-    const searchInput = document.querySelector('input[type="text"], input[type="search"]');
+    // الكود الجديد (يستهدف خانة "ابحث بالاسم..." فقط ولا يلمس الأسعار):
+    const searchInput = document.querySelector('input[placeholder*="ابحث"]');
     if (searchInput && searchInput.value !== '') {
         searchInput.value = '';
         searchInput.dispatchEvent(new Event('input', { bubbles: true }));
     }
+
     window.scrollTo(0, 0);
 }
 
