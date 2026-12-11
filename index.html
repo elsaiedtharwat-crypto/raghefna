@@ -159,38 +159,50 @@ input[type="number"] {
             </div>
             <button class="top-btn" id="syncBtn" style="width:auto; padding:5px 10px;" onclick="openSyncModal()"><span id="syncText">📡 ربط</span></button>
         </div>
+   <div style="margin-top:6px; display:flex; align-items:center; justify-content:center; gap:6px; background:rgba(0,0,0,0.22); padding:4px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.18);">
+    <span style="font-size:0.78rem; color:#fde68a; font-weight:bold;"> تاريخ العمل:</span>
+    <input type="date" id="workDate" onchange="render()" style="background:#fff; color:#1e293b; border:none; border-radius:6px; padding:2px 6px; font-size:0.78rem; font-weight:bold; height:26px;">
+</div>
+   
     </div>
 <div class="tabs" style="display:flex; gap:6px;">
 <div class="tab active" id="tab_daily" onclick="switchTab('daily')" style="flex:1; white-space:nowrap; font-size:0.9rem; padding:9px 4px; text-align:center;">🥖 توزيع الخبز</div>
 <div class="tab" id="tab_flour" onclick="switchTab('flour')" style="flex:1; white-space:nowrap; font-size:0.9rem; padding:9px 4px; text-align:center;">🌾 تسليم الدقيق</div>
 </div>
 </div>
-
 <div class="container">
   <div class="card" style="padding:8px;">
     <div onclick="var b=document.getElementById('dailySettingsBody'); var a=document.getElementById('dailySettingsArrow'); if(b.style.display==='none'){b.style.display='block';a.innerText='▲';}else{b.style.display='none';a.innerText='▼';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:bold; font-size:0.8rem; color:#334155;">
-        <span> التاريخ والأسعار والحصص</span>
+        <span>⚙️ الأسعار والحصص</span>
         <span id="dailySettingsArrow" style="font-size:0.75rem; color:#64748b;">▼</span>
     </div>
     <div id="dailySettingsBody" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1;">
-        <div style="display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:4px; align-items:end;">
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; align-items:end;">
             <div style="min-width:0;">
-                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;"> التاريخ:</label>
-                <input type="date" id="workDate" onchange="render()" style="width:100%; font-size:0.72rem; padding:4px 2px; height:32px; box-sizing:border-box;">
+                <label style="display:block; font-size:0.68rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">الدعم:</label>
+                <input type="number" step="0.05" id="pSupport" value="0.20" onchange="updatePrices()" style="width:100%; font-size:0.82rem; padding:4px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
             <div style="min-width:0;">
-                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">الدعم:</label>
-                <input type="number" step="0.05" id="pSupport" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
+                <label style="display:block; font-size:0.68rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">الحر:</label>
+                <input type="number" step="0.05" id="pFree" value="1.25" onchange="updatePrices()" style="width:100%; font-size:0.82rem; padding:4px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
             <div style="min-width:0;">
-                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#4b5563; white-space:nowrap; margin-bottom:2px;">الحر:</label>
-                <input type="number" step="0.05" id="pFree" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
-            </div>
-            <div style="min-width:0;">
-                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#1e3a8a; white-space:nowrap; margin-bottom:2px;">الدقيق:</label>
-                <input type="number" step="0.1" id="pFlour" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box;">
+                <label style="display:block; font-size:0.68rem; font-weight:bold; color:#1e3a8a; white-space:nowrap; margin-bottom:2px;">الدقيق:</label>
+                <input type="number" step="0.1" id="pFlour" value="2.5" onchange="updatePrices()" style="width:100%; font-size:0.82rem; padding:4px; height:32px; text-align:center; box-sizing:border-box;">
             </div>
         </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#92400e; white-space:nowrap; margin-bottom:2px;">حصة الفرد خبز (رغيف):</label>
+                <input type="number" step="1" id="pBreadQuota" value="150" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box; border:1px solid #fde68a; background:#fffbeb;">
+            </div>
+            <div style="min-width:0;">
+                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#166534; white-space:nowrap; margin-bottom:2px;">حصة الفرد دقيق (كجم):</label>
+                <input type="number" step="0.5" id="pFlourQuota" value="10" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box; border:1px solid #bbf7d0; background:#f0fdf4;">
+            </div>
+        </div>
+    </div>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
             <div style="min-width:0;">
                 <label style="display:block; font-size:0.65rem; font-weight:bold; color:#92400e; white-space:nowrap; margin-bottom:2px;">حصة الفرد خبز (رغيف):</label>
@@ -259,6 +271,8 @@ input[type="number"] {
                 <span id="dr_net_balance" style="font-weight:bold; font-size:0.9rem; color:#15803d;">0 رغيف</span>
             </div>
             <button type="button" class="btn-wa" style="width:100%; padding:7px; font-size:0.8rem; border-radius:6px; margin:0;" onclick="sendDailyDoughWA()">📲 إرسال الجرد اليومي (واتساب)</button>
+    <div id="dr_cash_log_box" style="margin-top: 10px;"></div>
+
         </div>
     <style>#daySummaryBox { display: none !important; }</style>
 <div class="summary-bar" id="daySummaryBox" style="padding:8px 10px; font-size:0.8rem; display:none !important; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
@@ -310,7 +324,7 @@ input[type="number"] {
 </div>
 
 <div class="card" style="padding:8px;">
-  <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="render()" style="font-size:0.8rem; padding:4px 8px; height:32px; margin-bottom:6px; box-sizing:border-box;">
+  <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="debouncedSearch()" style="font-size:0.8rem; padding:4px 8px; height:32px; margin-bottom:6px; box-sizing:border-box;">
   <div class="pills" id="filterPills" style="gap:4px;"></div>
 </div>
 
@@ -1171,17 +1185,22 @@ function executeDispense(clientId, amt, dateVal) {
     saveAll(true);
     render();
 }
-
-  function addPayLog(clientId) {
+    function addPayLog(clientId) {
         const inp = document.getElementById('pay_' + clientId);
         const amt = parseFloat(inp.value) || 0;
         if (amt <= 0) return;
         const rec = getRecord(activeTab, clientId, getMonthKey());
+        const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+        const cName = clientObj ? clientObj.name : 'عميل خبز';
+
         rec.paymentLogs.unshift({
             id: 'pay_' + Date.now(),
             date: document.getElementById('workDate').value || todayStr,
             amount: amt
         });
+
+        logDailyCash('خبز', clientId, cName, amt, 'سداد خبز');
+
         inp.value = '';
         rec.updatedAt = Date.now();
         saveAll();
@@ -1190,17 +1209,22 @@ function executeDispense(clientId, amt, dateVal) {
     function payFullMonth(clientId, bal) {
         if (bal <= 0) return;
         const rec = getRecord(activeTab, clientId, getMonthKey());
+        const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+        const cName = clientObj ? clientObj.name : 'عميل خبز';
+        const fullAmt = Number(bal.toFixed(2));
+
         rec.paymentLogs.unshift({
             id: 'pay_' + Date.now(),
             date: document.getElementById('workDate').value || todayStr,
-            amount: Number(bal.toFixed(2))
+            amount: fullAmt
         });
+
+        logDailyCash('خبز', clientId, cName, fullAmt, 'سداد كامل خبز');
+
         rec.updatedAt = Date.now();
         saveAll();
     }
 
-let lastMoneyWriteSig = '';
-let lastMoneyWriteAt = 0;
 
 function allowMoneyWrite(sig) {
     const now = Date.now();
@@ -1654,33 +1678,44 @@ function getFlourPrevCarry(clientId, ym, depth) {
         return Math.max(0, Number(((prevQuota + prevCarry) - prevDisp - prevConv - prevSold).toFixed(2)));
     }
 
-    function updateFlourField(clientId, field, val) {
-        const ym = getMonthKey();
-        const rec = getRecord('flour', clientId, ym);
-        const num = parseFloat(val);
-        rec[field] = isNaN(num) ? 0 : num;
+function updateFlourField(clientId, field, val) {
+    const ym = getMonthKey();
+    const rec = getRecord('flour', clientId, ym);
+    const num = parseFloat(val);
+    const newVal = isNaN(num) ? 0 : num;
+
+    // تسجيل أي تعديل يدوي في خانة المدفوع بالسجل اليومي
+    if (field === 'flourPaid') {
+        const oldPaid = parseFloat(rec.flourPaid) || 0;
+        const diff = Number((newVal - oldPaid).toFixed(2));
+        if (diff !== 0) {
+            const clientObj = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+            logDailyCash('دقيق', clientId, clientObj ? clientObj.name : 'عميل دقيق', diff, 'تعديل مدفوع دقيق');
+        }
+    }
+
+    rec[field] = newVal;
     if (field === 'flourStopDays') {
         const daysVal = Math.min(30, Math.max(0, parseInt(num) || 0));
         rec.flourStopDays = daysVal;
         rec.flourStopManualDate = new Date().toISOString().slice(0, 10);
     }
 
-      const inputPrice = parseFloat(document.getElementById('pFlour').value);
-        const subPrice = !isNaN(inputPrice) && inputPrice > 0 ? inputPrice : (parseFloat(appData.prices.flour) || 2.50);
-        const disp = parseFloat(rec.flourDispensed) || 0;
-        const extraKg = parseFloat(rec.flourExtraKg) || 0;
-        const soldKg = parseFloat(rec.flourSoldKg) || 0;
-        const freePrice = parseFloat(rec.flourFreePrice) || 0;
+    const inputPrice = parseFloat(document.getElementById('pFlour').value);
+    const subPrice = !isNaN(inputPrice) && inputPrice > 0 ? inputPrice : (parseFloat(appData.prices.flour) || 2.50);
+    const disp = parseFloat(rec.flourDispensed) || 0;
+    const extraKg = parseFloat(rec.flourExtraKg) || 0;
+    const soldKg = parseFloat(rec.flourSoldKg) || 0;
+    const freePrice = parseFloat(rec.flourFreePrice) || 0;
 
-        // حساب صافي المطلوب = (المنصرف المدعم × سعر المدعم) + (الإضافي × السعر الحر) - (المباع × السعر الحر)
-        const baseMoney = disp * subPrice;
-        const extraMoney = extraKg * freePrice;
-        const soldMoney = soldKg * freePrice;
-        rec.flourAmount = Number((baseMoney + extraMoney - soldMoney).toFixed(2));
+    const baseMoney = disp * subPrice;
+    const extraMoney = extraKg * freePrice;
+    const soldMoney = soldKg * freePrice;
+    rec.flourAmount = Number((baseMoney + extraMoney - soldMoney).toFixed(2));
 
-        rec.updatedAt = Date.now();
-        saveAll();
-    }
+    rec.updatedAt = Date.now();
+    saveAll();
+}
 
     function updateFlourDate(clientId, newDate) {
         const ym = getMonthKey();
@@ -2038,8 +2073,8 @@ function sendMonthlyReportWA() {
 
 let dayTot = 0, daySup = 0, dayFre = 0, dayReqSup = 0;
     let totDispensed = 0, totRem = 0, totDue = 0, totPaid = 0, totDebt = 0, totCredit = 0;
-        let cntSup = 0, cntFre = 0, cntUnserved = 0, cntPaid = 0, cntUnpaid = 0;
-        let shown = 0;
+let cntSup = 0, cntFre = 0, cntUnserved = 0, cntServed = 0, cntPaid = 0, cntUnpaid = 0, cntMonthly = 0, cntDaily = 0;
+    let shown = 0;
     let cardsHtml = '';
 
         list.forEach(function(c, idx) {
@@ -2047,17 +2082,24 @@ let dayTot = 0, daySup = 0, dayFre = 0, dayReqSup = 0;
             const f = calcFinancials(c, rec, ym);
             const servedToday = rec.logs.some(function(l) { return l.date === dateVal; });
             const todayAmt = rec.logs.filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+const payModesMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+const cPayMode = payModesMap[c.name.trim()] || 'daily';
+if (cPayMode === 'monthly') cntMonthly++;
+if (cPayMode === 'daily') cntDaily++;
+if (currentFilter === 'monthly' && cPayMode !== 'monthly') return;
+if (currentFilter === 'daily' && cPayMode !== 'daily') return;
 
             dayTot += todayAmt;
             if (c.type === 'support') { cntSup++; daySup += todayAmt; }
             else { cntFre++; dayFre += todayAmt; }
-            if (!servedToday) cntUnserved++;
+            if (!servedToday) cntUnserved++; else cntServed++;
             const isClientUnpaid = f.balance > 0.01;
             if (isClientUnpaid) cntUnpaid++; else cntPaid++;
+            if (currentFilter === 'served' && !servedToday) return;
             if (currentFilter === 'paid' && isClientUnpaid) return;
-          if (c.type === 'support' && !getActivePause(c, getSelectedWorkDate(), rec, ym)) { dayReqSup += ((parseInt(c.members) || 1) * 5); }
+            if (c.type === 'support' && !getActivePause(c, getSelectedWorkDate(), rec, ym)) { dayReqSup += ((parseInt(c.members) || 1) * 5); }
 
-          if (currentFilter === 'unpaid' && !isClientUnpaid) return;
+            if (currentFilter === 'unpaid' && !isClientUnpaid) return;
 
             totDispensed += f.dispensed;
             totRem += f.remaining;
@@ -2123,12 +2165,18 @@ const logsHtml = rec.logs.map(function(l) {
             const refundSectionHtml = hasClientEntitlement
                 ? '<div class="refund-box"><div class="refund-title"><span>💎 مستحقات للعميل (رصيد/فرق): <b>' + f.clientEntitlementNet.toFixed(2) + ' ج.م</b></span><span style="color:#0284c7; font-weight:bold;">ردّد له: ' + f.refunded.toFixed(2) + ' ج.م</span></div><div class="pay-row"><input type="number" step="0.5" id="ref_' + c.id + '" placeholder="مبلغ تم رده للعميل"><button class="btn-pay" style="background:#0284c7;" onclick="addRefundLog(\'' + c.id + '\')">+ رد مبلغ</button><button class="btn-full-pay" style="background:#0369a1;" onclick="refundFullToClient(\'' + c.id + '\',' + f.clientEntitlementNet + ')">✓ رد الكل</button></div>' + (refundLogsHtml ? '<div style="margin-top:6px;">' + refundLogsHtml + '</div>' : '') + '</div>'
                 : '';
+          const debtAlertHtml = f.balance >= 200 ? '<span title="مديون" style="color:#dc2626; font-size:0.75rem;">🔴</span>' : '';
+ const pinStarHtml = '<button type="button" onclick="togglePinClient(activeTab,\'' + c.id + '\',event)" style="background:none; border:none; font-size:1.15rem; cursor:pointer; padding:4px 8px; position:relative; z-index:10; line-height:1;">' + (c.pinned ? '⭐' : '☆') + '</button>';
+        
 cardsHtml +=
 
 '<div class="' + cardCls + '">' +
     '<div class="p-head" style="cursor:pointer; display:flex; align-items:center; gap:5px; padding:2px 0;" onclick="toggleCustomerCard(\'' + c.id + '\')">' +
-        '<span class="badge badge-num" style="flex-shrink:0;">' + (idx + 1) + '</span>' +
-        '<span style="flex:1; min-width:0; font-weight:bold; font-size:0.92rem; color:#1e293b; line-height:1.25; white-space:normal; word-break:break-word;">' + c.name + '</span>' +
+                      '<span class="badge badge-num">' + (idx + 1) + '</span>' +
+                    pinStarHtml +
+'<span style="flex:1; font-weight:bold; font-size:0.9rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + c.name + '</span>' +
+  debtAlertHtml +
+
         '<span style="font-size:0.72rem; font-weight:bold; padding:2px 5px; border-radius:6px; white-space:nowrap; flex-shrink:0; ' + (servedToday ? 'background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;">✅ ' + todayAmt : 'background:#fef3c7; color:#b45309; border:1px solid #fcd34d;">⏳') + '</span>' +
         '<span style="font-size:0.72rem; font-weight:bold; background:#dcfce7; color:#166534; padding:2px 5px; border-radius:6px; white-space:nowrap; flex-shrink:0;">' + f.remaining + '</span>' +
         '<span id="card_arrow_' + c.id + '" style="font-size:0.80rem; color:#64748b; flex-shrink:0;">' + (window.openCardIds[c.id] ? '▲' : '▼') + '</span>' +
@@ -2258,7 +2306,10 @@ cardsHtml +=
                         '</div>' +
               '</div>';
         });
+renderPinnedBar();
+
             container.innerHTML = cardsHtml;
+if (typeof window.runPM === 'function') window.runPM();
 
         if (shown > window.renderLimit) {
             container.innerHTML += '<button type="button" onclick="window.renderLimit += 60; render();" style="width:100%; padding:12px; background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; font-weight:bold; margin-top:8px; cursor:pointer;">⬇️ عرض المزيد من الأسماء (' + window.renderLimit + ' من ' + shown + ')</button>';
@@ -2270,18 +2321,40 @@ cardsHtml +=
         if (dayDiff === 0) diffText = '✅ خالص (0)';
         else if (dayDiff < 0) diffText = '⚠️ باقي للعملاء: ' + Math.abs(dayDiff) + ' رغيف';
         else diffText = '➕ زيادة منصرفة: +' + dayDiff + ' رغيف';
+        const todayCashLogs = getTodayCashLogs();
+        const todayTotalCash = Number(todayCashLogs.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+        const todayBreadCash = Number(todayCashLogs.filter(function(x) { return x.section === 'خبز'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+        const todayFlourCash = Number(todayCashLogs.filter(function(x) { return x.section === 'دقيق'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+
+        const cashRowsHtml = todayCashLogs.length === 0
+            ? '<div style="color:#64748b; text-align:center; padding:6px 0; font-size:0.78rem;">لا توجد مدفوعات مسجلة في هذا اليوم</div>'
+            : todayCashLogs.map(function(lg) {
+                const badgeColor = lg.section === 'دقيق' ? '#b45309' : '#0369a1';
+                const badgeBg = lg.section === 'دقيق' ? '#fef3c7' : '#e0f2fe';
+                return '<div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:0.78rem;">' +
+                    '<span><span style="background:' + badgeBg + '; color:' + badgeColor + '; padding:1px 5px; border-radius:4px; font-weight:bold; font-size:0.7rem;">' + lg.section + '</span> <b>' + lg.name + '</b> <small style="color:#64748b;">(' + lg.time + ')</small></span>' +
+                    '<span style="display:flex; align-items:center; gap:6px;"><b style="color:' + (lg.amount >= 0 ? '#15803d' : '#dc2626') + ';">' + (lg.amount >= 0 ? '+' : '') + lg.amount + ' ج.م</b>' +
+                    '<button type="button" onclick="deleteDailyCashLog(\'' + lg.id + '\')" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.75rem;">✕</button></span>' +
+                '</div>';
+            }).join('');
 
         document.getElementById('daySummaryBox').style.display = 'block';
         document.getElementById('daySummary').innerHTML =
             '<div onclick="var el=document.getElementById(\'daySummaryDetails\'); el.style.display=el.style.display===\'none\'?\'block\':\'none\';" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:0.86rem;">' +
-                '<span>المُسلّم: <b>' + dayTot + '</b> رغيف</span>' +
+                '<span>المُسلّم: <b>' + dayTot + '</b> رغيف | 💰 التحصيل: <b style="color:#15803d;">' + todayTotalCash + ' ج.م</b></span>' +
                 '<span><b>' + diffText + '</b> <small style="color:#15803d;">▼</small></span>' +
             '</div>' +
             '<div id="daySummaryDetails" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #86efac; font-size:0.83rem; color:#0f172a; line-height:1.6;">' +
                 '<div>• تفصيل المُسلّم: دعم <b>' + daySup + '</b> رغيف | حر <b>' + dayFre + '</b> رغيف</div>' +
                 '<div>• التزام بطاقات الدعم اليوم: <b>' + dayReqSup + '</b> رغيف</div>' +
+                '<div style="margin-top:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px;">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; color:#0f172a; margin-bottom:4px;">' +
+                        '<span>💵 سجل تحصيل اليوم (خبز: ' + todayBreadCash + ' | دقيق: ' + todayFlourCash + ')</span>' +
+                        '<button type="button" onclick="var n=prompt(\'اسم العميل أو البيان:\'); if(n){var a=prompt(\'المبلغ المدفوع (ج.م):\'); if(a && parseFloat(a)>0){logDailyCash(\'خبز\',\'\',n,a,\'تحصيل نقدي\'); saveAll();}}" style="background:#16a34a; color:#fff; border:none; border-radius:5px; padding:2px 7px; font-size:0.74rem; cursor:pointer;">+ تسجيل دفعة</button>' +
+                    '</div>' +
+                    '<div style="max-height:140px; overflow-y:auto;">' + cashRowsHtml + '</div>' +
+                '</div>' +
             '</div>';
-
         const statsEl = document.getElementById('statsArea');
         statsEl.style.display = '';
         if (statsEl.parentElement) statsEl.parentElement.style.display = '';
@@ -2305,13 +2378,16 @@ statsEl.innerHTML =
 
            document.getElementById('filterPills').innerHTML =
          '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
+         '<div class="pill ' + (currentFilter === 'served' ? 'active' : '') + '" onclick="setFilter(\'served\')">🍞 صرف اليوم (' + cntServed + ')</div>' +
          '<div class="pill ' + (currentFilter === 'unserved' ? 'active' : '') + '" onclick="setFilter(\'unserved\')">⏳ لم يصرف اليوم (' + cntUnserved + ')</div>' +
+         '<div class="pill ' + (currentFilter === 'monthly' ? 'active' : '') + '" onclick="setFilter(\'monthly\')">📅 شهري (' + cntMonthly + ')</div>' +
+         '<div class="pill ' + (currentFilter === 'daily' ? 'active' : '') + '" onclick="setFilter(\'daily\')">📆 يومي (' + cntDaily + ')</div>' +
          '<div class="pill ' + (currentFilter === 'unpaid' ? 'active' : '') + '" onclick="setFilter(\'unpaid\')">❌ لم يدفع (' + cntUnpaid + ')</div>' +
          '<div class="pill ' + (currentFilter === 'paid' ? 'active' : '') + '" onclick="setFilter(\'paid\')">✅ دفع (' + cntPaid + ')</div>' +
          '<div class="pill ' + (currentFilter === 'support' ? 'active' : '') + '" onclick="setFilter(\'support\')">دعم (' + cntSup + ')</div>' +
-         '<div class="pill ' + (currentFilter === 'free' ? 'active' : '') + '" onclick="setFilter(\'free\')">حر (' + cntFre + ')</div>'+
-        '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>' +
-'<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
+         '<div class="pill ' + (currentFilter === 'free' ? 'active' : '') + '" onclick="setFilter(\'free\')">حر (' + cntFre + ')</div>' +
+         '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>' +
+         '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
      
         applyFullScreenCardMode();
 const eodBtn = document.getElementById('eodBackupBtn');
@@ -2459,6 +2535,97 @@ function needsEndOfDayBackup(endHour = 21) {
 }
 
 window.exportDailyBackup = exportDailyBackup;
+// --- نظام سجل التحصيل النقدي اليومي (خبز + دقيق) ---
+function logDailyCash(section, clientId, clientName, amount, note) {
+    const val = Number((parseFloat(amount) || 0).toFixed(2));
+    if (val === 0) return;
+    const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+    if (!appData.dailyCashLog) appData.dailyCashLog = [];
+
+    appData.dailyCashLog.unshift({
+        id: 'cash_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+        date: dateVal,
+        section: section, // 'خبز' أو 'دقيق'
+        clientId: clientId || '',
+        name: clientName || 'عميل',
+        amount: val,
+        note: note || '',
+        time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+    });
+}
+
+function getTodayCashLogs() {
+    const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+    return (appData.dailyCashLog || []).filter(function(item) { return item.date === dateVal; });
+}
+
+function deleteDailyCashLog(logId) {
+    if (!confirm('هل تريد حذف هذا السجل من تحصيل اليوم؟')) return;
+    appData.dailyCashLog = (appData.dailyCashLog || []).filter(function(x) { return x.id !== logId; });
+    saveAll();
+}
+// --- 1. تسريع البحث مع آلاف العملاء (Debounce) ---
+let searchDebounceTimer = null;
+function debouncedSearch() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(function() {
+        if (typeof renderClients === 'function') renderClients();
+        else if (typeof render === 'function') render();
+    }, 250); // ينتظر ربع ثانية بعد توقف الكتابة
+}
+
+function togglePinClient(tab, clientId, e) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    const targetTab = (appData.clients && appData.clients[tab]) ? tab : activeTab;
+    const list = (appData.clients && appData.clients[targetTab]) ? appData.clients[targetTab] : [];
+    const c = list.find(function(x) { return String(x.id) === String(clientId); });
+    if (c) {
+        c.pinned = !c.pinned;
+        saveAll();
+    }
+}
+
+function openPinnedClient(clientId) {
+    window.openCardIds = window.openCardIds || {};
+    window.openCardIds[clientId] = true;
+    const list = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
+    const c = list.find(function(x) { return x.id === clientId; });
+    const searchInp = document.getElementById('searchInput') || document.querySelector('input[type="search"], input[placeholder*="بحث"]');
+    if (c && searchInp) {
+        searchInp.value = c.name;
+        if (typeof renderClients === 'function') renderClients();
+        else if (typeof render === 'function') render();
+    }
+}
+
+function renderPinnedBar() {
+    const container = document.getElementById('clientsList');
+    if (!container || !container.parentElement) return;
+
+    let bar = document.getElementById('pinnedClientsBar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'pinnedClientsBar';
+        bar.style.cssText = 'display:flex; gap:6px; overflow-x:auto; padding:4px 2px 8px; margin-bottom:4px; white-space:nowrap; scrollbar-width:none;';
+        container.parentElement.insertBefore(bar, container);
+    }
+
+    const list = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
+    const pinned = list.filter(function(c) { return c.pinned; });
+
+    if (pinned.length === 0) {
+        bar.style.display = 'none';
+        return;
+    }
+
+    bar.style.display = 'flex';
+    bar.innerHTML = pinned.map(function(c) {
+        return '<button type="button" onclick="openPinnedClient(\'' + c.id + '\')" style="background:#fef9c3; color:#854d0e; border:1px solid #fde047; border-radius:20px; padding:4px 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; flex-shrink:0;">⭐ ' + c.name + '</button>';
+    }).join('');
+}
 
     async function saveAll(forceOverwrite) {
         appData.updatedAt = Date.now();
@@ -2527,9 +2694,9 @@ window.exportDailyBackup = exportDailyBackup;
                 if (JSON.stringify(merged) !== JSON.stringify(appData)) {
                     appData = merged;
                     localStorage.setItem(DB_KEY, JSON.stringify(appData));
-                    document.getElementById('pSupport').value = appData.prices.support;
-                    document.getElementById('pFree').value = appData.prices.free;
-                    document.getElementById('pFlour').value = appData.prices.flour || 2.5;
+document.getElementById('pSupport').value = (appData.prices.support !== undefined && appData.prices.support !== '') ? appData.prices.support : 0.20;
+document.getElementById('pFree').value = (appData.prices.free !== undefined && appData.prices.free !== '') ? appData.prices.free : 1.25;
+                  document.getElementById('pFlour').value = appData.prices.flour || 2.5;
                   if (document.getElementById('pBreadQuota')) document.getElementById('pBreadQuota').value = appData.prices.breadQuota || 150;
 if (document.getElementById('pFlourQuota')) document.getElementById('pFlourQuota').value = appData.prices.flourQuota || 10;
 
@@ -2832,8 +2999,8 @@ if (!doMerge) {
     }
 
     document.getElementById('workDate').value = todayStr;
-    document.getElementById('pSupport').value = appData.prices.support;
-    document.getElementById('pFree').value = appData.prices.free;
+document.getElementById('pSupport').value = (appData.prices.support !== undefined && appData.prices.support !== '') ? appData.prices.support : 0.20;
+document.getElementById('pFree').value = (appData.prices.free !== undefined && appData.prices.free !== '') ? appData.prices.free : 1.25;
     document.getElementById('pFlour').value = appData.prices.flour || 2.5;
     if (roomCode) {
         document.getElementById('syncText').innerText = '🟢 ' + roomCode;
@@ -2890,19 +3057,25 @@ function updateBreadFlourSplit(clientId, kgVal) {
     saveAll(true);
     render();
 }
-
 function toggleFlourPaidStatus(clientId, totalMoney) {
     const ym = getMonthKey();
     const rec = getRecord('flour', clientId, ym);
+    const clientObj = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+    const cName = clientObj ? clientObj.name : 'عميل دقيق';
     const currentPaid = parseFloat(rec.flourPaid) || 0;
+
     if (currentPaid >= totalMoney && totalMoney > 0) {
         rec.flourPaid = 0;
+        logDailyCash('دقيق', clientId, cName, -currentPaid, 'إلغاء سداد');
     } else {
+        const diff = Number((totalMoney - currentPaid).toFixed(2));
         rec.flourPaid = totalMoney;
+        logDailyCash('دقيق', clientId, cName, diff, 'سداد دقيق');
     }
     rec.updatedAt = Date.now();
     saveAll();
 }
+
 // === دوال البيع والشراء الحر للدقيق بسعر متغير ===
 function addFlourTrade() {
     const type = document.getElementById('fTradeType').value; // 'sell' أو 'buy'
@@ -2934,6 +3107,10 @@ function addFlourTrade() {
     document.getElementById('fTradeName').value = '';
     document.getElementById('fTradeKg').value = '';
     document.getElementById('fTradePrice').value = '';
+      if (type === 'sell') {
+        logDailyCash('دقيق', '', finalName, Number((sacks * sackPrice).toFixed(2)), 'بيع دقيق حر');
+    }
+
     saveAll();
 }
 
@@ -3163,16 +3340,21 @@ function renderFlour() {
         }
 
         const isCardOpen = !!window.openCardIds[c.id];
-        cardsHtml +=
+      const debtAlertHtml = f.balance >= 200 ? '<span title="مديون" style="color:#dc2626; font-size:0.75rem;">🔴</span>' : '';
+const pinStarHtml = '<button type="button" onclick="togglePinClient(activeTab,\'' + c.id + '\',event)" style="background:none; border:none; font-size:1.15rem; cursor:pointer; padding:4px 8px; position:relative; z-index:10; line-height:1;">' + (c.pinned ? '⭐' : '☆') + '</button>';
 
-            '<div class="card person-card' + (isPaid ? ' fully-paid-card' : '') + '" style="padding:10px;">' +
+        cardsHtml +=
+                '<div class="card person-card' + (isPaid ? ' fully-paid-card' : '') + '" style="padding:10px;">' +
                 '<div onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')" style="display:flex; align-items:center; gap:6px; cursor:pointer;">' +
                     '<span class="badge badge-num">' + (idx + 1) + '</span>' +
+                    pinStarHtml +
                     '<span style="flex:1; font-weight:bold; font-size:1rem; color:#1e293b;">' + c.name + '</span>' +
-'<span style="font-size:0.75rem; font-weight:bold; color:#dc2626;">' + (stopInfo.stopped ? '⛔ متوقفة ' : '') + headStatusIcon + '</span>' +
-          '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (isCardOpen ? '▲' : '▼') + '</span>' +
+                    debtAlertHtml +
+                    '<span style="font-size:0.75rem; font-weight:bold; color:#dc2626;">' + (stopInfo.stopped ? '⛔ متوقفة ' : '') + headStatusIcon + '</span>' +
+                    '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (isCardOpen ? '▲' : '▼') + '</span>' +
                 '</div>' +
 
+      
       '<div id="card_body_' + c.id + '" style="display:' + (isCardOpen ? 'block' : 'none') + '; margin-top:10px; border-top:1px dashed #e2e8f0; padding-top:10px;">' +
                     '<div style="display:flex; gap:6px; margin-bottom:8px;">' +
                         '<input type="text" value="' + c.name + '" onchange="updateClientInfo(\'flour\',\'' + c.id + '\',\'name\',this.value)" style="flex:1; font-weight:bold; border:1px dashed #cbd5e1; border-radius:6px; padding:5px 8px; background:#f8fafc;">' +
@@ -3220,6 +3402,11 @@ function renderFlour() {
           '</div>' +
             '</div>';
     });
+          const debtAlertHtml = moneyRem >= 200
+            ? '<span style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:1px 5px; font-size:0.7rem; font-weight:bold;">⚠️ مديون ' + moneyRem + ' ج</span>'
+            : '';
+        const pinStarHtml = '<button type="button" onclick="togglePinClient(\'flour\',\'' + c.id + '\',event)" style="background:none; border:none; font-size:1rem; cursor:pointer; padding:0 2px;">' + (c.pinned ? '⭐' : '☆') + '</button>';
+
       container.innerHTML = cardsHtml;
 
    if (shown > window.flourRenderLimit) {
@@ -3309,9 +3496,16 @@ function renderFlour() {
     const remSacks = (actualStockRem / 50).toFixed(1);
     const remLoavesEq = Math.max(0, Math.round((actualStockRem / 50) * 725));
     const pureFlourDueKg = (appData.clients.flour || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0)), 0);
+    const todayFlourCashList = getTodayCashLogs().filter(function(x) { return x.section === 'دقيق'; });
+    const todayFlourPaidTotal = Number(todayFlourCashList.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
 
     document.getElementById('statsArea').innerHTML =
         '<div style="grid-column: 1 / -1; width:100%; box-sizing:border-box; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:8px;">' +
+              '<div style="background:#dcfce7; border:1px solid #86efac; border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.84rem; color:#14532d;">' +
+            '<span>💰 <b>اللي اتدفع اليوم (دقيق):</b></span>' +
+            '<span style="font-weight:bold; font-size:0.95rem; color:#15803d;">' + todayFlourPaidTotal + ' ج.م</span>' +
+        '</div>' +
+
             '<div style="display:flex; gap:5px; margin-bottom:8px; align-items:center;">' +
                 '<input type="number" step="0.5" id="flourInKgInput" placeholder="عدد الشكائر" style="flex:1; min-width:0; padding:6px; border:1px solid #86efac; border-radius:6px; text-align:center; font-weight:bold; background:#fff; font-size:0.82rem;">' +
                 '<input type="text" id="flourInNoteInput" placeholder="ملاحظة (اختياري)" style="flex:1.1; min-width:0; padding:6px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; font-size:0.82rem;">' +
@@ -3579,6 +3773,13 @@ function archiveOldMonths() {
     const cutoffYm = cutY + '-' + String(cutM).padStart(2, '0');
 
     let deletedCount = 0;
+    // حذف سجلات التحصيل النقدي الأقدم من 60 يوماً لتخفيف الذاكرة
+    if (appData.dailyCashLog && Array.isArray(appData.dailyCashLog)) {
+        const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        appData.dailyCashLog = appData.dailyCashLog.filter(function(item) {
+            return (item.date || '') >= sixtyDaysAgo;
+        });
+    }
 
     // 3. حذف سجلات العملاء الأقدم من 6 شهور فقط
     if (appData.records) {
@@ -4022,6 +4223,41 @@ function calcDoughReportUI(dateStr) {
         netEl.style.color = '#0284c7';
         netEl.innerText = '0 رغيف (متطابق تماماً)';
     }
+     // عرض سجل تحصيل اليوم داخل نافذة الجرد اليومي
+    const drCashBox = document.getElementById('dr_cash_log_box');
+    if (drCashBox) {
+        const todayCashLogs = getTodayCashLogs();
+        const todayTotalCash = Number(todayCashLogs.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+        const todayBreadCash = Number(todayCashLogs.filter(function(x) { return x.section === 'خبز'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+        const todayFlourCash = Number(todayCashLogs.filter(function(x) { return x.section === 'دقيق'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+
+        const rowsHtml = todayCashLogs.length === 0
+            ? '<div style="color:#64748b; text-align:center; padding:6px 0; font-size:0.78rem;">لا توجد مدفوعات مسجلة اليوم</div>'
+            : todayCashLogs.map(function(lg) {
+                const badgeColor = lg.section === 'دقيق' ? '#b45309' : '#0369a1';
+                const badgeBg = lg.section === 'دقيق' ? '#fef3c7' : '#e0f2fe';
+                return '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px dashed #e2e8f0; font-size:0.8rem;">' +
+                    '<span><span style="background:' + badgeBg + '; color:' + badgeColor + '; padding:1px 6px; border-radius:4px; font-weight:bold; font-size:0.72rem;">' + lg.section + '</span> <b>' + lg.name + '</b> <small style="color:#64748b;">(' + lg.time + ')</small></span>' +
+                    '<span style="display:flex; align-items:center; gap:6px;"><b style="color:' + (lg.amount >= 0 ? '#15803d' : '#dc2626') + ';">' + (lg.amount >= 0 ? '+' : '') + lg.amount + ' ج.م</b>' +
+                    '<button type="button" onclick="deleteDailyCashLog(\'' + lg.id + '\'); calcDoughReportUI();" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.78rem;">✕</button></span>' +
+                '</div>';
+            }).join('');
+
+        drCashBox.innerHTML =
+            '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">' +
+                    '<span style="font-weight:bold; font-size:0.84rem; color:#0f172a;">💰 الفلوس اللي دفعها العملاء اليوم</span>' +
+                    '<button type="button" onclick="var n=prompt(\'اسم العميل:\'); if(n){var a=prompt(\'المبلغ المدفوع (ج.م):\'); if(a && parseFloat(a)>0){logDailyCash(\'خبز\',\'\',n,a,\'تحصيل نقدي\'); saveAll(); calcDoughReportUI();}}" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:0.75rem; font-weight:bold; cursor:pointer;">+ تسجيل دفعة</button>' +
+                '</div>' +
+                '<div style="font-size:0.76rem; color:#475569; margin-bottom:6px; background:#fff; padding:4px 8px; border-radius:6px; border:1px solid #e2e8f0; display:flex; justify-content:space-between;">' +
+                    '<span>خبز: <b>' + todayBreadCash + ' ج.م</b></span>' +
+                    '<span>دقيق: <b>' + todayFlourCash + ' ج.م</b></span>' +
+                    '<span style="color:#15803d;">الإجمالي: <b>' + todayTotalCash + ' ج.م</b></span>' +
+                '</div>' +
+                '<div style="max-height:150px; overflow-y:auto;">' + rowsHtml + '</div>' +
+            '</div>';
+    }
+ 
 }
 function sendDailyDoughWA() {
     saveDoughReport();
@@ -4327,7 +4563,87 @@ window.addEventListener("load", () => {
 });
 
 </script>
-<style>.pm-bar{background:#fff;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:6px}.pm-grp{display:flex;gap:5px}.pm-btn{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;padding:6px 11px;border-radius:8px;font-size:.82rem;font-weight:800;cursor:pointer;font-family:inherit}.pm-btn.act-daily{background:#2563eb;color:#fff;border-color:#2563eb}.pm-btn.act-monthly{background:#7c3aed;color:#fff;border-color:#7c3aed}.pm-btn.act-partial{background:#d97706;color:#fff;border-color:#d97706}.pm-badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.75rem;font-weight:800;margin-right:6px}.b-daily{background:#dbeafe;color:#1e40af}.b-monthly{background:#f3e8ff;color:#6b21a8}.b-partial{background:#fef3c7;color:#92400e}.pm-edit{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:6px;padding:2px 8px;font-size:.75rem;font-weight:800;cursor:pointer;margin-right:6px}</style><script>(function(){const KEY='bakery_pay_modes_v2',LABELS={daily:'يومي',monthly:'شهري',partial:'جزئي'};const loadModes=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}};const saveMode=(name,m)=>{const d=loadModes();d[name]=m;localStorage.setItem(KEY,JSON.stringify(d))};function getCurrentName(){const backBtn=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('رجوع لقائمة الأسماء'));if(backBtn&&backBtn.nextElementSibling){const titleDiv=backBtn.nextElementSibling.querySelector('div:last-child,span:last-child')||backBtn.nextElementSibling;const clean=titleDiv.textContent.replace(/▲|▼|\d+|يومي|شهري|جزئي/g,'').trim();if(clean)return clean}return'default'}window._setPM=function(m){const name=getCurrentName();saveMode(name,m);const old=document.getElementById('pmBarBox');if(old)old.remove();runPM()};function runPM(){const payInp=Array.from(document.querySelectorAll('input')).find(i=>i.placeholder&&(i.placeholder.includes('مبلغ')||i.placeholder.includes('دفعة')));if(payInp&&!document.getElementById('pmBarBox')){const name=getCurrentName(),mode=loadModes()[name]||'monthly';const bar=document.createElement('div');bar.id='pmBarBox';bar.className='pm-bar';bar.innerHTML=`<span style="font-size:.82rem;font-weight:800;color:#1e293b;">💳 نظام الدفع:</span><div class="pm-grp"><button type="button" class="pm-btn ${mode==='daily'?'act-daily':''}" onclick="_setPM('daily')">يومي</button><button type="button" class="pm-btn ${mode==='monthly'?'act-monthly':''}" onclick="_setPM('monthly')">شهري</button><button type="button" class="pm-btn ${mode==='partial'?'act-partial':''}" onclick="_setPM('partial')">جزئي</button></div>`;const row=payInp.parentElement;if(row&&row.parentElement)row.parentElement.insertBefore(bar,row);payInp.placeholder=mode==='partial'?'أدخل دفعة جزئية (ج.م)...':(mode==='daily'?'مبلغ الدفع اليومي...':'مبلغ سدده العميل...');if(payInp.value==='3325')payInp.value=''}document.querySelectorAll('.person-card').forEach(c=>{const t=c.querySelector('.p-title');if(!t||t.querySelector('.pm-badge'))return;const nm=t.textContent.replace(/▲|▼|\d+/g,'').trim(),m=loadModes()[nm];if(m){const b=document.createElement('span');b.className='pm-badge b-'+m;b.textContent=LABELS[m];t.appendChild(b)}});const logContainer=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('سجل الدفعات'))?.nextElementSibling;if(logContainer){logContainer.querySelectorAll('div').forEach(el=>{if(el.children.length<=3&&el.textContent.includes('ج.م')&&!el.querySelector('.pm-edit')){const btn=document.createElement('button');btn.type='button';btn.className='pm-edit';btn.textContent='✏️ تعديل';btn.onclick=function(e){e.stopPropagation();const cur=el.textContent.match(/(\d+(\.\d+)?)\s*ج\.م/)?.[1]||'';const nv=prompt('تعديل مبلغ الدفعة المسجل (ج.م):',cur);if(nv!==null&&!isNaN(parseFloat(nv))){el.innerHTML=el.innerHTML.replace(/(\d+(\.\d+)?)\s*ج\.م/,parseFloat(nv).toFixed(2)+' ج.م');if(payInp){payInp.value=nv;payInp.focus()}}};el.appendChild(btn)}})}}document.addEventListener('click',function(e){const btn=e.target.closest('button');if(!btn)return;if(btn.textContent.includes('صرف')&&!btn.textContent.includes('سجل')){const name=getCurrentName(),mode=loadModes()[name]||'monthly';if(mode==='daily'){setTimeout(()=>{const payAllBtn=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('سداد الكل'));if(payAllBtn&&confirm('📅 عميل دفع يومي: هل تم استلام حساب اليوم الآن؟')){payAllBtn.click()}},250)}}});new MutationObserver(runPM).observe(document.body,{childList:true,subtree:true});setInterval(runPM,600)})();</script>
+<style>
+.pm-bar{background:#fff;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pm-grp{display:flex;gap:5px}
+.pm-btn{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;padding:6px 11px;border-radius:8px;font-size:.82rem;font-weight:800;cursor:pointer;font-family:inherit}
+.pm-btn.act-daily{background:#2563eb;color:#fff;border-color:#2563eb}
+.pm-btn.act-monthly{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.pm-btn.act-partial{background:#d97706;color:#fff;border-color:#d97706}
+.pm-badge{display:inline-flex;align-items:center;padding:0 4px;border-radius:4px;font-size:.58rem;font-weight:700;margin-right:4px;vertical-align:middle;line-height:1.1;white-space:nowrap}
+ .b-daily{background:#dbeafe;color:#1e40af}
+.b-monthly{background:#f3e8ff;color:#6b21a8}
+.b-partial{background:#fef3c7;color:#92400e}
+</style>
+<script>
+(function(){
+    const KEY = 'bakery_pay_modes_v2';
+    const LABELS = {daily:'يومي', monthly:'شهري', partial:'جزئي'};
+    const loadModes = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) { return {}; } };
+    const saveMode = (name, m) => { const d = loadModes(); d[name] = m; localStorage.setItem(KEY, JSON.stringify(d)); };
+
+    function getCardClientName(el) {
+        const card = el.closest('.person-card, .card');
+        if (!card) return '';
+        const nameSpan = card.querySelector('.p-head span[style*="flex:1"], .p-title');
+        return nameSpan ? nameSpan.textContent.replace(/▲|▼|\d+|يومي|شهري|جزئي|⭐|☆/g, '').trim() : '';
+    }
+
+    window._setPM = function(btn, m) {
+        const name = getCardClientName(btn);
+        if (!name) return;
+        saveMode(name, m);
+        if (typeof render === 'function') render();
+    };
+
+    function runPM() {
+        const modes = loadModes();
+        document.querySelectorAll('.person-card, .card').forEach(card => {
+            const nameSpan = card.querySelector('.p-head span[style*="flex:1"], .p-title');
+            if (!nameSpan) return;
+            const rawName = nameSpan.textContent.replace(/▲|▼|\d+|يومي|شهري|جزئي|⭐|☆/g, '').trim();
+            const mode = modes[rawName] || 'daily';
+
+
+            // 2. إضافة شريط أزرار (يومي | شهري | جزئي) داخل البطاقة المفتوحة
+            const payInp = card.querySelector('input[id^="pay_"]');
+            if (payInp && !card.querySelector('.pm-bar')) {
+                const bar = document.createElement('div');
+                bar.className = 'pm-bar';
+                bar.innerHTML = `<span style="font-size:.82rem;font-weight:800;color:#1e293b;">💳 نظام الدفع:</span>
+                    <div class="pm-grp">
+                        <button type="button" class="pm-btn ${mode==='daily'?'act-daily':''}" onclick="_setPM(this,'daily')">يومي</button>
+                        <button type="button" class="pm-btn ${mode==='monthly'?'act-monthly':''}" onclick="_setPM(this,'monthly')">شهري</button>
+                        <button type="button" class="pm-btn ${mode==='partial'?'act-partial':''}" onclick="_setPM(this,'partial')">جزئي</button>
+                    </div>`;
+                const row = payInp.parentElement;
+                if (row && row.parentElement) row.parentElement.insertBefore(bar, row);
+            }
+        });
+    }
+      // ميزة تأكيد الخروج لمنع إغلاق التطبيق بالخطأ عند الضغط على زر الرجوع
+    (function setupExitGuard() {
+        history.pushState({ page: 'bakery_app' }, '', location.href);
+
+        window.addEventListener('popstate', function () {
+            if (confirm('⚠️ هل تريد الخروج من تطبيق دفتر المخبز؟')) {
+                history.back(); // يسمح بالخروج الفعلي إذا وافق
+            } else {
+                history.pushState({ page: 'bakery_app' }, '', location.href); // يبقيك داخل التطبيق
+            }
+        });
+
+        window.addEventListener('beforeunload', function (e) {
+            e.preventDefault();
+            e.returnValue = '';
+        });
+    })();
+
+    window.runPM = runPM;
+    setTimeout(runPM, 400);
+})();
+</script>
+
 
 </body>
 </html>
