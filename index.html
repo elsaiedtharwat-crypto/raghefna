@@ -40,8 +40,8 @@ input[type="number"] {
         .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 0.78rem; font-weight: bold; color: #fde68a; cursor: pointer; transition: 0.2s; }
 .tab.active { background: #ffffff !important; color: #451a03 !important; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
       .container { max-width: 650px; margin: 0 auto; padding: 12px; }
-        .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
-        .summary-bar { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+      .card { background: var(--card); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+        .summary-bar { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 8px 10px; border-radius: 10px; font-size: 0.85rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
         input, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; background: #fff; }
         .btn-add { width: 100%; background: #15803d; color: #fff; border: none; padding: 10px; border-radius: 8px; font-size: 0.92rem; font-weight: bold; cursor: pointer; }
@@ -613,15 +613,18 @@ const breadAvail = Math.max(0, (capQuota + prevCarry) - splitFlourLoaves);
 
 const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
 const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
+        const directFreeLogs = rec.freeLogs || [];
+        const directFreeLoaves = directFreeLogs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        const directFreeCost = Number((directFreeLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
 
         const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
-const chargeExtraAsFree = !!rec.chargeExtraAsFree;
-const extraCost = chargeExtraAsFree
-    ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
-    : 0;
+        const chargeExtraAsFree = !!rec.chargeExtraAsFree;
+        const extraCost = chargeExtraAsFree
+            ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
+            : 0;
 
-  const splitFlourCost = 0;
-        const monthCost = Number((supportCost + extraCost).toFixed(2));
+        const splitFlourCost = 0;
+        const monthCost = Number((supportCost + extraCost + directFreeCost).toFixed(2));
 
         const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
         const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : 0;
@@ -633,6 +636,7 @@ const extraCost = chargeExtraAsFree
         const balance = Number((netRequired - paidThisMonth + refunded).toFixed(2));
         const clientEntitlementNet = balance < 0 ? Math.abs(balance) : 0;
         return {
+          directFreeLoaves: directFreeLoaves, directFreeCost: directFreeCost,
             splitFlourKg: splitFlourKg, splitFlourCost: splitFlourCost,
             quota: quota, prevCarry: prevCarry, totalAvail: totalAvail, dispensed: dispensed,
             supportLoaves: supportLoaves, extraLoaves: extraLoaves, remaining: remaining,
@@ -1169,51 +1173,17 @@ function executeDispense(clientId, amt, dateVal) {
         date: dateVal,
         amount: amt
     });
-    rec.updatedAt = now;
+      rec.updatedAt = now;
     appData.updatedAt = now;
     saveAll(true);
+
+    // الحفاظ على البطاقة مفتوحة وعدم الخروج منها
+    window.focusedClientId = clientId;
+    window.openCardIds[clientId] = true;
     render();
 }
-    function addPayLog(clientId) {
-        const inp = document.getElementById('pay_' + clientId);
-        const amt = parseFloat(inp.value) || 0;
-        if (amt <= 0) return;
-        const rec = getRecord(activeTab, clientId, getMonthKey());
-        const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
-        const cName = clientObj ? clientObj.name : 'عميل خبز';
-
-        rec.paymentLogs.unshift({
-            id: 'pay_' + Date.now(),
-            date: document.getElementById('workDate').value || todayStr,
-            amount: amt
-        });
-
-        logDailyCash('خبز', clientId, cName, amt, 'سداد خبز');
-
-        inp.value = '';
-        rec.updatedAt = Date.now();
-        saveAll();
-    }
-
-    function payFullMonth(clientId, bal) {
-        if (bal <= 0) return;
-        const rec = getRecord(activeTab, clientId, getMonthKey());
-        const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
-        const cName = clientObj ? clientObj.name : 'عميل خبز';
-        const fullAmt = Number(bal.toFixed(2));
-
-        rec.paymentLogs.unshift({
-            id: 'pay_' + Date.now(),
-            date: document.getElementById('workDate').value || todayStr,
-            amount: fullAmt
-        });
-
-        logDailyCash('خبز', clientId, cName, fullAmt, 'سداد كامل خبز');
-
-        rec.updatedAt = Date.now();
-        saveAll();
-    }
-
+  let lastMoneyWriteSig = '';
+let lastMoneyWriteAt = 0;
 
 function allowMoneyWrite(sig) {
     const now = Date.now();
@@ -1222,11 +1192,58 @@ function allowMoneyWrite(sig) {
     lastMoneyWriteAt = now;
     return true;
 }
+function addDirectFreeBread(clientId, btnEl) {
+    const trigger = btnEl || (typeof event !== 'undefined' ? event.target : null);
+    const cardScope = trigger && trigger.closest ? trigger.closest('.person-card, #fullScreenCardOverlay') : null;
+    const scope = cardScope || document;
 
-function addPayLog(clientId) {
-    const inp = document.getElementById('pay_' + clientId);
+    const inp = scope.querySelector('#direct_free_' + clientId) || document.getElementById('direct_free_' + clientId);
+    const amt = parseFloat(inp && inp.value) || 0;
+    if (amt <= 0) return alert('اكتب عدد أرغفة الخبز الحر أولاً');
+
+    const dateVal = document.getElementById('workDate').value || todayStr;
+    const ym = dateVal.slice(0, 7);
+    const rec = getRecord(activeTab, clientId, ym);
+    rec.freeLogs = rec.freeLogs || [];
+
+    rec.freeLogs.unshift({
+        id: makeUid('frg'),
+        date: dateVal,
+        amount: amt
+    });
+
+    if (inp) inp.value = '';
+    rec.updatedAt = Date.now();
+    appData.updatedAt = Date.now();
+    window.focusedClientId = clientId;
+    window.openCardIds[clientId] = true;
+    saveAll(true);
+    render();
+}
+
+function deleteDirectFreeLog(clientId, logId) {
+    if (!confirm('حذف سجل الخبز الحر هذا؟')) return;
+    const rec = getRecord(activeTab, clientId, getMonthKey());
+    if (rec.freeLogs) {
+        rec.freeLogs = rec.freeLogs.filter(function(l) { return l.id !== logId; });
+    }
+    rec.updatedAt = Date.now();
+    appData.updatedAt = Date.now();
+    window.focusedClientId = clientId;
+    window.openCardIds[clientId] = true;
+    saveAll(true);
+    render();
+}
+
+  function addPayLog(clientId, btnEl) {
+    const trigger = btnEl || (typeof event !== 'undefined' ? event.target : null);
+    const cardScope = trigger && trigger.closest ? trigger.closest('.person-card, #fullScreenCardOverlay') : null;
+    const scope = cardScope || document;
+
+    const inp = scope.querySelector('#pay_' + clientId) || document.getElementById('pay_' + clientId);
     const amt = parseFloat(inp && inp.value) || 0;
     if (amt <= 0) return;
+
     const dateVal = document.getElementById('workDate').value || todayStr;
     if (!allowMoneyWrite('pay|' + clientId + '|' + dateVal + '|' + amt)) return;
 
@@ -1236,27 +1253,46 @@ function addPayLog(clientId) {
         date: dateVal,
         amount: amt
     });
-    inp.value = '';
+
+    if (inp) inp.value = '';
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
+    window.focusedClientId = clientId;
+    window.openCardIds[clientId] = true;
     saveAll(true);
     render();
 }
+  function payFullMonth(clientId, bal) {
+    const ym = getMonthKey();
+    const rec = getRecord(activeTab, clientId, ym);
+    const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+    
+    let actualBal = 0;
+    if (clientObj) {
+        const f = calcFinancials(clientObj, rec, ym);
+        actualBal = f.balance;
+    } else {
+        actualBal = parseFloat(bal) || 0;
+    }
 
-function payFullMonth(clientId, bal) {
-    const amt = Number((parseFloat(bal) || 0).toFixed(2));
-    if (amt <= 0) return;
+    const amt = Number((parseFloat(actualBal) || 0).toFixed(2));
+    if (amt <= 0) return alert('لا يوجد مبلغ متبقٍ للسداد على هذا العميل.');
+
+    if (!confirm('تأكيد سداد كامل المبلغ المستحق (' + amt.toFixed(2) + ' ج.م)؟')) return;
+
     const dateVal = document.getElementById('workDate').value || todayStr;
     if (!allowMoneyWrite('payfull|' + clientId + '|' + dateVal + '|' + amt)) return;
 
-    const rec = getRecord(activeTab, clientId, getMonthKey());
     rec.paymentLogs.unshift({
         id: makeUid('pay'),
         date: dateVal,
         amount: amt
     });
+
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
+    window.focusedClientId = clientId;
+    window.openCardIds[clientId] = true;
     saveAll(true);
     render();
 }
@@ -1531,7 +1567,7 @@ function migrateLegacyPause(client, rec, ym) {
 function getActivePause(client, selectedDate, rec, ym) {
     const history = migrateLegacyPause(client, rec, ym);
     return history.find(function (p) {
-        return selectedDate >= p.from && (p.to === null || selectedDate < p.to);
+        return selectedDate >= p.from && (!p.to || selectedDate < p.to);
     }) || null;
 }
 
@@ -1547,7 +1583,7 @@ function countActiveDaysInMonth(client, ym, maxDay, rec) {
     for (let d = 1; d <= limit; d++) {
         const iso = ym + '-' + String(d).padStart(2, '0');
         const paused = history.some(function (p) {
-            return iso >= p.from && (p.to === null || iso < p.to);
+return iso >= p.from && (!p.to || iso < p.to);
         });
         if (!paused) active++;
     }
@@ -2071,16 +2107,23 @@ let cntSup = 0, cntFre = 0, cntUnserved = 0, cntServed = 0, cntPaid = 0, cntUnpa
             const f = calcFinancials(c, rec, ym);
             const servedToday = rec.logs.some(function(l) { return l.date === dateVal; });
             const todayAmt = rec.logs.filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+          const todayDirectFree = (rec.freeLogs || []).filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
 const payModesMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
 const cPayMode = payModesMap[c.name.trim()] || 'daily';
 if (cPayMode === 'monthly') cntMonthly++;
 if (cPayMode === 'daily') cntDaily++;
 if (currentFilter === 'monthly' && cPayMode !== 'monthly') return;
 if (currentFilter === 'daily' && cPayMode !== 'daily') return;
+dayTot += (todayAmt + todayDirectFree);
+if (c.type === 'support') {
+    cntSup++;
+    daySup += todayAmt;
+    dayFre += todayDirectFree;
+} else {
+    cntFre++;
+    dayFre += (todayAmt + todayDirectFree);
+}
 
-            dayTot += todayAmt;
-            if (c.type === 'support') { cntSup++; daySup += todayAmt; }
-            else { cntFre++; dayFre += todayAmt; }
             if (!servedToday) cntUnserved++; else cntServed++;
             const isClientUnpaid = f.balance > 0.01;
             if (isClientUnpaid) cntUnpaid++; else cntPaid++;
@@ -2089,18 +2132,22 @@ if (currentFilter === 'daily' && cPayMode !== 'daily') return;
             if (c.type === 'support' && !getActivePause(c, getSelectedWorkDate(), rec, ym)) { dayReqSup += ((parseInt(c.members) || 1) * 5); }
 
             if (currentFilter === 'unpaid' && !isClientUnpaid) return;
-
-            totDispensed += f.dispensed;
+totDispensed += (f.dispensed + (f.directFreeLoaves || 0));
             totRem += f.remaining;
             totDue += Math.max(0, f.netRequired);
             totPaid += f.paidThisMonth;
             if (f.balance > 0) totDebt += f.balance;
             if (f.balance < 0) totCredit += Math.abs(f.balance);
+            const isCardOpen = !!window.openCardIds[c.id]; // التحقق هل البطاقة مفتوحة حالياً أم لا
 
             if (!c.name.toLowerCase().includes(search)) return;
-            if (currentFilter === 'unserved' && servedToday) return;
-            if (currentFilter === 'support' && c.type !== 'support') return;
-            if (currentFilter === 'free' && c.type !== 'free') return;
+            // استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
+            if (!isCardOpen) {
+                if (currentFilter === 'unserved' && servedToday) return;
+                if (currentFilter === 'support' && c.type !== 'support') return;
+                if (currentFilter === 'free' && c.type !== 'free') return;
+            }
+
             shown++;     window.renderLimit = window.renderLimit || 60;
      if (shown > window.renderLimit) return;
 
@@ -2151,7 +2198,8 @@ const logsHtml = rec.logs.map(function(l) {
             const netVal = Math.abs(f.netRequired).toFixed(2);
             const balStyle = f.balance > 0.01 ? 'color:#dc2626; font-weight:bold;' : (f.balance < -0.01 ? 'color:#15803d; font-weight:bold;' : 'color:#666;');
             const balText = f.balance > 0.01 ? ('باقي عليه: ' + f.balance.toFixed(2) + ' ج.م') : (f.balance < -0.01 ? ('له رصيد: ' + Math.abs(f.balance).toFixed(2) + ' ج.م') : 'خالص ✅');
-            const refundSectionHtml = hasClientEntitlement
+          const refundSectionHtml = (hasClientEntitlement || (rec.refundLogs && rec.refundLogs.length > 0))
+
                 ? '<div class="refund-box"><div class="refund-title"><span>💎 مستحقات للعميل (رصيد/فرق): <b>' + f.clientEntitlementNet.toFixed(2) + ' ج.م</b></span><span style="color:#0284c7; font-weight:bold;">ردّد له: ' + f.refunded.toFixed(2) + ' ج.م</span></div><div class="pay-row"><input type="number" step="0.5" id="ref_' + c.id + '" placeholder="مبلغ تم رده للعميل"><button class="btn-pay" style="background:#0284c7;" onclick="addRefundLog(\'' + c.id + '\')">+ رد مبلغ</button><button class="btn-full-pay" style="background:#0369a1;" onclick="refundFullToClient(\'' + c.id + '\',' + f.clientEntitlementNet + ')">✓ رد الكل</button></div>' + (refundLogsHtml ? '<div style="margin-top:6px;">' + refundLogsHtml + '</div>' : '') + '</div>'
                 : '';
           const debtAlertHtml = f.balance >= 200 ? '<span title="مديون" style="color:#dc2626; font-size:0.75rem;">🔴</span>' : '';
@@ -2209,6 +2257,24 @@ cardsHtml +=
                           '<button type="button" onclick="flexibleDispense(\'' + c.id + '\', this)" style="flex:1.5; background:#16a34a; color:#fff; border:none; border-radius:6px; padding:8px 6px; font-size:0.84rem; font-weight:bold; cursor:pointer;">✓ صرف</button>' +
 
                             '</div>' +
+                        '</div>';
+                    })() +
+                    (function() {
+                        if (c.type !== 'support') return '';
+                        const fLogs = rec.freeLogs || [];
+                        const fLogsHtml = fLogs.map(function(fl) {
+                            return '<div class="log-row"><span>🥖 (' + formatDayName(fl.date) + ') <b>' + fl.amount + ' رغيف حر</b></span><button class="btn-del-log" onclick="deleteDirectFreeLog(\'' + c.id + '\',\'' + fl.id + '\')">✕</button></div>';
+                        }).join('');
+                        return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8px; border-radius:10px; margin-bottom:6px;">' +
+                            '<div style="display:flex; gap:4px; align-items:center;">' +
+                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-5);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-5</button>' +
+                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-1);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-1</button>' +
+                                '<input type="number" id="direct_free_' + c.id + '" value="5" style="flex:1; min-width:45px; padding:6px 2px; font-size:0.95rem; font-weight:bold; text-align:center; border:2px solid #2563eb; border-radius:6px; background:#fff; color:#1e3a8a;">' +
+                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=(parseInt(el.value)||0)+1;" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+1</button>' +
+                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=(parseInt(el.value)||0)+5;" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+5</button>' +
+                                '<button type="button" onclick="addDirectFreeBread(\'' + c.id + '\', this)" style="flex:1.5; background:#2563eb; color:#fff; border:none; border-radius:6px; padding:8px 6px; font-size:0.84rem; font-weight:bold; cursor:pointer; white-space:nowrap;">+ بيع حر</button>' +
+                            '</div>' +
+                            (fLogs.length > 0 ? '<div style="margin-top:5px;">' + fLogsHtml + '</div>' : '') +
                         '</div>';
                     })() +
 
@@ -2270,7 +2336,7 @@ cardsHtml +=
 })() +
 
                     '<div class="finance-panel">' +
-  '<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + (f.chargeExtraAsFree ? (f.extraLoaves + ' × ' + appData.prices.free + ' = ') : '') + f.extraCost.toFixed(2) + '</b>' + (f.extraLoaves > 0 ? ' <button type="button" class="btn-mini" style="margin-right:4px; background:' + (f.chargeExtraAsFree ? '#d97706' : '#e2e8f0') + '; color:' + (f.chargeExtraAsFree ? '#fff' : '#334155') + '; border:none; padding:2px 6px;" onclick="toggleChargeExtra(\'' + c.id + '\')">' + (f.chargeExtraAsFree ? '✓ مُضاف للحر' : '+ أضف للحر') + '</button>' : '') + '</span></div>' +
+'<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + ((f.chargeExtraAsFree || f.directFreeLoaves > 0) ? (((f.chargeExtraAsFree ? f.extraLoaves : 0) + (f.directFreeLoaves || 0)) + ' × ' + appData.prices.free + ' = ') : '') + (f.extraCost + (f.directFreeCost || 0)).toFixed(2) + '</b>' + (f.extraLoaves > 0 ? ' <button type="button" class="btn-mini" style="margin-right:4px; background:' + (f.chargeExtraAsFree ? '#d97706' : '#e2e8f0') + '; color:' + (f.chargeExtraAsFree ? '#fff' : '#334155') + '; border:none; padding:2px 6px;" onclick="toggleChargeExtra(\'' + c.id + '\')">' + (f.chargeExtraAsFree ? '✓ مُضاف للحر' : '+ أضف للحر') + '</button>' : '') + '</span></div>' +
 
               '<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; margin-bottom:6px; background:#fef2f2; padding:4px 8px; border-radius:6px; border:1px solid #fecaca;"><span style="color:#991b1b; font-weight:bold;">⚠️ متأخرات سابقة (ج.م):</span><input type="number" step="0.5" value="' + f.prevDebt + '" onchange="setManualPrevDebt(\'' + c.id + '\',this.value)" style="width:75px; text-align:center; border:1px solid #fca5a5; border-radius:5px; padding:2px; font-weight:bold; color:#dc2626;"></div>' +
                         debtBannerHtml +
@@ -3621,55 +3687,56 @@ if (!hasActivity) {
     saveAll(true);
     alert('✅ تم إغلاق شهر ' + curMonthName + ' وترحيل المتبقي إلى ' + nextMonthName + ' بنجاح!');
 }
-// === عرض بطاقة العميل في شاشة مستقلة كاملة ===
-window.focusedClientId = null;
+window.focusedClientId = sessionStorage.getItem('lastFocusedClientId') || null;
+
 function toggleCustomerCard(cid) {
-    const existingOverlay = document.getElementById('fullScreenCardOverlay');
-    if (existingOverlay || window.focusedClientId === cid) {
-        const savedY = window._savedScrollY || 0;
-        if (existingOverlay) existingOverlay.remove();
-        window.focusedClientId = null;
-        window.openCardIds = {};
-        if (typeof render === 'function') render();
-        setTimeout(function() { window.scrollTo(0, savedY); }, 50);
-      return;
+    if (window.focusedClientId === cid) {
+        closeCustomerCard(false);
+        return;
     }
 
     if (!window.focusedClientId) {
-        history.pushState({ focused: true }, '', location.href);
+        window._savedScrollY = window.scrollY;
+        try {
+            history.pushState({ cardOpen: true }, '');
+        } catch (e) {}
     }
-    window._savedScrollY = window.scrollY;
+
     window.focusedClientId = cid;
+    sessionStorage.setItem('lastFocusedClientId', cid); // حفظ معرف العميل المفتوح
+    window.openCardIds = {};
+    window.openCardIds[cid] = true;
     render();
     window.scrollTo(0, 0);
 }
 
-// دالة موحدة لإغلاق البطاقة والعودة لمكان التمرير
-function closeCustomerCard() {
-    if (!window.focusedClientId) return;
+function closeCustomerCard(fromPopState) {
+    sessionStorage.removeItem('lastFocusedClientId'); // مسح الحفظ عند الإغلاق اليدوي فقط
+    if (!window.focusedClientId && !document.getElementById('fullScreenCardOverlay')) return;
+
+    const savedY = window._savedScrollY || 0;
     window.focusedClientId = null;
+    window.openCardIds = {};
+
+    const overlay = document.getElementById('fullScreenCardOverlay');
+    if (overlay) overlay.remove();
+
     render();
-    const y = window._savedScrollY || 0;
-    requestAnimationFrame(() => window.scrollTo(0, y));
+    setTimeout(function() { window.scrollTo(0, savedY); }, 30);
+
+    if (!fromPopState && history.state && history.state.cardOpen) {
+        window._ignoreNextPop = true;
+        history.back();
+    }
 }
 
-// 1. عند الضغط على زر الرجوع في الهاتف:
-window.addEventListener('popstate', () => {
-    if (window.focusedClientId) {
-        // إذا كانت بطاقة العميل مفتوحة، أغلقها فقط ولا تخرج من التطبيق
-        closeCustomerCard();
+window.addEventListener('popstate', function() {
+    if (window._ignoreNextPop) {
+        window._ignoreNextPop = false;
+        return;
     }
-    // أما إذا لم تكن مفتوحة، فسيخرج التطبيق مباشرة دون المرور على أي عمليات سابقة!
-});
-
-// 2. عند الخروج من التطبيق والعودة إليه من الخلفية:
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && window.focusedClientId) {
-        closeCustomerCard();
-        // تنظيف سجل الرجوع الإضافي إن وجد
-        if (history.state && history.state.focusedClient) {
-            history.back();
-        }
+    if (window.focusedClientId || document.getElementById('fullScreenCardOverlay')) {
+        closeCustomerCard(true);
     }
 });
 
@@ -3707,7 +3774,7 @@ document.addEventListener("visibilitychange", () => {
     overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:900; overflow-y:auto; padding:5px 8px; box-sizing:border-box;';
 
     const bar = document.createElement('div');
-    bar.innerHTML = '<button type="button" onclick="toggleCustomerCard(\'' + cid + '\')" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
+bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
 
     targetBody.style.display = 'block';
     const arrow = card.querySelector('#card_arrow_' + cid);
@@ -4486,65 +4553,6 @@ window.addEventListener('popstate', function () {
     const doughBox = document.getElementById('doughReportBox');
     if (doughBox) new MutationObserver(updateDoughHint).observe(doughBox, { attributes: true, attributeFilter: ['style'] });
     updateDoughHint();
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-        
-        if (window.focusedClientId) {
-            closeCustomerCard();
-        }
-
-        const searchInput = document.querySelector('input[type="text"], input[placeholder*="ابحث"]');
-        if (searchInput && searchInput.value !== '') {
-            searchInput.value = '';
-            searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-
-const allButtons = document.querySelectorAll('button, div, a');
-for (let btn of allButtons) {
-    if (btn.textContent.trim().includes('توزيع الخبز') && btn.children.length <= 1) {
-        btn.click();
-        break;
-    }
-}
-
-        window.scrollTo(0, 0);
-    }
-});
-function forceAllFilter() {
-    Object.keys(localStorage).forEach(key => {
-        if (key.toLowerCase().includes('filter')) {
-            localStorage.removeItem(key);
-        }
-    });
-
-    const buttons = document.querySelectorAll('button');
-    for (let btn of buttons) {
-        if (btn.textContent.trim().startsWith('الكل')) {
-            btn.click();
-            break;
-        }
-    }
-    // الكود الجديد (يستهدف خانة "ابحث بالاسم..." فقط ولا يلمس الأسعار):
-    const searchInput = document.querySelector('input[placeholder*="ابحث"]');
-    if (searchInput && searchInput.value !== '') {
-        searchInput.value = '';
-        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    window.scrollTo(0, 0);
-}
-
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-        forceAllFilter();
-    }
-});
-
-window.addEventListener("load", () => {
-    setTimeout(forceAllFilter, 300);
-    setTimeout(forceAllFilter, 1000);
-});
-
 </script>
 <style>
 .pm-bar{background:#fff;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:6px}
