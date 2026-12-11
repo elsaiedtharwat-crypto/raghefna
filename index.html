@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" dir="rtl">
+<html lang="ar" dir="rtl" translate="no">
 <head>
     <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
 <title>دفتر المخبز - إدارة الخبز والدقيق</title>
   <link rel="icon" type="image/svg+xml" href="...">
     <link rel="apple-touch-icon" href="...">
@@ -4288,6 +4290,39 @@ for (let btn of allButtons) {
 
         window.scrollTo(0, 0);
     }
+});
+function forceAllFilter() {
+    Object.keys(localStorage).forEach(key => {
+        if (key.toLowerCase().includes('filter')) {
+            localStorage.removeItem(key);
+        }
+    });
+
+    const buttons = document.querySelectorAll('button');
+    for (let btn of buttons) {
+        if (btn.textContent.trim().startsWith('الكل')) {
+            btn.click();
+            break;
+        }
+    }
+
+    const searchInput = document.querySelector('input[type="text"], input[type="search"]');
+    if (searchInput && searchInput.value !== '') {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    window.scrollTo(0, 0);
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+        forceAllFilter();
+    }
+});
+
+window.addEventListener("load", () => {
+    setTimeout(forceAllFilter, 300);
+    setTimeout(forceAllFilter, 1000);
 });
 
 </script>
