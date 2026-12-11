@@ -2578,15 +2578,8 @@ function togglePinClient(tab, clientId, e) {
 }
 
 function openPinnedClient(clientId) {
-    window.openCardIds = window.openCardIds || {};
-    window.openCardIds[clientId] = true;
-    const list = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
-    const c = list.find(function(x) { return x.id === clientId; });
-    const searchInp = document.getElementById('searchInput') || document.querySelector('input[type="search"], input[placeholder*="بحث"]');
-    if (c && searchInp) {
-        searchInp.value = c.name;
-        if (typeof renderClients === 'function') renderClients();
-        else if (typeof render === 'function') render();
+    if (typeof toggleCustomerCard === 'function') {
+        toggleCustomerCard(clientId);
     }
 }
 
@@ -3630,20 +3623,25 @@ if (!hasActivity) {
 }
 // === عرض بطاقة العميل في شاشة مستقلة كاملة ===
 window.focusedClientId = null;
-
-function toggleCustomerCard(clientId) {
-    if (window.focusedClientId === clientId) {
-        closeCustomerCard();
-    } else {
-        // نضيف حالة واحدة فقط في السجل إذا لم تكن البطاقة مفتوحة مسبقاً
-        if (!window.focusedClientId) {
-            history.pushState({ focusedClient: true }, '', '');
-        }
-        window._savedScrollY = window.scrollY;
-        window.focusedClientId = clientId;
-        render();
-        window.scrollTo(0, 0);
+function toggleCustomerCard(cid) {
+    const existingOverlay = document.getElementById('fullScreenCardOverlay');
+    if (existingOverlay || window.focusedClientId === cid) {
+        const savedY = window._savedScrollY || 0;
+        if (existingOverlay) existingOverlay.remove();
+        window.focusedClientId = null;
+        window.openCardIds = {};
+        if (typeof render === 'function') render();
+        setTimeout(function() { window.scrollTo(0, savedY); }, 50);
+      return;
     }
+
+    if (!window.focusedClientId) {
+        history.pushState({ focused: true }, '', location.href);
+    }
+    window._savedScrollY = window.scrollY;
+    window.focusedClientId = cid;
+    render();
+    window.scrollTo(0, 0);
 }
 
 // دالة موحدة لإغلاق البطاقة والعودة لمكان التمرير
@@ -4606,34 +4604,15 @@ window.addEventListener("load", () => {
             }
         });
     }
-    // ميزة تأكيد الخروج لمنع إغلاق التطبيق بالخطأ عند الضغط على زر الرجوع
-    (function setupExitGuard() {
-        let allowExit = false;
-        history.pushState({ page: 'bakery_app' }, '', location.href);
-
-        window.addEventListener('popstate', function () {
-            if (allowExit) return;
-
-            if (confirm('⚠️ هل تريد الخروج من تطبيق دفتر المخبز؟')) {
-                allowExit = true;
-                window.close();
-                document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;background:#f8fafc;color:#1e293b;padding:20px;">' +
-                    '<div style="font-size:3rem;margin-bottom:10px;">👋</div>' +
-                    '<h2 style="margin:0 0 8px;">تم إغلاق الجلسة بأمان</h2>' +
-                    '<p style="color:#64748b;font-size:0.9rem;margin-bottom:20px;">يمكنك إغلاق الصفحة الآن أو العودة للتطبيق</p>' +
-                    '<button onclick="location.reload()" style="background:#78350f;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:0.95rem;cursor:pointer;">🔄 إعادة فتح دفتر المخبز</button>' +
-                '</div>';
-            } else {
-                history.pushState({ page: 'bakery_app' }, '', location.href);
-            }
-        });
-    })();
+    // تنبيه خفيف عند محاولة إغلاق الصفحة أو تحديثها بدون تكديس سجل الرجوع
+    window.addEventListener('beforeunload', function (e) {
+        e.preventDefault();
+        e.returnValue = '';
+    });
 
     window.runPM = runPM;
     setTimeout(runPM, 400);
 })();
 </script>
-
-
 </body>
 </html>
