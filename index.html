@@ -170,7 +170,7 @@ input[type="number"] {
 <div class="tab" id="tab_flour" onclick="switchTab('flour')" style="flex:1; white-space:nowrap; font-size:0.9rem; padding:9px 4px; text-align:center;">🌾 تسليم الدقيق</div>
 </div>
 </div>
-<div class="container">
+  <div class="container">
   <div class="card" style="padding:8px;">
     <div onclick="var b=document.getElementById('dailySettingsBody'); var a=document.getElementById('dailySettingsArrow'); if(b.style.display==='none'){b.style.display='block';a.innerText='▲';}else{b.style.display='none';a.innerText='▼';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:bold; font-size:0.8rem; color:#334155;">
         <span>⚙️ الأسعار والحصص</span>
@@ -202,18 +202,7 @@ input[type="number"] {
             </div>
         </div>
     </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
-            <div style="min-width:0;">
-                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#92400e; white-space:nowrap; margin-bottom:2px;">حصة الفرد خبز (رغيف):</label>
-                <input type="number" step="1" id="pBreadQuota" value="150" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box; border:1px solid #fde68a; background:#fffbeb;">
-            </div>
-            <div style="min-width:0;">
-                <label style="display:block; font-size:0.65rem; font-weight:bold; color:#166534; white-space:nowrap; margin-bottom:2px;">حصة الفرد دقيق (كجم):</label>
-                <input type="number" step="0.5" id="pFlourQuota" value="10" onchange="updatePrices()" style="width:100%; font-size:0.78rem; padding:4px 2px; height:32px; text-align:center; box-sizing:border-box; border:1px solid #bbf7d0; background:#f0fdf4;">
-            </div>
-        </div>
-    </div>
+</div>
 <div style="margin-top:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:7px 10px;">
     <div onclick="var b=document.getElementById('toolsGridBody'); var a=document.getElementById('toolsGridArrow'); if(b.style.display==='none'){b.style.display='grid';a.innerText='▲';}else{b.style.display='none';a.innerText='▼';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:bold; font-size:0.8rem; color:#334155;">
         <span>الإعدادات والتقارير والجرد وإغلاق الشهر</span>
@@ -3339,9 +3328,9 @@ function renderFlour() {
             headStatusIcon = '🔵';
         }
 
-        const isCardOpen = !!window.openCardIds[c.id];
-      const debtAlertHtml = f.balance >= 200 ? '<span title="مديون" style="color:#dc2626; font-size:0.75rem;">🔴</span>' : '';
-const pinStarHtml = '<button type="button" onclick="togglePinClient(activeTab,\'' + c.id + '\',event)" style="background:none; border:none; font-size:1.15rem; cursor:pointer; padding:4px 8px; position:relative; z-index:10; line-height:1;">' + (c.pinned ? '⭐' : '☆') + '</button>';
+      const isCardOpen = !!window.openCardIds[c.id];
+      const debtAlertHtml = moneyRem >= 200 ? '<span title="مديون" style="color:#dc2626; font-size:0.75rem;">🔴</span>' : '';
+      const pinStarHtml = '<button type="button" onclick="togglePinClient(activeTab,\'' + c.id + '\',event)" style="background:none; border:none; font-size:1.15rem; cursor:pointer; padding:4px 8px; position:relative; z-index:10; line-height:1;">' + (c.pinned ? '⭐' : '☆') + '</button>';
 
         cardsHtml +=
                 '<div class="card person-card' + (isPaid ? ' fully-paid-card' : '') + '" style="padding:10px;">' +
@@ -3402,10 +3391,6 @@ const pinStarHtml = '<button type="button" onclick="togglePinClient(activeTab,\'
           '</div>' +
             '</div>';
     });
-          const debtAlertHtml = moneyRem >= 200
-            ? '<span style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:1px 5px; font-size:0.7rem; font-weight:bold;">⚠️ مديون ' + moneyRem + ' ج</span>'
-            : '';
-        const pinStarHtml = '<button type="button" onclick="togglePinClient(\'flour\',\'' + c.id + '\',event)" style="background:none; border:none; font-size:1rem; cursor:pointer; padding:0 2px;">' + (c.pinned ? '⭐' : '☆') + '</button>';
 
       container.innerHTML = cardsHtml;
 
@@ -4621,21 +4606,26 @@ window.addEventListener("load", () => {
             }
         });
     }
-      // ميزة تأكيد الخروج لمنع إغلاق التطبيق بالخطأ عند الضغط على زر الرجوع
+    // ميزة تأكيد الخروج لمنع إغلاق التطبيق بالخطأ عند الضغط على زر الرجوع
     (function setupExitGuard() {
+        let allowExit = false;
         history.pushState({ page: 'bakery_app' }, '', location.href);
 
         window.addEventListener('popstate', function () {
-            if (confirm('⚠️ هل تريد الخروج من تطبيق دفتر المخبز؟')) {
-                history.back(); // يسمح بالخروج الفعلي إذا وافق
-            } else {
-                history.pushState({ page: 'bakery_app' }, '', location.href); // يبقيك داخل التطبيق
-            }
-        });
+            if (allowExit) return;
 
-        window.addEventListener('beforeunload', function (e) {
-            e.preventDefault();
-            e.returnValue = '';
+            if (confirm('⚠️ هل تريد الخروج من تطبيق دفتر المخبز؟')) {
+                allowExit = true;
+                window.close();
+                document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;background:#f8fafc;color:#1e293b;padding:20px;">' +
+                    '<div style="font-size:3rem;margin-bottom:10px;">👋</div>' +
+                    '<h2 style="margin:0 0 8px;">تم إغلاق الجلسة بأمان</h2>' +
+                    '<p style="color:#64748b;font-size:0.9rem;margin-bottom:20px;">يمكنك إغلاق الصفحة الآن أو العودة للتطبيق</p>' +
+                    '<button onclick="location.reload()" style="background:#78350f;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;font-size:0.95rem;cursor:pointer;">🔄 إعادة فتح دفتر المخبز</button>' +
+                '</div>';
+            } else {
+                history.pushState({ page: 'bakery_app' }, '', location.href);
+            }
         });
     })();
 
