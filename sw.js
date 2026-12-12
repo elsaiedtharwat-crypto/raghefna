@@ -1,4 +1,4 @@
-const CACHE_NAME = 'raghefna-v36';
+const CACHE_NAME = 'raghefna-v37';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (e) => {
