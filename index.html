@@ -3989,11 +3989,9 @@ function archiveOldMonths() {
     </div>
 </div>
 
-<script>
+  <script>
 (function() {
-    // غيّر رقم هاتفك هنا بصيغة دولية (مثال: 2010XXXXXXXX)
-const MY_WHATSAPP = "201025725891";
-  // كلمة سرية خاصة بك لتوليد الأكواد (لا تشاركها مع أحد)
+    const MY_WHATSAPP = "201025725891";
     const SECRET_SALT = "THARWAT_2026_BREAD";
 
     // توليد كود ثابت للجهاز
@@ -4014,16 +4012,103 @@ const MY_WHATSAPP = "201025725891";
         return Math.abs(hash).toString(36).toUpperCase().slice(0, 6);
     }
 
+    window.isReadOnlyExpired = false;
+
+    // فحص ما إذا كان الكود صحيح التوقيع ولكنه منتهي التاريخ
+    function isExpiredValidKey(key) {
+        if (!key) return false;
+        key = key.trim().toUpperCase();
+        const parts = key.split('-');
+        if (parts.length !== 2) return false;
+        const prefix = parts[0];
+        const sig = parts[1];
+        if (/^\d{8}$/.test(prefix) && sig === makeHash(devId + '_' + prefix)) {
+            const expStr = prefix.slice(0,4) + '-' + prefix.slice(4,6) + '-' + prefix.slice(6,8);
+            const today = new Date().toISOString().slice(0,10);
+            return today > expStr;
+        }
+        return false;
+    }
+
+    window.openRenewModal = function() {
+        document.getElementById('deviceCodeDisplay').innerText = devId;
+        const waMsg = encodeURIComponent("السلام عليكم، أريد تجديد اشتراك تطبيق إدارة الخبز والدقيق.\nكود جهازي هو: " + devId);
+        document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WHATSAPP + "&text=" + waMsg;
+        const overlay = document.getElementById('licenseOverlay');
+        overlay.style.display = 'flex';
+
+        // إضافة زر إغلاق والعودة لوضع القراءة فقط إذا كان مشتركاً سابقاً
+        const box = overlay.firstElementChild;
+        if (box && !document.getElementById('closeRenewBtn')) {
+            const closeBtn = document.createElement('button');
+            closeBtn.id = 'closeRenewBtn';
+            closeBtn.type = 'button';
+            closeBtn.innerText = '✕ إغلاق والعودة لوضع عرض البيانات';
+            closeBtn.style.cssText = 'width:100%; margin-top:10px; background:#e2e8f0; color:#334155; border:none; padding:9px; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;';
+            closeBtn.onclick = function() { overlay.style.display = 'none'; };
+            box.appendChild(closeBtn);
+        }
+    };
+
+    function enableReadOnlyBanner() {
+        window.isReadOnlyExpired = true;
+        if (!document.getElementById('readOnlyBanner')) {
+            const banner = document.createElement('div');
+            banner.id = 'readOnlyBanner';
+            banner.style.cssText = 'position:sticky; top:0; z-index:9998; background:#fef2f2; border-bottom:2px solid #ef4444; color:#991b1b; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem; font-weight:bold;';
+            banner.innerHTML =
+                '<span>⚠️ انتهى الاشتراك (وضع العرض فقط — بياناتك محفوظة)</span>' +
+                '<button type="button" onclick="openRenewModal()" style="background:#15803d; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-weight:bold; font-size:0.76rem; cursor:pointer; white-space:nowrap;">🔑 تجديد الاشتراك</button>';
+            document.body.insertBefore(banner, document.body.firstChild);
+        }
+
+        // إخفاء أزرار الصرف والسداد والإضافة والتعديل بصرياً في وضع القراءة فقط
+        if (!document.getElementById('readOnlyStyle')) {
+            const st = document.createElement('style');
+            st.id = 'readOnlyStyle';
+            st.innerHTML =
+                '.pay-row, .btn-pay, .btn-full-pay, .btn-del-log, .btn-save-note, ' +
+                'button[onclick*="flexibleDispense"], button[onclick*="addDirectFreeBread"], ' +
+                'button[onclick*="toggleFlourPaidStatus"], button[onclick*="addFlourTrade"], ' +
+                'button[onclick*="convertBreadToFlour"], button[onclick*="customConvertFlourToBread"], ' +
+                'button[onclick*="undoFlourToBread"], button[onclick*="toggleSettleMonth"], ' +
+                'button[onclick*="togglePauseCard"], button[onclick*="deleteDailyCashLog"], ' +
+                'button[onclick*="closeAndCarryOverMonth"], button[onclick*="mergeTwoCards"], ' +
+                'button[onclick*="editClientName"], button[onclick*="requestPin(\'deleteClient"], ' +
+                'button[onclick*="logDailyCash"] { display: none !important; } ' +
+                '.finance-panel input, .info-grid input, .notes-area input { pointer-events: none !important; background: #f1f5f9 !important; color: #475569 !important; }';
+            document.head.appendChild(st);
+        }
+
+        // حماية البيانات: السماح بالتصفح والتصدير ومنع الحفظ الجديد
+        setTimeout(function() {
+            if (typeof window.saveAll === 'function' && !window.saveAll._wrappedReadOnly) {
+                window.saveAll = function() {
+                    alert('⚠️ انتهى الاشتراك الشهري.\nالتطبيق حالياً في وضع العرض فقط للاطلاع على بياناتك القديمة وتصديرها.\nاضغط على "🔑 تجديد الاشتراك" في الأعلى لإعادة تفعيل التسجيل.');
+                };
+                window.saveAll._wrappedReadOnly = true;
+            }
+        }, 500);
+    }
+
     function checkAccess() {
         const savedKey = localStorage.getItem('raghefna_lic_key');
         if (savedKey && validateKey(savedKey)) {
+            window.isReadOnlyExpired = false;
             document.getElementById('licenseOverlay').style.display = 'none';
             return;
         }
+        // إذا انتهى اشتراك العميل السابق: يفتح التطبيق في وضع القراءة فقط
+        if (savedKey && isExpiredValidKey(savedKey)) {
+            document.getElementById('licenseOverlay').style.display = 'none';
+            enableReadOnlyBanner();
+            return;
+        }
+        // مستخدم جديد تماماً لم يشترك من قبل: تظهر شاشة التفعيل
         document.getElementById('deviceCodeDisplay').innerText = devId;
         const waMsg = encodeURIComponent("السلام عليكم، أريد تفعيل تطبيق إدارة الخبز والدقيق.\nكود جهازي هو: " + devId);
-document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WHATSAPP + "&text=" + waMsg;
-      document.getElementById('licenseOverlay').style.display = 'flex';
+        document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WHATSAPP + "&text=" + waMsg;
+        document.getElementById('licenseOverlay').style.display = 'flex';
     }
 
     // صيغة الكود الدائم: FULL-XXXXXX
@@ -4053,13 +4138,12 @@ document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WH
             localStorage.setItem('raghefna_lic_key', inp);
             document.getElementById('licenseOverlay').style.display = 'none';
             alert('✅ تم تفعيل التطبيق بنجاح! نتمنى لك عملاً موفقاً.');
+            window.location.reload();
         } else {
             document.getElementById('licError').style.display = 'block';
         }
     };
 
-    // أداة مساعدة لك أنت فقط في الكونسول لتوليد كود لأي عميل:
-    // اكتب في Console: genKey('RB-1234', 'FULL') أو genKey('RB-1234', '20270105')
     window.genKey = function(clientDevId, mode) {
         const p = mode.toUpperCase();
         return p + '-' + makeHash(clientDevId.toUpperCase() + '_' + p);
