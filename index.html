@@ -4836,35 +4836,6 @@ window.addEventListener('popstate', function () {
     window.runPM = runPM;
     setTimeout(runPM, 400);
 })();
-  let leftAppTime = 0;
-
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-        // تسجيل لحظة الخروج الحقيقي من التطبيق
-        leftAppTime = Date.now();
-    } else if (document.visibilityState === "visible" && leftAppTime > 0) {
-        // التنفيذ فقط إذا مر أكثر من ثانيتين خارج التطبيق (لتجاهل نوافذ التأكيد السريعة)
-        if (Date.now() - leftAppTime > 2000) {
-            localStorage.removeItem('filter_daily');
-            localStorage.removeItem('filter_flour');
-            localStorage.removeItem('activeTab');
-            
-            if (typeof switchTab === 'function') {
-                switchTab('daily');
-            } else {
-                currentFilter = 'all';
-                if (typeof render === 'function') render();
-            }
-            
-            if (typeof closeCustomerCard === 'function') closeCustomerCard(false);
-            const searchInp = document.getElementById('searchInput');
-            if (searchInp) searchInp.value = '';
-            window.scrollTo(0, 0);
-        }
-        leftAppTime = 0;
-    }
-});
-
 </script>
 </body>
 </html>
