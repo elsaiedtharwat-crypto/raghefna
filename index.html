@@ -446,10 +446,11 @@ details.accordion summary {
   const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
-  let activeTab = localStorage.getItem('activeTab') || 'daily';
-let currentFilter = localStorage.getItem('filter_' + activeTab) || 'all';
-  let roomCode = localStorage.getItem(ROOM_KEY);
-  let pendingAction = null;
+
+    let activeTab = 'daily';
+    let currentFilter = 'all';
+    let roomCode = localStorage.getItem(ROOM_KEY);
+    let pendingAction = null;
     let pendingTargetId = null;
     let pendingDupData = null;
     let pendingConvertClientId = null;
@@ -665,9 +666,12 @@ const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - br
         };
     }
       function switchTab(tab) {
-        activeTab = tab;
-localStorage.setItem('activeTab', tab);
-currentFilter = localStorage.getItem('filter_' + tab) || 'all';
+        activeTab = tab; 
+        if (tab === 'flour') {
+    currentFilter = 'all';
+} else {
+    currentFilter = localStorage.getItem('filter_' + tab) || 'all';
+}
 
         document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
         document.getElementById('tab_' + tab).classList.add('active');
@@ -3817,7 +3821,14 @@ window.addEventListener('popstate', function() {
     if (!cid) return;
 
     const targetBody = document.getElementById('card_body_' + cid);
-    if (!targetBody) return;
+    if (!targetBody) {
+    if (activeTab === 'flour' && currentFilter !== 'all') {
+        currentFilter = 'all';
+        render();
+    }
+    return;
+}
+
     const card = targetBody.closest('.person-card');
     if (!card) return;
 
@@ -4711,7 +4722,7 @@ function unmergeCard(primaryId, sectionTab) {
     saveAll();
     alert('✅ تم فك الدمج وإعادة بطاقة (' + secClient.name + ') بنجاح!');
 }
-switchTab(activeTab);
+  switchTab('daily');
 window.addEventListener('popstate', function () {
     if (window.focusedClientId) {
         window.focusedClientId = null;
