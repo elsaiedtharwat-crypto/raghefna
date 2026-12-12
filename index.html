@@ -143,6 +143,19 @@ input[type="number"] {
         .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 100; justify-content: center; align-items: center; padding: 14px; }
         .modal-card { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
         .modal-card h3 { margin: 0 0 10px 0; color: var(--primary); font-size: 1.05rem; }
+      details.accordion {
+  background: #fff;
+  border: 1px solid #e0e4e8;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+details.accordion summary {
+  padding: 12px;
+  font-weight: bold;
+  background-color: #f8f9fa;
+  cursor: pointer;
+}
+
     </style>
 </head>
 <body>
@@ -2318,6 +2331,9 @@ cardsHtml +=
         '<span>صرف <b>' + fDisp + '</b> | متبقي <b style="color:#15803d;">' + fRem + ' كجم</b></span>' +
     '</div>';
 })() +
+  (f.extraLoaves > 0 ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
+  '<details class="accordion"><summary>📊 التفاصيل والسجلات وحالة البطاقة</summary>' +
+
               '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
                     '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
                     supportGridHtml +
@@ -2372,6 +2388,7 @@ cardsHtml +=
                             '<div class="m-box"><span>' + netLabel + '</span><b style="color:var(--primary)">' + netVal + '</b></div>' +
                             '<div class="m-box"><span>سدده</span><b style="color:#16a34a">' + f.paidThisMonth.toFixed(2) + '</b></div>' +
                         '</div>' +
+                        '</details>' +
                         '<div style="text-align:center; font-size:0.8rem; margin-bottom:6px; ' + balStyle + '">' + balText + '</div>' +
                         '<div class="pay-row">' +
                             '<input type="number" step="0.5" id="pay_' + c.id + '" placeholder="مبلغ سدده العميل">' +
