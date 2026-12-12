@@ -627,7 +627,7 @@ const earnedQuota = (activeTab === 'daily') ? Math.min(quota, members * 5 * effe
 const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry + convBreadLoaves) - dispensed) : 0;
 
 const capQuota = effectiveDay < dayNum ? earnedQuota : quota;
-const breadAvail = Math.max(0, (capQuota + prevCarry) - splitFlourLoaves);
+const breadAvail = Math.max(0, (capQuota + prevCarry + convBreadLoaves) - splitFlourLoaves);
 
 const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
 const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
@@ -953,25 +953,24 @@ window.convertFlourToBreadCard = convertFlourToBreadCard;
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
     rec.prevCarryManual = parseFloat(val) || 0;
-    rec.updatedAt = Date.now();
+        rec.updatedAt = Date.now();
     saveAll();
     render();
 }
-  document.addEventListener('focusin', function(e) {
-    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
-        if (e.target.value === '0' || e.target.value === '٠') {
-            e.target.placeholder = '0';
-            e.target.value = '';
-        } else {
-            setTimeout(function() { e.target.select(); }, 10);
-        }
+document.addEventListener('focusin', function(e) {
+    if (e.target && e.target.tagName === 'INPUT' && (e.target.type === 'number' || e.target.type === 'text')) {
+        var el = e.target;
+        setTimeout(function() {
+            try { el.select(); } catch (err) {}
+            try { el.setSelectionRange(0, 9999); } catch (err) {}
+        }, 50);
     }
 });
 
-document.addEventListener('focusout', function(e) {
-    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
-        if (e.target.value.trim() === '') {
-            e.target.value = '0';
+document.addEventListener('mouseup', function(e) {
+    if (e.target && e.target.tagName === 'INPUT' && (e.target.type === 'number' || e.target.type === 'text')) {
+        if (document.activeElement === e.target) {
+            e.preventDefault();
         }
     }
 });
@@ -1776,9 +1775,10 @@ function updateFlourField(clientId, field, val) {
     const extraMoney = extraKg * freePrice;
     const soldMoney = soldKg * freePrice;
     rec.flourAmount = Number((baseMoney + extraMoney - soldMoney).toFixed(2));
-
     rec.updatedAt = Date.now();
-    saveAll();
+    appData.updatedAt = Date.now();
+    saveAll(true);
+    if (typeof render === 'function') render();
 }
 
     function updateFlourDate(clientId, newDate) {
@@ -3497,7 +3497,7 @@ function renderFlour() {
     '<div class="info-cell"><span>الحصة (كجم)</span><input type="number" value="' + rawQuota + '" onchange="updateFlourField(\'' + c.id + '\',\'flourQuota\',this.value)"></div>' +
                         '<div class="info-cell"><span>ترحيل سابق</span><input type="number" value="' + carry + '" onchange="updateFlourField(\'' + c.id + '\',\'flourCarryManual\',this.value)"></div>' +
                         '<div class="info-cell"><span>إجمالي المستحق</span><strong style="color:#15803d;">' + totalDue + ' كجم</strong></div>' +
-                        '<div class="info-cell"><span>المنصرف (كجم)</span><input type="number" value="' + disp + '" onchange="updateFlourField(\'' + c.id + '\',\'flourDispensed\',this.value)"></div>' +
+          '<div class="info-cell"><span>المنصرف (كجم)</span><input type="number" value="' + disp + '" onchange="updateFlourField(\'' + c.id + '\',\'flourDispensed\',this.value)">' + (disp > 0 ? '<button type="button" onclick="event.stopPropagation(); if(confirm(\'هل تريد إلغاء صرف (' + disp + ' كجم) وتصفير الخانة؟\')) updateFlourField(\'' + c.id + '\',\'flourDispensed\',0);" style="margin-top:4px; width:100%; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:5px; padding:2px 4px; font-size:0.72rem; font-weight:bold; cursor:pointer;">✖ إلغاء الصرف</button>' : '') + '</div>' +
                         '<div class="info-cell"><span>المدفوع (ج.م)</span><input type="number" value="' + moneyPaid + '" onchange="updateFlourField(\'' + c.id + '\',\'flourPaid\',this.value)"></div>' +
                         '<div class="info-cell"><span>المتبقي دقيق</span><strong style="color:' + (remKg === 0 ? '#16a34a' : '#d97706') + ';">' + remKg + ' كجم</strong></div>' +
                     '</div>' +
