@@ -4070,13 +4070,22 @@ document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WH
 </script>
 <script>
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function() {
+        if (!refreshing) {
+            refreshing = true;
+            window.location.reload();
+        }
     });
-  }
-let isConvertingFlour = false;
 
-function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').then(function(reg) {
+            reg.update();
+        });
+    });
+}
+
+  function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
     if (isConvertingFlour) return;
 
     const inputEl = document.getElementById('conv_kg_' + breadClientId);
