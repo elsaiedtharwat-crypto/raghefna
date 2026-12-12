@@ -4090,14 +4090,39 @@ function archiveOldMonths() {
             }
         }, 500);
     }
-
     function checkAccess() {
         const savedKey = localStorage.getItem('raghefna_lic_key');
         if (savedKey && validateKey(savedKey)) {
             window.isReadOnlyExpired = false;
             document.getElementById('licenseOverlay').style.display = 'none';
+
+            // فحص حالة الإيقاف وتسجيل المشتركين القدامى تلقائياً في لوحة الإدارة
+            if (typeof DB_URL !== 'undefined') {
+                fetch(DB_URL + '/licenses/' + devId + '.json')
+                    .then(function(r) { return r.json(); })
+                    .then(function(licData) {
+                        if (licData && licData.status === 'blocked') {
+                            localStorage.removeItem('raghefna_lic_key');
+                            enableReadOnlyBanner();
+                        } else if (!licData) {
+                            fetch(DB_URL + '/licenses/' + devId + '.json', {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    devId: devId,
+                                    phone: 'عميل سابق',
+                                    plan: savedKey.startsWith('FULL') ? 'تفعيل دائم (سابق)' : ('صالح حتى: ' + savedKey.slice(0,4) + '/' + savedKey.slice(4,6) + '/' + savedKey.slice(6,8)),
+                                    key: savedKey,
+                                    status: 'active',
+                                    createdAt: new Date().toLocaleDateString('ar-EG')
+                                })
+                            });
+                        }
+                    }).catch(function() {});
+            }
             return;
         }
+
         // إذا انتهى اشتراك العميل السابق: يفتح التطبيق في وضع القراءة فقط
         if (savedKey && isExpiredValidKey(savedKey)) {
             document.getElementById('licenseOverlay').style.display = 'none';
