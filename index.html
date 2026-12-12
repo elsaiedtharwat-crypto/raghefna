@@ -216,7 +216,7 @@ input[type="number"] {
         <button type="button" class="btn-wa" style="padding:8px 6px; font-size:0.78rem; border-radius:8px; margin:0;" onclick="sendMonthlyReportWA()">تقرير شهري (واتساب)</button>
         <button type="button" onclick="openProtectedDailyInventory()" style="padding:8px 6px; background:#b45309; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">جرد يومي</button>
         <button type="button" onclick="closeAndCarryOverMonth()" style="padding:8px 6px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">إغلاق الشهر وترحيل</button>
-        <button type="button" onclick="archiveOldMonths()" style="padding:8px 6px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">أرشفة الذاكرة</button>
+        <button type="button" id="archiveMemBtn" onclick="archiveOldMonths()" style="padding:8px 6px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">أرشفة الذاكرة (0%)</button>
     </div>
     <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
 </div>
@@ -1234,8 +1234,7 @@ function deleteDirectFreeLog(clientId, logId) {
     saveAll(true);
     render();
 }
-
-  function addPayLog(clientId, btnEl) {
+function addPayLog(clientId, btnEl) {
     const trigger = btnEl || (typeof event !== 'undefined' ? event.target : null);
     const cardScope = trigger && trigger.closest ? trigger.closest('.person-card, #fullScreenCardOverlay') : null;
     const scope = cardScope || document;
@@ -1254,6 +1253,12 @@ function deleteDirectFreeLog(clientId, logId) {
         amount: amt
     });
 
+    const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+    const cName = clientObj ? clientObj.name : 'عميل خبز';
+    if (typeof logDailyCash === 'function') {
+        logDailyCash('خبز', clientId, cName, amt, 'سداد خبز');
+    }
+
     if (inp) inp.value = '';
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
@@ -1262,7 +1267,8 @@ function deleteDirectFreeLog(clientId, logId) {
     saveAll(true);
     render();
 }
-  function payFullMonth(clientId, bal) {
+
+function payFullMonth(clientId, bal) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
     const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
@@ -1289,6 +1295,11 @@ function deleteDirectFreeLog(clientId, logId) {
         amount: amt
     });
 
+    const cName = clientObj ? clientObj.name : 'عميل خبز';
+    if (typeof logDailyCash === 'function') {
+        logDailyCash('خبز', clientId, cName, amt, 'سداد كامل خبز');
+    }
+
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
     window.focusedClientId = clientId;
@@ -1312,8 +1323,18 @@ function editPayLogDate(clientId, logId, newDate) {
 
 function deletePayLog(clientId, logId) {
     const rec = getRecord(activeTab, clientId, getMonthKey());
+    const targetLog = rec.paymentLogs.find(function(x) { return String(x.id) === String(logId); });
+    const deletedAmt = targetLog ? (parseFloat(targetLog.amount) || 0) : 0;
+
     rec.paymentLogs = rec.paymentLogs.filter(function(x) { return String(x.id) !== String(logId); });
     markDeleted(logId);
+
+    if (deletedAmt > 0 && typeof logDailyCash === 'function') {
+        const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+        const cName = clientObj ? clientObj.name : 'عميل خبز';
+        logDailyCash('خبز', clientId, cName, -deletedAmt, 'إلغاء سداد خبز');
+    }
+
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
     saveAll(true);
@@ -2539,6 +2560,31 @@ function mergeData(local, remote) {
     if (!isLocalNewer && remote.prices) {
         out.prices = remote.prices;
     }
+
+    // دمج سجل التحصيل النقدي اليومي (خبز + دقيق) بين جميع الأجهزة
+    out.dailyCashLog = filterAndMergeLogs(local.dailyCashLog, remote.dailyCashLog);
+
+    // دمج سجلات البيع والشراء الحر ووارد المخزن الشهري
+    ['flourTrades', 'flourInLogs'].forEach(function(prop) {
+        out[prop] = {};
+        const mKeys = new Set([].concat(
+            Object.keys(local[prop] || {}),
+            Object.keys(remote[prop] || {})
+        ));
+        mKeys.forEach(function(m) {
+            out[prop][m] = filterAndMergeLogs(
+                (local[prop] && local[prop][m]) || [],
+                (remote[prop] && remote[prop][m]) || []
+            );
+        });
+    });
+
+    // دمج بيانات الجرد اليومي للمعجن (الطوايل والتالف)
+    out.dailyDough = Object.assign({}, remote.dailyDough || {}, local.dailyDough || {});
+    if (!isLocalNewer && remote.dailyDough) {
+        out.dailyDough = Object.assign({}, local.dailyDough || {}, remote.dailyDough || {});
+    }
+
     return out;
 }
 
@@ -2613,12 +2659,13 @@ function getTodayCashLogs() {
     const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
     return (appData.dailyCashLog || []).filter(function(item) { return item.date === dateVal; });
 }
-
 function deleteDailyCashLog(logId) {
     if (!confirm('هل تريد حذف هذا السجل من تحصيل اليوم؟')) return;
     appData.dailyCashLog = (appData.dailyCashLog || []).filter(function(x) { return x.id !== logId; });
-    saveAll();
+    if (typeof markDeleted === 'function') markDeleted(logId);
+    saveAll(true);
 }
+
 // --- 1. تسريع البحث مع آلاف العملاء (Debounce) ---
 let searchDebounceTimer = null;
 function debouncedSearch() {
@@ -3790,8 +3837,7 @@ bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style=
         m.style.zIndex = '99999';
     });
 }
-
-  // === دالة فحص مساحة الذاكرة وأرشفة السجلات الأقدم من 6 شهور ===
+// === دالة فحص مساحة الذاكرة وأرشفة السجلات الأقدم من 6 شهور ===
 function getStorageUsagePercent() {
     let totalBytes = 0;
     for (let k in localStorage) {
@@ -3800,8 +3846,22 @@ function getStorageUsagePercent() {
         }
     }
     const maxBytes = 5 * 1024 * 1024; // 5MB
-    return Math.min(100, Math.round((totalBytes / maxBytes) * 100));
+    const pct = Math.min(100, Math.round((totalBytes / maxBytes) * 100));
+
+    const btn = document.getElementById('archiveMemBtn');
+    if (btn) {
+        btn.innerText = 'أرشفة الذاكرة (' + pct + '%)';
+        if (pct >= 80) {
+            btn.style.background = '#dc2626'; // أحمر للتحذير عند امتلاء الذاكرة
+        } else if (pct >= 50) {
+            btn.style.background = '#d97706'; // برتقالي للتنبيه المتوسط
+        } else {
+            btn.style.background = '#475569'; // اللون الرمادي الطبيعي
+        }
+    }
+    return pct;
 }
+window.addEventListener('load', function() { setTimeout(getStorageUsagePercent, 300); });
 
 function archiveOldMonths() {
     const usage = getStorageUsagePercent();
@@ -3823,11 +3883,11 @@ function archiveOldMonths() {
     const cutoffYm = cutY + '-' + String(cutM).padStart(2, '0');
 
     let deletedCount = 0;
-    // حذف سجلات التحصيل النقدي الأقدم من 60 يوماً لتخفيف الذاكرة
+    // حذف سجلات التحصيل النقدي الأقدم من 6 شهور (180 يوماً) لتخفيف الذاكرة
     if (appData.dailyCashLog && Array.isArray(appData.dailyCashLog)) {
-        const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const sixMonthsAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
         appData.dailyCashLog = appData.dailyCashLog.filter(function(item) {
-            return (item.date || '') >= sixtyDaysAgo;
+            return (item.date || '') >= sixMonthsAgo;
         });
     }
 
