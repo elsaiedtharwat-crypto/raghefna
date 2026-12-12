@@ -4211,8 +4211,8 @@ function archiveOldMonths() {
     });
 }
 
-  function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
-    if (isConvertingFlour) return;
+function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
+    if (window.isConvertingFlour) return;
 
     const inputEl = document.getElementById('conv_kg_' + breadClientId);
     const kg = Number(parseFloat(inputEl && inputEl.value).toFixed(2));
@@ -4231,11 +4231,11 @@ function archiveOldMonths() {
         return;
     }
 
-    isConvertingFlour = true;
+    window.isConvertingFlour = true;
     try {
         const ym = getMonthKey();
         const now = Date.now();
-        const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : 'daily';
+        const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab;
 
         const fRec = getRecord('flour', flourClientId, ym);
         fRec.flourConvertedToBread = Number(((parseFloat(fRec.flourConvertedToBread) || 0) + kg).toFixed(2));
@@ -4243,8 +4243,10 @@ function archiveOldMonths() {
 
         const bRec = getRecord(breadTab, breadClientId, ym);
         bRec.convertedFromFlourLoaves = Math.round((parseFloat(bRec.convertedFromFlourLoaves) || 0) + loavesToAdd);
+        bRec.prevCarry = Math.round((parseFloat(bRec.prevCarry) || 0) + loavesToAdd);
 
         const workDate = document.getElementById('workDate') ? document.getElementById('workDate').value : todayStr;
+        if (!Array.isArray(bRec.logs)) bRec.logs = [];
         bRec.logs.unshift({
             id: makeUid('f2b'),
             type: 'flour_to_bread',
@@ -4262,46 +4264,52 @@ function archiveOldMonths() {
         appData.updatedAt = now;
         saveAll(true);
         render();
+        alert('✅ تم تحويل ' + kg + ' كجم إلى ' + loavesToAdd + ' رغيف بنجاح!');
     } finally {
-        isConvertingFlour = false;
+        window.isConvertingFlour = false;
     }
 }
-
 function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, currentShownCarry) {
-    const kgStr = prompt('كم كيلو دقيق تريد إرجاعه من خانه (تم صرفه خبز)؟ (المحول حالياً: ' + currentFlourConv + ' كجم)', currentFlourConv);
+    const kgStr = prompt('كم كيلو دقيق تريد إرجاعه من خانة (تم صرفه خبز)؟ (المحول حالياً: ' + currentFlourConv + ' كجم)', currentFlourConv);
     if (kgStr === null) return;
-    const kg = parseFloat(kgStr);
-    if (isNaN(kg) || kg <= 0 || kg > currentFlourConv) {
+    const kg = Number(parseFloat(kgStr).toFixed(2));
+    if (!Number.isFinite(kg) || kg <= 0 || kg > currentFlourConv) {
         alert('⚠️ يرجى إدخال كمية صحيحة لا تتجاوز المحول (' + currentFlourConv + ' كجم).');
         return;
     }
 
-    const loavesToDeduct = kg * 15;
+    const rate = typeof LOAVES_PER_KG !== 'undefined' ? LOAVES_PER_KG : 15;
+    const loavesToDeduct = Math.round(kg * rate);
     const subtractBread = confirm('هل تريد أيضاً خصم ما يعادلها (' + loavesToDeduct + ' رغيف) من رصيد الخبز؟\n\n- اضغط "موافق" لإرجاع الدقيق وخصم الخبز معاً.\n- اضغط "إلغاء" لإرجاع الدقيق فقط.');
 
     const ym = getMonthKey();
+    const now = Date.now();
+    const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab;
 
     // 1. خصم الكمية من خانة (تم صرفه خبز)
     const fRec = getRecord('flour', flourClientId, ym);
     fRec.flourConvertedToBread = Math.max(0, Number(((parseFloat(fRec.flourConvertedToBread) || 0) - kg).toFixed(2)));
-    fRec.updatedAt = Date.now();
+    fRec.updatedAt = now;
 
     // 2. خصم الأرغفة من الخبز وتنظيف السجلات
-    const bRec = getRecord(activeTab, breadClientId, ym);
-if (subtractBread) {
-  bRec.convertedFromFlourLoaves = Math.round(
-    (parseFloat(fRec.flourConvertedToBread) || 0) * LOAVES_PER_KG
-  );
-  bRec.updatedAt = Date.now();
+    const bRec = getRecord(breadTab, breadClientId, ym);
+    if (subtractBread) {
+        bRec.convertedFromFlourLoaves = Math.max(0, Math.round((parseFloat(fRec.flourConvertedToBread) || 0) * rate));
+        bRec.prevCarry = Math.round((parseFloat(bRec.prevCarry) || 0) - loavesToDeduct);
     }
     if (Array.isArray(bRec.logs)) {
-        bRec.logs = bRec.logs.filter(function(l) { return !String(l.id).startsWith('conv_'); });
+        bRec.logs = bRec.logs.filter(function(l) {
+            return !String(l.id).startsWith('conv_') && !String(l.id).startsWith('f2b');
+        });
     }
-    bRec.updatedAt = Date.now();
+    bRec.updatedAt = now;
+    appData.updatedAt = now;
 
     saveAll(true);
     render();
+    alert('✅ تم التراجع وإرجاع ' + kg + ' كجم بنجاح!');
 }
+
 function openProtectedDailyInventory() {
     const box = document.getElementById('doughReportBox');
     if (!box) return;
