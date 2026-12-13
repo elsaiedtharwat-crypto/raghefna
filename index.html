@@ -13,6 +13,20 @@
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#78350f">
     <style>
+    @media (min-width: 768px) {
+    html {
+      background-color: #e8e2dc;
+    }
+    body {
+      max-width: 550px;
+      margin: 20px auto;
+      min-height: calc(100vh - 40px);
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+      overflow-x: hidden;
+    }
+  }
+    
   html, body {
     overscroll-behavior-y: none !important;
 }
