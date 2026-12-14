@@ -2671,8 +2671,15 @@ function mergeData(local, remote) {
     // ✅ دمج ذكي لنظام الدفع الشهري: يعتمد الأحدث زمنياً ولا يسمح للقديم بالكتابة فوق الجديد
     const localPM = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), local.payModes || {});
     const remotePM = remote.payModes || {};
-    out.payModes = isLocalNewer ? Object.assign({}, remotePM, localPM) : Object.assign({}, localPM, remotePM);
-    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(out.payModes));
+    const mergedPM = Object.assign({}, remotePM, localPM);
+    Object.keys(remotePM).forEach(function(k) {
+        if (remotePM[k] === 'monthly' && !localPM[k]) mergedPM[k] = 'monthly';
+    });
+    Object.keys(localPM).forEach(function(k) {
+        if (localPM[k] === 'monthly' && !remotePM[k]) mergedPM[k] = 'monthly';
+    });
+    out.payModes = mergedPM;
+    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(mergedPM));
 
     return out;
 }
@@ -2908,7 +2915,9 @@ if (document.getElementById('pFlourQuota')) document.getElementById('pFlourQuota
         roomCode = code;
         localStorage.setItem(ROOM_KEY, roomCode);
         closeModal('syncModal');
+        isSyncing = false;
         await pullCloud();
+        isSyncing = false;
         await saveAll(true);
     }
 
