@@ -808,7 +808,7 @@ const rawMembers = parseFloat(document.getElementById('newMembers').value) || 1;
 const members = activeTab === 'flour' ? (rawMembers * unitFlour) : rawMembers;
 if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
 appData.clients[activeTab].push({
-    id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+ id: 'c_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6) + '_' + (window._idSeq = (window._idSeq || 0) + 1),
     name: name,
     type: type,
     phone: phone,
@@ -2819,60 +2819,60 @@ function renderPinnedBar() {
     }).join('');
 }
 
-    async function saveAll(forceOverwrite) {
-        appData.updatedAt = Date.now();
-        localStorage.setItem(DB_KEY, JSON.stringify(appData));
-      saveDailySnapshot();
+async function saveAll(forceOverwrite) {
+    appData.updatedAt = Date.now();
+    localStorage.setItem(DB_KEY, JSON.stringify(appData));
+    if (typeof saveDailySnapshot === 'function') saveDailySnapshot();
 
-        render();
-        if (!roomCode) return;
+    render();
+    if (!roomCode) return;
 
-        // طابور منع تداخل الطلبات عند النقر السريع
-        if (isSyncing) {
-            pendingPush = true;
-            if (forceOverwrite) pendingForce = true;
-            return;
+    if (isSyncing) {
+        pendingPush = true;
+        if (forceOverwrite) pendingForce = true;
+        return;
+    }
+
+    isSyncing = true;
+    const btn = document.getElementById('syncBtn');
+    const txt = document.getElementById('syncText');
+    if (txt) txt.innerText = '⏳ مزامنة...';
+
+    try {
+        // 1. دائماً نجلب أحدث نسخة من السيرفر أولاً قبل الرفع (إلا إذا كان استيراد نسخة احتياطية كاملة)
+        const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
+        if (res.ok) {
+            const remote = await res.json();
+            if (remote && !forceOverwrite) {
+                appData = mergeData(appData, remote);
+                localStorage.setItem(DB_KEY, JSON.stringify(appData));
+                render();
+            }
         }
 
-        isSyncing = true;
-        const btn = document.getElementById('syncBtn');
-        const txt = document.getElementById('syncText');
-        if (txt) txt.innerText = '⏳ مزامنة...';
+        // 2. استخدام PATCH بدلاً من PUT لتحديث الحقول دون تدمير العقد الفرعية
+        const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(appData)
+        });
+        if (!putRes.ok) throw new Error('Sync Failed');
 
-        try {
-            if (!forceOverwrite) {
-                const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
-                if (res.ok) {
-                    const remote = await res.json();
-                    if (remote) {
-                        appData = mergeData(appData, remote);
-                        localStorage.setItem(DB_KEY, JSON.stringify(appData));
-                        render();
-                    }
-                }
-            }
-            const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(appData)
-            });
-            if (!putRes.ok) throw new Error('Sync Failed');
-
-            if (txt) txt.innerText = '🟢 ' + roomCode;
-            if (btn) btn.className = 'top-btn sync-online';
-        } catch (e) {
-            if (txt) txt.innerText = '🟠 محفوظ محلياً';
-            if (btn) btn.className = 'top-btn sync-offline';
-        } finally {
-            isSyncing = false;
-            if (pendingPush) {
-                const nextForce = pendingForce;
-                pendingPush = false;
-                pendingForce = false;
-                saveAll(nextForce);
-            }
+        if (txt) txt.innerText = '🟢 ' + roomCode;
+        if (btn) btn.className = 'top-btn sync-online';
+    } catch (e) {
+        if (txt) txt.innerText = '🟠 محفوظ محلياً';
+        if (btn) btn.className = 'top-btn sync-offline';
+    } finally {
+        isSyncing = false;
+        if (pendingPush) {
+            const nextForce = pendingForce;
+            pendingPush = false;
+            pendingForce = false;
+            saveAll(nextForce);
         }
     }
+}
 
     async function pullCloud() {
         if (!roomCode || isSyncing) return;
@@ -4944,7 +4944,7 @@ window.importBulkClients = function() {
         if (name) {
             if (type === 'flour_only' || activeTab === 'flour') {
                 appData.clients.flour.push({
-                    id: 'fl_' + (now + idx),
+                  id: 'fl_' + now + '_' + idx + '_' + Math.random().toString(36).substr(2, 5),
                     name: name,
                     members: members,
                     phone: phone,
@@ -4953,7 +4953,7 @@ window.importBulkClients = function() {
             } else {
                 const clientType = (type === 'both') ? 'support' : type;
                 appData.clients[activeTab].push({
-                    id: 'c_' + (now + idx),
+                  id: 'c_' + now + '_' + idx + '_' + Math.random().toString(36).substr(2, 5),
                     name: name,
                     type: clientType,
                     members: clientType === 'support' ? Math.round(members) : 0,
