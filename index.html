@@ -2185,11 +2185,20 @@ let cntSup = 0, cntFre = 0, cntUnserved = 0, cntServed = 0, cntPaid = 0, cntUnpa
           const localPayMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
 if (!appData.payModes) appData.payModes = {};
 const payModesMap = Object.assign({}, localPayMap, appData.payModes);
+
+if (Object.keys(payModesMap).length > Object.keys(localPayMap).length) {
+    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(payModesMap));
+} else if (Object.keys(localPayMap).length > Object.keys(appData.payModes).length) {
+    appData.payModes = payModesMap;
+    if (typeof saveAll === 'function' && !window._pmSyncedOnce) {
+        window._pmSyncedOnce = true;
+        setTimeout(() => saveAll(true), 1000);
+    }
+}
+
 const cPayMode = payModesMap[c.name.trim()] || 'daily';
 if (cPayMode === 'monthly') cntMonthly++;
 if (cPayMode === 'daily') cntDaily++;
-if (currentFilter === 'monthly' && cPayMode !== 'monthly') return;
-if (currentFilter === 'daily' && cPayMode !== 'daily') return;
 dayTot += (todayAmt + todayDirectFree);
 if (c.type === 'support') {
     cntSup++;
@@ -2218,11 +2227,13 @@ totDispensed += (f.dispensed + (f.directFreeLoaves || 0));
 
             if (!c.name.toLowerCase().includes(search)) return;
             // استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
-            if (!isCardOpen) {
-                if (currentFilter === 'unserved' && servedToday) return;
-                if (currentFilter === 'support' && c.type !== 'support') return;
-                if (currentFilter === 'free' && c.type !== 'free') return;
-            }
+if (!isCardOpen) {
+    if (currentFilter === 'unserved' && servedToday) return;
+    if (currentFilter === 'support' && c.type !== 'support') return;
+    if (currentFilter === 'free' && c.type !== 'free') return;
+    if (currentFilter === 'monthly' && cPayMode !== 'monthly') return;
+    if (currentFilter === 'daily' && cPayMode !== 'daily') return;
+}
 
             shown++;     window.renderLimit = window.renderLimit || 60;
      if (shown > window.renderLimit) return;
