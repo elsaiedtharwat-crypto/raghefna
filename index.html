@@ -2710,6 +2710,7 @@ function saveDailySnapshot() {
 }
 function exportDailyBackup() {
   const today = getTodayIso();
+  appData.payModes = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
   const blob = new Blob([JSON.stringify(appData, null, 2)], {
     type: 'application/json',
   });
@@ -3097,6 +3098,7 @@ if (!doMerge) {
   if (!appData.clients) appData.clients = {};
   if (!appData.clients.flour) appData.clients.flour = [];
   appData.updatedAt = Date.now();
+  if (appData.payModes) localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(appData.payModes));
   saveAll(true);
   render();
   alert('تم استبدال البيانات بالكامل');
@@ -3152,6 +3154,7 @@ if (!doMerge) {
 
                 curRec.updatedAt = Math.max(curRec.updatedAt || 0, incRec.updatedAt || 0);
             });
+if (appData.payModes) localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(appData.payModes));
 
             saveAll(true);
             render();
