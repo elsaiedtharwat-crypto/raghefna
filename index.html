@@ -2510,6 +2510,8 @@ statsEl.innerHTML =
             '<div style="width:' + (dayReqSup > 0 ? Math.min(100, Math.round((daySup / dayReqSup) * 100)) : 0) + '%; height:100%; background:#d97706; transition:width 0.3s;"></div>' +
         '</div>' +
     '</div>';
+const fpEl = document.getElementById('filterPills');
+const savedScroll = fpEl ? fpEl.scrollLeft : 0;
 
            document.getElementById('filterPills').innerHTML =
          '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
@@ -2523,7 +2525,8 @@ statsEl.innerHTML =
          '<div class="pill ' + (currentFilter === 'free' ? 'active' : '') + '" onclick="setFilter(\'free\')">حر (' + cntFre + ')</div>' +
          '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>' +
          '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
-     
+     if (fpEl) fpEl.scrollLeft = savedScroll;
+
         applyFullScreenCardMode();
 const eodBtn = document.getElementById('eodBackupBtn');
 if (eodBtn) eodBtn.style.display = needsEndOfDayBackup(21) ? 'block' : 'none';
