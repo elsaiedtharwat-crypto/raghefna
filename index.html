@@ -3109,6 +3109,12 @@ if (!doMerge) {
   alert('تم استبدال البيانات بالكامل');
   return;
 }
+if (parsed.payModes) {
+    const curPM = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+    const mergedPM = Object.assign({}, parsed.payModes, curPM);
+    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(mergedPM));
+    appData.payModes = mergedPM;
+}
 
           // 1) دمج العملاء دون تكرار (بالـ id) وتوحيد pauseHistory
             Object.keys(parsed.clients || {}).forEach(function (tab) {
