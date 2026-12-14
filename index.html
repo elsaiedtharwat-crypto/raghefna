@@ -342,6 +342,27 @@ details.accordion summary {
     </div>
     <button class="btn-add" onclick="addClient()" style="margin-top:6px; padding:6px; font-size:0.82rem; height:34px; width:100%;">✓ حفظ الاسم</button>
   </div>
+ <div style="margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:8px;">
+    <button type="button" onclick="var b=document.getElementById('bulkBoxWrap'); b.style.display=b.style.display==='none'?'block':'none';" style="width:100%; background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; padding:6px 10px; border-radius:6px; font-size:0.78rem; font-weight:bold; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
+        <span>📥 استيراد عملاء من Excel / نص دفعة واحدة</span>
+        <span>▼</span>
+    </button>
+    <div id="bulkBoxWrap" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px; margin-top:6px;">
+        <div style="font-size:0.7rem; color:#475569; margin-bottom:5px; line-height:1.4;">
+            الصق من Excel (الاسم والأفراد) أو كل عميل في سطر: <b>أحمد محمد 5</b>
+        </div>
+        <div style="display:flex; gap:5px; margin-bottom:5px;">
+     <select id="bulkImportType" style="flex:1; padding:5px; border-radius:5px; border:1px solid #cbd5e1; font-size:0.75rem;">
+    <option value="support">دعم (5 يومي)</option>
+    <option value="both">🥖 + 🌾 خبز + دقيق معاً</option>
+    <option value="free">حر (نقدي)</option>
+    <option value="flour_only">🌾 دقيق فقط (كيلو شهري)</option>
+</select>
+            <button type="button" onclick="importBulkClients()" style="background:#0284c7; color:#fff; border:none; padding:5px 10px; border-radius:5px; font-size:0.75rem; font-weight:bold; cursor:pointer;">🚀 إضافة ورفع</button>
+        </div>
+        <textarea id="bulkClientsText" rows="3" placeholder="محمد علي 4&#10;محمود حسن 6" style="width:100%; padding:6px; border-radius:5px; border:1px solid #cbd5e1; font-family:inherit; font-size:0.75rem; box-sizing:border-box;"></textarea>
+    </div>
+</div>
 </div>
 
 <div class="card" style="padding:8px;">
@@ -4845,6 +4866,93 @@ window.addEventListener('popstate', function () {
         saveMode(name, m);
         if (typeof render === 'function') render();
     };
+window.importBulkClients = function() {
+    const raw = document.getElementById('bulkClientsText').value.trim();
+    const type = document.getElementById('bulkImportType').value;
+    if (!raw) return alert('الرجاء لصق قائمة الأسماء أولاً');
+
+    const lines = raw.split(/\r?\n/);
+    if (!appData.clients) appData.clients = {};
+    if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
+    if (!appData.clients.flour) appData.clients.flour = [];
+
+    const toEnDigits = (str) => str.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const defFlourQuota = (appData.prices && parseFloat(appData.prices.flourQuota)) || 10;
+
+    let addedCount = 0;
+    const now = Date.now();
+
+    lines.forEach(function(line, idx) {
+        let cleanLine = toEnDigits(line.trim());
+        if (!cleanLine) return;
+
+        let phone = '';
+        const phoneMatch = cleanLine.match(/\b(01[0125]\d{8})\b/);
+        if (phoneMatch) {
+            phone = phoneMatch[1];
+            cleanLine = cleanLine.replace(phoneMatch[0], '').trim();
+        }
+
+        let name = cleanLine;
+        let members = 1;
+        let flourKg = defFlourQuota;
+
+        const cols = cleanLine.split(/\t|\||,|\s-\s/);
+        if (cols.length >= 2) {
+            name = cols[0].trim();
+            members = parseFloat(cols[1].trim()) || 1;
+            if (cols[2]) flourKg = parseFloat(cols[2].trim()) || defFlourQuota;
+        } else {
+            const match = cleanLine.match(/^(.*?)[\s\-\:]+(\d+(\.\d+)?)$/);
+            if (match && match[1].trim()) {
+                name = match[1].trim();
+                members = parseFloat(match[2]) || 1;
+            }
+        }
+
+        if (name) {
+            if (type === 'flour_only' || activeTab === 'flour') {
+                appData.clients.flour.push({
+                    id: 'fl_' + (now + idx),
+                    name: name,
+                    members: members,
+                    phone: phone,
+                    updatedAt: now + idx
+                });
+            } else {
+                const clientType = (type === 'both') ? 'support' : type;
+                appData.clients[activeTab].push({
+                    id: 'c_' + (now + idx),
+                    name: name,
+                    type: clientType,
+                    members: clientType === 'support' ? Math.round(members) : 0,
+                    phone: phone,
+                    updatedAt: now + idx
+                });
+
+                if (type === 'both') {
+                    appData.clients.flour.push({
+                        id: 'fl_' + (now + idx),
+                        name: name,
+                        members: flourKg,
+                        phone: phone,
+                        updatedAt: now + idx
+                    });
+                }
+            }
+            addedCount++;
+        }
+    });
+
+    if (addedCount > 0) {
+        document.getElementById('bulkClientsText').value = '';
+        saveAll(true);
+        render();
+        alert('✅ تم إضافة ' + addedCount + ' عميل بنجاح ورفعهم للسحابة!');
+    } else {
+        alert('لم يتم العثور على أسماء صالحة');
+    }
+};
 
     function runPM() {
         const modes = loadModes();
