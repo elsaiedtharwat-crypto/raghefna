@@ -2623,16 +2623,17 @@ function mergeData(local, remote) {
         if (!lr || !rr) {
             const single = JSON.parse(JSON.stringify(lr || rr));
             single.logs = filterAndMergeLogs(single.logs, []);
+            single.freeLogs = filterAndMergeLogs(single.freeLogs, []);
             single.paymentLogs = filterAndMergeLogs(single.paymentLogs, []);
             single.refundLogs = filterAndMergeLogs(single.refundLogs, []);
             out.records[k] = single;
             return;
         }
 
-        // ✅ الاعتماد على توقيت السجل نفسه (rr.updatedAt vs lr.updatedAt) بدون شرط isLocalNewer
         const useRemote = (rr.updatedAt || 0) > (lr.updatedAt || 0);
         const mergedRec = JSON.parse(JSON.stringify(useRemote ? rr : lr));
         mergedRec.logs = filterAndMergeLogs(lr.logs, rr.logs);
+        mergedRec.freeLogs = filterAndMergeLogs(lr.freeLogs, rr.freeLogs); // ✅ إصلاح اختفاء مبيعات الحر المباشر
         mergedRec.paymentLogs = filterAndMergeLogs(lr.paymentLogs, rr.paymentLogs);
         mergedRec.refundLogs = filterAndMergeLogs(lr.refundLogs, rr.refundLogs);
         mergedRec.updatedAt = Math.max(lr.updatedAt || 0, rr.updatedAt || 0);
@@ -2666,9 +2667,11 @@ function mergeData(local, remote) {
     if (!isLocalNewer && remote.dailyDough) {
         out.dailyDough = Object.assign({}, local.dailyDough || {}, remote.dailyDough || {});
     }
+
+    // ✅ دمج ذكي لنظام الدفع الشهري: يعتمد الأحدث زمنياً ولا يسمح للقديم بالكتابة فوق الجديد
     const localPM = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), local.payModes || {});
     const remotePM = remote.payModes || {};
-    out.payModes = Object.assign({}, remotePM, localPM);
+    out.payModes = isLocalNewer ? Object.assign({}, remotePM, localPM) : Object.assign({}, localPM, remotePM);
     localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(out.payModes));
 
     return out;
