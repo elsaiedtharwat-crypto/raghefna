@@ -2161,7 +2161,9 @@ let cntSup = 0, cntFre = 0, cntUnserved = 0, cntServed = 0, cntPaid = 0, cntUnpa
             const servedToday = rec.logs.some(function(l) { return l.date === dateVal; });
             const todayAmt = rec.logs.filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
           const todayDirectFree = (rec.freeLogs || []).filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-const payModesMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+          const localPayMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+if (!appData.payModes) appData.payModes = {};
+const payModesMap = Object.assign({}, localPayMap, appData.payModes);
 const cPayMode = payModesMap[c.name.trim()] || 'daily';
 if (cPayMode === 'monthly') cntMonthly++;
 if (cPayMode === 'daily') cntDaily++;
@@ -2556,8 +2558,13 @@ function mergeData(local, remote) {
             if (!delSet.has(String(c.id))) {
                 if (!map[c.id]) {
                     map[c.id] = c;
-                } else if (!isLocalNewer) {
-                    map[c.id] = Object.assign({}, map[c.id], c);
+                } else {
+                    // ✅ مقارنة توقيت هذا العميل تحديداً وليس توقيت التطبيق العام
+                    const localTime = map[c.id].updatedAt || 0;
+                    const remoteTime = c.updatedAt || 0;
+                    if (remoteTime > localTime) {
+                        map[c.id] = Object.assign({}, map[c.id], c);
+                    }
                 }
             }
         });
@@ -2569,7 +2576,10 @@ function mergeData(local, remote) {
     allKeys.forEach(function(k) {
         let isDeletedClient = false;
         delSet.forEach(function(delId) {
-            if (k.indexOf('_' + delId + '_') !== -1) isDeletedClient = true;
+            // ✅ مطابقة المعرّف سواء كان في وسط المفتاح أو نهايته
+            if (k.indexOf('_' + delId + '_') !== -1 || k.endsWith('_' + delId)) {
+                isDeletedClient = true;
+            }
         });
         if (isDeletedClient) return;
 
@@ -2584,7 +2594,8 @@ function mergeData(local, remote) {
             return;
         }
 
-        const useRemote = (rr.updatedAt || 0) > (lr.updatedAt || 0) && !isLocalNewer;
+        // ✅ الاعتماد على توقيت السجل نفسه (rr.updatedAt vs lr.updatedAt) بدون شرط isLocalNewer
+        const useRemote = (rr.updatedAt || 0) > (lr.updatedAt || 0);
         const mergedRec = JSON.parse(JSON.stringify(useRemote ? rr : lr));
         mergedRec.logs = filterAndMergeLogs(lr.logs, rr.logs);
         mergedRec.paymentLogs = filterAndMergeLogs(lr.paymentLogs, rr.paymentLogs);
@@ -2620,6 +2631,10 @@ function mergeData(local, remote) {
     if (!isLocalNewer && remote.dailyDough) {
         out.dailyDough = Object.assign({}, local.dailyDough || {}, remote.dailyDough || {});
     }
+    const localPM = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), local.payModes || {});
+    const remotePM = remote.payModes || {};
+    out.payModes = Object.assign({}, remotePM, localPM);
+    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(out.payModes));
 
     return out;
 }
@@ -3153,9 +3168,10 @@ document.getElementById('pFree').value = (appData.prices.free !== undefined && a
 function updateClientInfo(tab, clientId, field, newVal) {
     const list = appData.clients[tab] || [];
     const c = list.find(function(x) { return x.id === clientId; });
-    if (c && newVal.trim() !== '') {
+      if (c && newVal.trim() !== '') {
         c[field] = newVal.trim();
-        saveAll();
+        c.updatedAt = Date.now();
+        saveAll(true);
     }
 }
 
@@ -4799,8 +4815,22 @@ window.addEventListener('popstate', function () {
 (function(){
     const KEY = 'bakery_pay_modes_v2';
     const LABELS = {daily:'يومي', monthly:'شهري', partial:'جزئي'};
-    const loadModes = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) { return {}; } };
-    const saveMode = (name, m) => { const d = loadModes(); d[name] = m; localStorage.setItem(KEY, JSON.stringify(d)); };
+    const loadModes = () => {
+        try {
+            const loc = JSON.parse(localStorage.getItem(KEY) || '{}');
+            const cld = (typeof appData !== 'undefined' && appData.payModes) ? appData.payModes : {};
+            return Object.assign({}, loc, cld);
+        } catch(e) { return {}; }
+    };
+    const saveMode = (name, m) => {
+        const d = loadModes();
+        d[name] = m;
+        localStorage.setItem(KEY, JSON.stringify(d));
+        if (typeof appData !== 'undefined') {
+            appData.payModes = d;
+            if (typeof saveAll === 'function') saveAll(true);
+        }
+    };
 
     function getCardClientName(el) {
         const card = el.closest('.person-card, .card');
