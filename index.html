@@ -2192,7 +2192,7 @@ if (Object.keys(payModesMap).length > Object.keys(localPayMap).length) {
     appData.payModes = payModesMap;
     if (typeof saveAll === 'function' && !window._pmSyncedOnce) {
         window._pmSyncedOnce = true;
-        setTimeout(() => saveAll(true), 1000);
+      setTimeout(() => saveAll(false), 1000);
     }
 }
 
@@ -2820,6 +2820,7 @@ function renderPinnedBar() {
 }
 
 async function saveAll(forceOverwrite) {
+    appData.payModes = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
     appData.updatedAt = Date.now();
     localStorage.setItem(DB_KEY, JSON.stringify(appData));
     if (typeof saveDailySnapshot === 'function') saveDailySnapshot();
@@ -2839,18 +2840,19 @@ async function saveAll(forceOverwrite) {
     if (txt) txt.innerText = '⏳ مزامنة...';
 
     try {
-        // 1. دائماً نجلب أحدث نسخة من السيرفر أولاً قبل الرفع (إلا إذا كان استيراد نسخة احتياطية كاملة)
         const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
         if (res.ok) {
             const remote = await res.json();
             if (remote && !forceOverwrite) {
                 appData = mergeData(appData, remote);
                 localStorage.setItem(DB_KEY, JSON.stringify(appData));
+                if (appData.payModes) {
+                    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(appData.payModes));
+                }
                 render();
             }
         }
 
-        // 2. استخدام PATCH بدلاً من PUT لتحديث الحقول دون تدمير العقد الفرعية
         const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
@@ -2874,36 +2876,39 @@ async function saveAll(forceOverwrite) {
     }
 }
 
-    async function pullCloud() {
-        if (!roomCode || isSyncing) return;
-        isSyncing = true;
-        try {
-            const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
-            if (!res.ok) throw new Error();
-            const remote = await res.json();
-            if (remote) {
-                const merged = mergeData(appData, remote);
-                if (JSON.stringify(merged) !== JSON.stringify(appData)) {
-                    appData = merged;
-                    localStorage.setItem(DB_KEY, JSON.stringify(appData));
-document.getElementById('pSupport').value = (appData.prices.support !== undefined && appData.prices.support !== '') ? appData.prices.support : 0.20;
-document.getElementById('pFree').value = (appData.prices.free !== undefined && appData.prices.free !== '') ? appData.prices.free : 1.25;
-                  document.getElementById('pFlour').value = appData.prices.flour || 2.5;
-                  if (document.getElementById('pBreadQuota')) document.getElementById('pBreadQuota').value = appData.prices.breadQuota || 150;
-if (document.getElementById('pFlourQuota')) document.getElementById('pFlourQuota').value = appData.prices.flourQuota || 10;
-
-                    render();
+async function pullCloud() {
+    if (!roomCode || isSyncing) return;
+    isSyncing = true;
+    try {
+        const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
+        if (!res.ok) throw new Error();
+        const remote = await res.json();
+        if (remote) {
+            const merged = mergeData(appData, remote);
+            if (JSON.stringify(merged) !== JSON.stringify(appData)) {
+                appData = merged;
+                localStorage.setItem(DB_KEY, JSON.stringify(appData));
+                if (appData.payModes) {
+                    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(appData.payModes));
                 }
+                document.getElementById('pSupport').value = (appData.prices.support !== undefined && appData.prices.support !== '') ? appData.prices.support : 0.20;
+                document.getElementById('pFree').value = (appData.prices.free !== undefined && appData.prices.free !== '') ? appData.prices.free : 1.25;
+                document.getElementById('pFlour').value = appData.prices.flour || 2.5;
+                if (document.getElementById('pBreadQuota')) document.getElementById('pBreadQuota').value = appData.prices.breadQuota || 150;
+                if (document.getElementById('pFlourQuota')) document.getElementById('pFlourQuota').value = appData.prices.flourQuota || 10;
+
+                render();
             }
-            document.getElementById('syncText').innerText = '🟢 ' + roomCode;
-            document.getElementById('syncBtn').className = 'top-btn sync-online';
-        } catch (e) {
-            document.getElementById('syncText').innerText = '🟠 غير متصل';
-            document.getElementById('syncBtn').className = 'top-btn sync-offline';
-        } finally {
-            isSyncing = false;
         }
+        document.getElementById('syncText').innerText = '🟢 ' + roomCode;
+        document.getElementById('syncBtn').className = 'top-btn sync-online';
+    } catch (e) {
+        document.getElementById('syncText').innerText = '🟠 غير متصل';
+        document.getElementById('syncBtn').className = 'top-btn sync-offline';
+    } finally {
+        isSyncing = false;
     }
+}
 
     function openSyncModal() {
         document.getElementById('roomCodeInput').value = roomCode;
