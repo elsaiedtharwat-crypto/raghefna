@@ -2818,6 +2818,20 @@ function renderPinnedBar() {
         return '<button type="button" onclick="openPinnedClient(\'' + c.id + '\')" style="background:#fef9c3; color:#854d0e; border:1px solid #fde047; border-radius:20px; padding:4px 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; flex-shrink:0;">⭐ ' + c.name + '</button>';
     }).join('');
 }
+function cleanForFirebase(obj) {
+    if (Array.isArray(obj)) {
+        return obj.map(cleanForFirebase);
+    } else if (obj !== null && typeof obj === 'object') {
+        const cleaned = {};
+        Object.keys(obj).forEach(function(k) {
+            if (!k || k.trim() === '') return; // حذف أي مفتاح فارغ
+            const safeKey = k.replace(/[.#$\[\]\/]/g, '_'); // استبدال الرموز الممنوعة بشرطة سفلية
+            cleaned[safeKey] = cleanForFirebase(obj[k]);
+        });
+        return cleaned;
+    }
+    return obj;
+}
 
 async function saveAll(forceOverwrite) {
     appData.payModes = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
@@ -2840,14 +2854,6 @@ async function saveAll(forceOverwrite) {
     if (txt) txt.innerText = '⏳ مزامنة...';
 
     try {
-        // 1. رفع قائمة الدفع الشهري (payModes) بشكل مستقل ومباشر لضمان وصولها الفوري
-        await fetch(DB_URL + '/rooms/' + roomCode + '/payModes.json', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(appData.payModes)
-        });
-
-        // 2. جلب ودمج باقي البيانات
         const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
         if (res.ok) {
             const remote = await res.json();
@@ -2861,24 +2867,21 @@ async function saveAll(forceOverwrite) {
             }
         }
 
-        // 3. رفع باقي البيانات
+        // تنظيف البيانات من أي مفاتيح تالفة قبل الرفع لـ Firebase
+        const safePayload = cleanForFirebase(appData);
+
         const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(appData)
+            body: JSON.stringify(safePayload)
         });
-              if (!putRes.ok) {
-            const errText = await putRes.text();
-            throw new Error(putRes.status + ' - ' + errText);
-        }
+        if (!putRes.ok) throw new Error('Sync Failed');
 
         if (txt) txt.innerText = '🟢 ' + roomCode;
         if (btn) btn.className = 'top-btn sync-online';
     } catch (e) {
-        alert('سبب فشل المزامنة: ' + e.message);
         if (txt) txt.innerText = '🟠 محفوظ محلياً';
         if (btn) btn.className = 'top-btn sync-offline';
-
     } finally {
         isSyncing = false;
         if (pendingPush) {
@@ -2889,6 +2892,7 @@ async function saveAll(forceOverwrite) {
         }
     }
 }
+
 
 async function pullCloud() {
     if (!roomCode || isSyncing) return;
