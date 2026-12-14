@@ -2878,7 +2878,6 @@ async function saveAll(forceOverwrite) {
         alert('سبب فشل المزامنة: ' + e.message);
         if (txt) txt.innerText = '🟠 محفوظ محلياً';
         if (btn) btn.className = 'top-btn sync-offline';
-    }
 
     } finally {
         isSyncing = false;
