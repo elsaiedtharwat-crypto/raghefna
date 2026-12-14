@@ -2867,13 +2867,19 @@ async function saveAll(forceOverwrite) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(appData)
         });
-        if (!putRes.ok) throw new Error('Sync Failed');
+              if (!putRes.ok) {
+            const errText = await putRes.text();
+            throw new Error(putRes.status + ' - ' + errText);
+        }
 
         if (txt) txt.innerText = '🟢 ' + roomCode;
         if (btn) btn.className = 'top-btn sync-online';
     } catch (e) {
+        alert('سبب فشل المزامنة: ' + e.message);
         if (txt) txt.innerText = '🟠 محفوظ محلياً';
         if (btn) btn.className = 'top-btn sync-offline';
+    }
+
     } finally {
         isSyncing = false;
         if (pendingPush) {
