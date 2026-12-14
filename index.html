@@ -2840,6 +2840,14 @@ async function saveAll(forceOverwrite) {
     if (txt) txt.innerText = '⏳ مزامنة...';
 
     try {
+        // 1. رفع قائمة الدفع الشهري (payModes) بشكل مستقل ومباشر لضمان وصولها الفوري
+        await fetch(DB_URL + '/rooms/' + roomCode + '/payModes.json', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(appData.payModes)
+        });
+
+        // 2. جلب ودمج باقي البيانات
         const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
         if (res.ok) {
             const remote = await res.json();
@@ -2853,8 +2861,9 @@ async function saveAll(forceOverwrite) {
             }
         }
 
+        // 3. رفع باقي البيانات
         const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
-            method: 'PATCH',
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(appData)
         });
