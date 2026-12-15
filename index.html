@@ -5902,6 +5902,95 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         document.addEventListener('DOMContentLoaded', function() { setTimeout(mountAccordionBar, 350); });
     }
 })();
+// =========================================================================
+// وحدة إظهار سجل وتواريخ التسليم والسداد داخل بطاقة الدقيق (معزولة تماماً)
+// =========================================================================
+(function initFlourHistoryDatesModule() {
+    function injectFlourLogsToCards() {
+        if (typeof activeTab === 'undefined' || activeTab !== 'flour') return;
+
+        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+        const clients = (appData.clients && appData.clients.flour) ? appData.clients.flour : [];
+
+        clients.forEach(function(c) {
+            // البحث عن بطاقة العميل المفتوحة في الصفحة
+            const nameInputs = Array.from(document.querySelectorAll('input[type="text"]')).filter(function(inp) {
+                return inp.value && inp.value.trim() === (c.name || '').trim();
+            });
+
+            nameInputs.forEach(function(inp) {
+                const card = inp.closest('.client-card') || inp.parentElement.parentElement;
+                if (!card || card.querySelector('.flour-dates-box')) return;
+
+                const rec = getRecord('flour', c.id, ym);
+                if (!rec) return;
+
+                const events = [];
+                // 1. تواريخ صرف الدقيق
+                (rec.logs || []).forEach(function(l) {
+                    const dName = typeof formatDayName === 'function' ? formatDayName(l.date) : l.date;
+                    events.push({
+                        date: l.date || '',
+                        text: '🌾 تسليم دقيق: <b>' + (l.amount || 0) + ' كجم</b> (' + (l.note || 'صرف') + ')',
+                        dayLabel: dName,
+                        color: '#1e3a8a',
+                        bg: '#eff6ff'
+                    });
+                });
+
+                // 2. تواريخ السداد
+                (rec.paymentLogs || []).forEach(function(p) {
+                    const dName = typeof formatDayName === 'function' ? formatDayName(p.date) : p.date;
+                    events.push({
+                        date: p.date || '',
+                        text: '💰 سداد نقدي: <b>' + (parseFloat(p.amount) || 0).toFixed(2) + ' ج.م</b>',
+                        dayLabel: dName,
+                        color: '#15803d',
+                        bg: '#f0fdf4'
+                    });
+                });
+
+                // 3. تحويل الدقيق إلى خبز
+                if ((parseFloat(rec.convertedFromFlourLoaves) || 0) > 0) {
+                    const kgConv = (parseFloat(rec.convertedFromFlourLoaves) / 15).toFixed(1);
+                    events.push({
+                        date: ym + '-99',
+                        text: '🍞 تحويل لخبز: <b>' + kgConv + ' كجم</b> (' + rec.convertedFromFlourLoaves + ' رغيف)',
+                        dayLabel: 'خلال الشهر',
+                        color: '#b45309',
+                        bg: '#fffbeb'
+                    });
+                }
+
+                const box = document.createElement('div');
+                box.className = 'flour-dates-box';
+                box.style.cssText = 'margin-top:10px; padding:8px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; font-size:0.8rem;';
+
+                if (events.length === 0) {
+                    box.innerHTML = '<div style="color:#64748b; text-align:center;">📅 لا توجد تواريخ تسليم مسجلة في شهر (' + ym + ')</div>';
+                } else {
+                    const rows = events.map(function(ev) {
+                        return '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + ev.bg + '; color:' + ev.color + ';">' +
+                            '<span>' + ev.text + '</span>' +
+                            '<span style="font-weight:bold; font-size:0.75rem;">📅 ' + ev.dayLabel + '</span>' +
+                        '</div>';
+                    }).join('');
+
+                    box.innerHTML =
+                        '<div style="font-weight:bold; color:#0f172a; margin-bottom:6px; display:flex; justify-content:space-between;">' +
+                            '<span>📋 سجل وتواريخ التسليم والسداد (' + ym + '):</span>' +
+                        '</div>' + rows;
+                }
+
+                card.appendChild(box);
+            });
+        });
+    }
+
+    // مراقبة تحديث الشاشة لإظهار السجل تلقائياً عند فتح أي بطاقة دقيق
+    setInterval(injectFlourLogsToCards, 700);
+})();
 
 </script>
 </body>
