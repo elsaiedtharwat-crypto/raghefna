@@ -5048,7 +5048,7 @@ window.importBulkClients = function() {
     window.runPM = runPM;
     setTimeout(runPM, 400);
 })();
-  (function initBulkDailyPaymentModule() {
+ (function initBulkDailyPaymentModule() {
     function createFloatingTrigger() {
         if (document.getElementById('bulkPayFloatBtn')) return;
         const btn = document.createElement('button');
@@ -5060,37 +5060,38 @@ window.importBulkClients = function() {
         document.body.appendChild(btn);
     }
 
-    function getClientTodayDue(client, rec, ym, dateVal) {
-        if (!rec || !Array.isArray(rec.logs)) return 0;
-        const todayLogs = rec.logs.filter(function(l) { return l.date === dateVal; });
-        if (todayLogs.length === 0) return 0;
-
+    function getClientTodayInfo(client, rec, ym, dateVal) {
+        let todayQty = 0;
         let todayCost = 0;
         const pSup = parseFloat(appData.prices.support) || 0.20;
         const pFree = parseFloat(appData.prices.free) || 1.25;
         const pFlour = parseFloat(appData.prices.flour) || 2.50;
 
-        todayLogs.forEach(function(l) {
-            if (l.cost !== undefined && !isNaN(parseFloat(l.cost))) {
-                todayCost += parseFloat(l.cost);
-            } else {
+        if (rec && Array.isArray(rec.logs)) {
+            const todayLogs = rec.logs.filter(function(l) { return l.date === dateVal; });
+            todayLogs.forEach(function(l) {
                 const qty = parseFloat(l.loaves || l.qty || l.count || 0);
-                if (activeTab === 'flour') {
+                todayQty += qty;
+                if (l.cost !== undefined && !isNaN(parseFloat(l.cost))) {
+                    todayCost += parseFloat(l.cost);
+                } else if (activeTab === 'flour') {
                     todayCost += qty * pFlour;
                 } else if (client.type === 'free') {
                     todayCost += qty * pFree;
                 } else {
                     todayCost += qty * pSup;
                 }
-            }
-        });
+            });
+        }
 
+        let totalBal = 0;
         if (typeof calcFinancials === 'function') {
             const fin = calcFinancials(client, rec, ym);
-            if (fin && fin.balance <= 0) return 0;
-            return Math.min(Number(todayCost.toFixed(2)), Number(fin.balance.toFixed(2)));
+            totalBal = fin ? Number(fin.balance.toFixed(2)) : 0;
         }
-        return Number(todayCost.toFixed(2));
+
+        const suggestedAmt = todayCost > 0 ? Number(todayCost.toFixed(2)) : (totalBal > 0 ? totalBal : 0);
+        return { todayQty: todayQty, todayCost: Number(todayCost.toFixed(2)), totalBal: totalBal, suggestedAmt: suggestedAmt };
     }
 
     function openBulkPayModal() {
@@ -5100,47 +5101,58 @@ window.importBulkClients = function() {
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
         const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
         const clients = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
-
-        const eligible = [];
-        clients.forEach(function(c) {
-            const rec = getRecord(activeTab, c.id, ym);
-            const due = getClientTodayDue(c, rec, ym, dateVal);
-            if (due > 0) {
-                eligible.push({ client: c, rec: rec, due: due });
-            }
-        });
+        const unitLabel = activeTab === 'flour' ? 'كجم' : 'رغيف';
 
         const modal = document.createElement('div');
         modal.id = 'bulkPayModal';
-        modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; display:flex; align-items:center; justify-content:center; padding:12px;';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; display:flex; align-items:center; justify-content:center; padding:10px;';
 
         let rowsHtml = '';
-        if (eligible.length === 0) {
-            rowsHtml = '<div style="text-align:center; padding:30px; color:#64748b;">لا يوجد عملاء صرفوا ولديهم مستحق غير مسدد في تاريخ (' + dateVal + ')</div>';
+        if (clients.length === 0) {
+            rowsHtml = '<div style="text-align:center; padding:30px; color:#64748b;">لا يوجد عملاء في هذا القسم</div>';
         } else {
-            rowsHtml = eligible.map(function(item, idx) {
-                return '<label style="display:flex; align-items:center; justify-content:space-between; padding:10px; border-bottom:1px solid #e2e8f0; cursor:pointer; gap:8px;">' +
-                    '<div style="display:flex; align-items:center; gap:10px;">' +
-                        '<input type="checkbox" class="bulk-pay-chk" data-cid="' + item.client.id + '" data-amt="' + item.due + '" style="width:20px; height:20px; accent-color:#0f766e;" onchange="window._updateBulkPaySummary()">' +
-                        '<span style="font-weight:bold; color:#1e293b;">' + (idx + 1) + '. ' + item.client.name + '</span>' +
+            rowsHtml = clients.map(function(c, idx) {
+                const rec = getRecord(activeTab, c.id, ym);
+                const info = getClientTodayInfo(c, rec, ym, dateVal);
+                const hasServedToday = info.todayQty > 0 ? '1' : '0';
+
+                const badgeHtml = info.todayQty > 0
+                    ? '<span style="background:#dcfce7; color:#15803d; padding:2px 7px; border-radius:8px; font-size:0.75rem; font-weight:bold;">صرف اليوم: ' + info.todayQty + ' ' + unitLabel + ' (' + info.todayCost.toFixed(2) + ' ج)</span>'
+                    : '<span style="background:#f1f5f9; color:#64748b; padding:2px 7px; border-radius:8px; font-size:0.75rem;">لم يصرف اليوم</span>';
+
+                const balHtml = '<span style="color:#b45309; font-size:0.75rem; font-weight:bold;">الرصيد: ' + info.totalBal.toFixed(2) + ' ج</span>';
+
+                return '<div class="bulk-row-item" data-served="' + hasServedToday + '" style="display:flex; align-items:center; justify-content:space-between; padding:10px 8px; border-bottom:1px solid #e2e8f0; gap:8px;">' +
+                    '<label style="display:flex; align-items:flex-start; gap:8px; flex:1; cursor:pointer;">' +
+                        '<input type="checkbox" class="bulk-pay-chk" data-cid="' + c.id + '" style="width:20px; height:20px; margin-top:2px; accent-color:#0f766e;" onchange="window._updateBulkPaySummary()">' +
+                        '<div style="display:flex; flex-direction:column; gap:3px;">' +
+                            '<span style="font-weight:bold; color:#0f172a; font-size:0.9rem;">' + (idx + 1) + '. ' + c.name + '</span>' +
+                            '<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">' + badgeHtml + balHtml + '</div>' +
+                        '</div>' +
+                    '</label>' +
+                    '<div style="display:flex; align-items:center; gap:4px;">' +
+                        '<input type="number" step="0.5" min="0" class="bulk-pay-amt" data-cid="' + c.id + '" value="' + info.suggestedAmt + '" oninput="window._onBulkAmtEdit(this)" style="width:72px; padding:6px; border:1px solid #94a3b8; border-radius:8px; text-align:center; font-weight:bold; font-size:0.9rem; color:#0f766e;">' +
+                        '<span style="font-size:0.78rem; color:#475569;">ج.م</span>' +
                     '</div>' +
-                    '<span style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; padding:3px 8px; border-radius:12px; font-weight:bold; font-size:0.85rem;">' + item.due.toFixed(2) + ' ج.م</span>' +
-                '</label>';
+                '</div>';
             }).join('');
         }
         modal.innerHTML =
-            '<div style="background:#fff; width:100%; max-width:460px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:85vh; box-shadow:0 10px 25px rgba(0,0,0,0.3);">' +
-                '<div style="background:#0f766e; color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">' +
-                    '<h3 style="margin:0; font-size:1rem;">☑️ سداد اليوم المحدد (' + dateVal + ')</h3>' +
+            '<div style="background:#fff; width:100%; max-width:500px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:88vh; box-shadow:0 10px 25px rgba(0,0,0,0.35);">' +
+                '<div style="background:#0f766e; color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">' +
+                    '<h3 style="margin:0; font-size:0.98rem;">☑️ سداد وتعديل اليوم (' + dateVal + ')</h3>' +
                     '<button type="button" onclick="document.getElementById(\'bulkPayModal\').remove()" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer;">✕</button>' +
                 '</div>' +
-                '<div style="padding:10px 14px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; gap:8px; align-items:center;">' +
-                    '<input type="text" id="bulkPaySearch" placeholder="🔍 ابحث بالاسم داخل القائمة..." oninput="window._filterBulkPayList(this.value)" style="flex:1; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">' +
-                    '<button type="button" onclick="window._toggleAllBulkPay()" style="background:#e2e8f0; color:#334155; border:none; padding:8px 10px; border-radius:8px; font-weight:bold; font-size:0.8rem; cursor:pointer;">تحديد الكل</button>' +
+                '<div style="padding:8px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:8px;">' +
+                    '<input type="text" id="bulkPaySearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkPayList()" style="width:100%; box-sizing:border-box; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">' +
+                    '<div style="display:flex; gap:6px; justify-content:space-between;">' +
+                        '<button type="button" id="btnFilterServedOnly" onclick="window._toggleServedOnlyFilter()" style="flex:1; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:6px 8px; border-radius:8px; font-weight:bold; font-size:0.8rem; cursor:pointer;">🍞 عرض صرف اليوم فقط</button>' +
+                        '<button type="button" onclick="window._toggleAllBulkPay()" style="background:#e2e8f0; color:#334155; border:none; padding:6px 12px; border-radius:8px; font-weight:bold; font-size:0.8rem; cursor:pointer;">تحديد الكل</button>' +
+                    '</div>' +
                 '</div>' +
                 '<div id="bulkPayListContainer" style="overflow-y:auto; flex:1; padding:4px 8px;">' + rowsHtml + '</div>' +
-                '<div style="padding:12px 16px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:10px;">' +
-                    '<div id="bulkPaySummary" style="font-size:0.88rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الإجمالي: 0.00 ج.م</div>' +
+                '<div style="padding:12px 14px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+                    '<div id="bulkPaySummary" style="font-size:0.85rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الإجمالي: 0.00 ج.م</div>' +
                     '<button type="button" onclick="window._executeBulkPay()" style="background:#16a34a; color:#fff; border:none; border-radius:10px; padding:10px 16px; font-weight:bold; font-size:0.9rem; cursor:pointer;">✅ تسديد المحدد</button>' +
                 '</div>' +
             '</div>';
@@ -5148,18 +5160,42 @@ window.importBulkClients = function() {
         document.body.appendChild(modal);
     }
 
-    window._filterBulkPayList = function(q) {
-        const term = (q || '').trim().toLowerCase();
-        const labels = document.querySelectorAll('#bulkPayListContainer label');
-        labels.forEach(function(lbl) {
-            lbl.style.display = lbl.textContent.toLowerCase().includes(term) ? 'flex' : 'none';
+    window._servedOnlyActive = false;
+    window._toggleServedOnlyFilter = function() {
+        window._servedOnlyActive = !window._servedOnlyActive;
+        const btn = document.getElementById('btnFilterServedOnly');
+        if (btn) {
+            btn.style.background = window._servedOnlyActive ? '#0284c7' : '#e0f2fe';
+            btn.style.color = window._servedOnlyActive ? '#fff' : '#0369a1';
+        }
+        window._filterBulkPayList();
+    };
+
+    window._filterBulkPayList = function() {
+        const searchEl = document.getElementById('bulkPaySearch');
+        const term = (searchEl ? searchEl.value : '').trim().toLowerCase();
+        const rows = document.querySelectorAll('.bulk-row-item');
+        rows.forEach(function(row) {
+            const matchText = row.textContent.toLowerCase().includes(term);
+            const matchServed = !window._servedOnlyActive || row.getAttribute('data-served') === '1';
+            row.style.display = (matchText && matchServed) ? 'flex' : 'none';
         });
     };
 
+    window._onBulkAmtEdit = function(inputEl) {
+        const cid = inputEl.getAttribute('data-cid');
+        const chk = document.querySelector('.bulk-pay-chk[data-cid="' + cid + '"]');
+        if (chk && (parseFloat(inputEl.value) || 0) > 0) {
+            chk.checked = true;
+        }
+        window._updateBulkPaySummary();
+    };
+
     window._toggleAllBulkPay = function() {
-        const chks = Array.from(document.querySelectorAll('.bulk-pay-chk')).filter(function(c) {
-            return c.closest('label').style.display !== 'none';
+        const visibleRows = Array.from(document.querySelectorAll('.bulk-row-item')).filter(function(r) {
+            return r.style.display !== 'none';
         });
+        const chks = visibleRows.map(function(r) { return r.querySelector('.bulk-pay-chk'); }).filter(Boolean);
         const allChecked = chks.length > 0 && chks.every(function(c) { return c.checked; });
         chks.forEach(function(c) { c.checked = !allChecked; });
         window._updateBulkPaySummary();
@@ -5168,7 +5204,11 @@ window.importBulkClients = function() {
     window._updateBulkPaySummary = function() {
         const chks = document.querySelectorAll('.bulk-pay-chk:checked');
         let total = 0;
-        chks.forEach(function(c) { total += parseFloat(c.getAttribute('data-amt')) || 0; });
+        chks.forEach(function(c) {
+            const cid = c.getAttribute('data-cid');
+            const amtInput = document.querySelector('.bulk-pay-amt[data-cid="' + cid + '"]');
+            total += amtInput ? (parseFloat(amtInput.value) || 0) : 0;
+        });
         const sumEl = document.getElementById('bulkPaySummary');
         if (sumEl) sumEl.innerText = 'المحدد: ' + chks.length + ' | الإجمالي: ' + total.toFixed(2) + ' ج.م';
     };
@@ -5177,34 +5217,41 @@ window.importBulkClients = function() {
         const chks = document.querySelectorAll('.bulk-pay-chk:checked');
         if (chks.length === 0) return alert('يرجى تحديد اسم واحد على الأقل.');
 
+        const itemsToPay = [];
         let total = 0;
-        chks.forEach(function(c) { total += parseFloat(c.getAttribute('data-amt')) || 0; });
 
-        if (!confirm('تأكيد سداد اليوم لعدد (' + chks.length + ') عميل بإجمالي (' + total.toFixed(2) + ' ج.م)؟')) return;
+        chks.forEach(function(c) {
+            const cid = c.getAttribute('data-cid');
+            const amtInput = document.querySelector('.bulk-pay-amt[data-cid="' + cid + '"]');
+            const amt = Number((amtInput ? (parseFloat(amtInput.value) || 0) : 0).toFixed(2));
+            if (amt > 0) {
+                itemsToPay.push({ cid: cid, amt: amt });
+                total += amt;
+            }
+        });
+
+        if (itemsToPay.length === 0) return alert('يرجى إدخال مبلغ أكبر من صفر للعملاء المحددين.');
+        if (!confirm('تأكيد سداد اليوم لعدد (' + itemsToPay.length + ') عميل بإجمالي (' + total.toFixed(2) + ' ج.م)؟')) return;
 
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
         const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
         const sectionName = activeTab === 'flour' ? 'دقيق' : 'خبز';
 
-        chks.forEach(function(c) {
-            const clientId = c.getAttribute('data-cid');
-            const amt = Number((parseFloat(c.getAttribute('data-amt')) || 0).toFixed(2));
-            if (amt <= 0) return;
-
-            const rec = getRecord(activeTab, clientId, ym);
-            const clientObj = (appData.clients[activeTab] || []).find(function(x) { return String(x.id) === String(clientId); });
+        itemsToPay.forEach(function(item) {
+            const rec = getRecord(activeTab, item.cid, ym);
+            const clientObj = (appData.clients[activeTab] || []).find(function(x) { return String(x.id) === String(item.cid); });
             const cName = clientObj ? clientObj.name : 'عميل';
             const uid = typeof makeUid === 'function' ? makeUid('pay') : ('pay_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
 
             rec.paymentLogs.unshift({
                 id: uid,
                 date: dateVal,
-                amount: amt
+                amount: item.amt
             });
             rec.updatedAt = Date.now();
 
             if (typeof logDailyCash === 'function') {
-                logDailyCash(sectionName, clientId, cName, amt, 'سداد يومي جماعي');
+                logDailyCash(sectionName, item.cid, cName, item.amt, 'سداد يومي جماعي');
             }
         });
 
@@ -5213,7 +5260,7 @@ window.importBulkClients = function() {
 
         if (typeof saveAll === 'function') saveAll(false);
         if (typeof render === 'function') render();
-        alert('✅ تم تسجيل سداد اليوم بنجاح لعدد (' + chks.length + ') عميل.');
+        alert('✅ تم تسجيل السداد بنجاح لعدد (' + itemsToPay.length + ') عميل بإجمالي ' + total.toFixed(2) + ' ج.م');
     };
 
     if (document.readyState === 'loading') {
@@ -5222,7 +5269,7 @@ window.importBulkClients = function() {
         createFloatingTrigger();
     }
 })();
-
+ 
 </script>
 </body>
 </html>
