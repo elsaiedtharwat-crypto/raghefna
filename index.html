@@ -5903,10 +5903,60 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
     }
 })();
 // =========================================================================
-// وحدة إظهار سجل وتواريخ التسليم والسداد داخل بطاقة الدقيق (معزولة تماماً)
+// وحدة تسجيل وعرض تواريخ التسليم والسداد والتحويل داخل بطاقة الدقيق (معزولة تماماً)
 // =========================================================================
 (function initFlourHistoryDatesModule() {
+    // 1. اعتراض دالة updateFlourField لتسجيل التاريخ تلقائياً دون تعديل الدالة الأصلية
+    function hookFlourUpdates() {
+        if (typeof window.updateFlourField !== 'function' || window._flourHooked) return;
+        window._flourHooked = true;
+
+        const origUpdateFlour = window.updateFlourField;
+        window.updateFlourField = function(clientId, field, value) {
+            const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+            const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+            const rec = getRecord('flour', clientId, ym);
+
+            const oldDisp = parseFloat(rec.flourDispensed) || 0;
+            const oldPaid = parseFloat(rec.flourPaid) || 0;
+            const oldConv = parseFloat(rec.flourConvertedToBread) || 0;
+            const newVal = parseFloat(value) || 0;
+
+            // تنفيذ الدالة الأصلية أولاً
+            const res = origUpdateFlour.apply(this, arguments);
+
+            if (!Array.isArray(rec.flourHistoryLogs)) rec.flourHistoryLogs = [];
+            const uid = typeof makeUid === 'function' ? makeUid('flh') : ('flh_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4));
+
+            if (field === 'flourDispensed') {
+                if (newVal === 0 && oldDisp > 0) {
+                    rec.flourHistoryLogs.unshift({ id: uid, date: dateVal, type: 'cancel', text: '✖ إلغاء صرف دقيق (' + oldDisp + ' كجم)' });
+                } else if (newVal > oldDisp) {
+                    rec.flourHistoryLogs.unshift({ id: uid, date: dateVal, type: 'dispense', text: '🌾 تسليم دقيق: <b>' + (newVal - oldDisp) + ' كجم</b> (الإجمالي: ' + newVal + ' كجم)' });
+                } else if (newVal < oldDisp && newVal > 0) {
+                    rec.flourHistoryLogs.unshift({ id: uid, date: dateVal, type: 'dispense', text: '✏️ تعديل المنصرف إلى: <b>' + newVal + ' كجم</b>' });
+                }
+            } else if (field === 'flourPaid') {
+                if (newVal > oldPaid) {
+                    rec.flourHistoryLogs.unshift({ id: uid, date: dateVal, type: 'pay', text: '💰 سداد نقدي: <b>' + (newVal - oldPaid).toFixed(2) + ' ج.م</b>' });
+                } else if (newVal === 0 && oldPaid > 0) {
+                    rec.flourHistoryLogs.unshift({ id: uid, date: dateVal, type: 'cancel', text: '✖ تصفير المدفوع (' + oldPaid.toFixed(2) + ' ج.م)' });
+                }
+            } else if (field === 'flourConvertedToBread') {
+                if (newVal > oldConv) {
+                    const diff = newVal - oldConv;
+                    rec.flourHistoryLogs.unshift({ id: uid, date: dateVal, type: 'convert', text: '🍞 تحويل لخبز: <b>' + diff + ' كجم</b> (' + (diff * 15) + ' رغيف)' });
+                }
+            }
+
+            if (typeof saveAll === 'function') saveAll(false);
+            return res;
+        };
+    }
+
+    // 2. عرض جدول التواريخ داخل بطاقة الدقيق المفتوحة
     function injectFlourLogsToCards() {
+        hookFlourUpdates();
         if (typeof activeTab === 'undefined' || activeTab !== 'flour') return;
 
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
@@ -5914,84 +5964,45 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         const clients = (appData.clients && appData.clients.flour) ? appData.clients.flour : [];
 
         clients.forEach(function(c) {
-            // البحث عن بطاقة العميل المفتوحة في الصفحة
-            const nameInputs = Array.from(document.querySelectorAll('input[type="text"]')).filter(function(inp) {
-                return inp.value && inp.value.trim() === (c.name || '').trim();
-            });
+            const cardBody = document.getElementById('card_body_' + c.id);
+            if (!cardBody || cardBody.style.display === 'none') return;
+            if (cardBody.querySelector('.flour-dates-box')) return;
 
-            nameInputs.forEach(function(inp) {
-                const card = inp.closest('.client-card') || inp.parentElement.parentElement;
-                if (!card || card.querySelector('.flour-dates-box')) return;
+            const rec = getRecord('flour', c.id, ym);
+            if (!rec) return;
 
-                const rec = getRecord('flour', c.id, ym);
-                if (!rec) return;
+            const history = Array.isArray(rec.flourHistoryLogs) ? rec.flourHistoryLogs : [];
+            const box = document.createElement('div');
+            box.className = 'flour-dates-box';
+            box.style.cssText = 'margin-top:10px; padding:8px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; font-size:0.8rem;';
 
-                const events = [];
-                // 1. تواريخ صرف الدقيق
-                (rec.logs || []).forEach(function(l) {
-                    const dName = typeof formatDayName === 'function' ? formatDayName(l.date) : l.date;
-                    events.push({
-                        date: l.date || '',
-                        text: '🌾 تسليم دقيق: <b>' + (l.amount || 0) + ' كجم</b> (' + (l.note || 'صرف') + ')',
-                        dayLabel: dName,
-                        color: '#1e3a8a',
-                        bg: '#eff6ff'
-                    });
-                });
+            if (history.length === 0) {
+                box.innerHTML = '<div style="color:#64748b; text-align:center;">📅 سجل الحركات المؤرخة يبدأ تلقائياً مع أي صرف أو سداد جديد في شهر (' + ym + ')</div>';
+            } else {
+                const rows = history.map(function(ev) {
+                    const dName = typeof formatDayName === 'function' ? formatDayName(ev.date) : ev.date;
+                    let bg = '#eff6ff', color = '#1e3a8a';
+                    if (ev.type === 'pay') { bg = '#f0fdf4'; color = '#15803d'; }
+                    else if (ev.type === 'convert') { bg = '#fffbeb'; color = '#b45309'; }
+                    else if (ev.type === 'cancel') { bg = '#fef2f2'; color = '#b91c1c'; }
 
-                // 2. تواريخ السداد
-                (rec.paymentLogs || []).forEach(function(p) {
-                    const dName = typeof formatDayName === 'function' ? formatDayName(p.date) : p.date;
-                    events.push({
-                        date: p.date || '',
-                        text: '💰 سداد نقدي: <b>' + (parseFloat(p.amount) || 0).toFixed(2) + ' ج.م</b>',
-                        dayLabel: dName,
-                        color: '#15803d',
-                        bg: '#f0fdf4'
-                    });
-                });
+                    return '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + bg + '; color:' + color + ';">' +
+                        '<span>' + ev.text + '</span>' +
+                        '<span style="font-weight:bold; font-size:0.75rem; white-space:nowrap;">📅 ' + dName + '</span>' +
+                    '</div>';
+                }).join('');
 
-                // 3. تحويل الدقيق إلى خبز
-                if ((parseFloat(rec.convertedFromFlourLoaves) || 0) > 0) {
-                    const kgConv = (parseFloat(rec.convertedFromFlourLoaves) / 15).toFixed(1);
-                    events.push({
-                        date: ym + '-99',
-                        text: '🍞 تحويل لخبز: <b>' + kgConv + ' كجم</b> (' + rec.convertedFromFlourLoaves + ' رغيف)',
-                        dayLabel: 'خلال الشهر',
-                        color: '#b45309',
-                        bg: '#fffbeb'
-                    });
-                }
+                box.innerHTML =
+                    '<div style="font-weight:bold; color:#0f172a; margin-bottom:6px;">📋 سجل وتواريخ التسليم والسداد (' + ym + '):</div>' +
+                    rows;
+            }
 
-                const box = document.createElement('div');
-                box.className = 'flour-dates-box';
-                box.style.cssText = 'margin-top:10px; padding:8px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; font-size:0.8rem;';
-
-                if (events.length === 0) {
-                    box.innerHTML = '<div style="color:#64748b; text-align:center;">📅 لا توجد تواريخ تسليم مسجلة في شهر (' + ym + ')</div>';
-                } else {
-                    const rows = events.map(function(ev) {
-                        return '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + ev.bg + '; color:' + ev.color + ';">' +
-                            '<span>' + ev.text + '</span>' +
-                            '<span style="font-weight:bold; font-size:0.75rem;">📅 ' + ev.dayLabel + '</span>' +
-                        '</div>';
-                    }).join('');
-
-                    box.innerHTML =
-                        '<div style="font-weight:bold; color:#0f172a; margin-bottom:6px; display:flex; justify-content:space-between;">' +
-                            '<span>📋 سجل وتواريخ التسليم والسداد (' + ym + '):</span>' +
-                        '</div>' + rows;
-                }
-
-                card.appendChild(box);
-            });
+            cardBody.appendChild(box);
         });
     }
 
-    // مراقبة تحديث الشاشة لإظهار السجل تلقائياً عند فتح أي بطاقة دقيق
-    setInterval(injectFlourLogsToCards, 700);
+    setInterval(injectFlourLogsToCards, 500);
 })();
-
 </script>
 </body>
 </html>
