@@ -5903,10 +5903,9 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
     }
 })();
 // =========================================================================
-// وحدة تسجيل وعرض تواريخ التسليم والسداد والتحويل داخل بطاقة الدقيق (معزولة تماماً)
+// وحدة تسجيل وعرض وحذف تواريخ التسليم والسداد والتحويل داخل بطاقة الدقيق
 // =========================================================================
 (function initFlourHistoryDatesModule() {
-    // 1. اعتراض دالة updateFlourField لتسجيل التاريخ تلقائياً دون تعديل الدالة الأصلية
     function hookFlourUpdates() {
         if (typeof window.updateFlourField !== 'function' || window._flourHooked) return;
         window._flourHooked = true;
@@ -5922,7 +5921,6 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
             const oldConv = parseFloat(rec.flourConvertedToBread) || 0;
             const newVal = parseFloat(value) || 0;
 
-            // تنفيذ الدالة الأصلية أولاً
             const res = origUpdateFlour.apply(this, arguments);
 
             if (!Array.isArray(rec.flourHistoryLogs)) rec.flourHistoryLogs = [];
@@ -5954,7 +5952,31 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         };
     }
 
-    // 2. عرض جدول التواريخ داخل بطاقة الدقيق المفتوحة
+    // دالة حذف سطر واحد من سجل الدقيق
+    window._deleteFlourHistoryItem = function(clientId, logId) {
+        if (!confirm('هل تريد حذف هذا السطر من سجل التواريخ؟')) return;
+        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+        const rec = getRecord('flour', clientId, ym);
+        if (!rec || !Array.isArray(rec.flourHistoryLogs)) return;
+
+        rec.flourHistoryLogs = rec.flourHistoryLogs.filter(function(item) {
+            return String(item.id) !== String(logId);
+        });
+        rec.updatedAt = Date.now();
+        appData.updatedAt = Date.now();
+
+        // إزالة الصندوق لإعادة رسمه فوراً بالبيانات المحدثة
+        const cardBody = document.getElementById('card_body_' + clientId);
+        if (cardBody) {
+            const oldBox = cardBody.querySelector('.flour-dates-box');
+            if (oldBox) oldBox.remove();
+        }
+
+        if (typeof saveAll === 'function') saveAll(false);
+        injectFlourLogsToCards();
+    };
+
     function injectFlourLogsToCards() {
         hookFlourUpdates();
         if (typeof activeTab === 'undefined' || activeTab !== 'flour') return;
@@ -5986,9 +6008,10 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
                     else if (ev.type === 'convert') { bg = '#fffbeb'; color = '#b45309'; }
                     else if (ev.type === 'cancel') { bg = '#fef2f2'; color = '#b91c1c'; }
 
-                    return '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + bg + '; color:' + color + ';">' +
-                        '<span>' + ev.text + '</span>' +
-                        '<span style="font-weight:bold; font-size:0.75rem; white-space:nowrap;">📅 ' + dName + '</span>' +
+                    return '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + bg + '; color:' + color + ';">' +
+                        '<span style="flex:1;">' + ev.text + '</span>' +
+                        '<span style="font-weight:bold; font-size:0.74rem; white-space:nowrap;">📅 ' + dName + '</span>' +
+                        '<button type="button" onclick="window._deleteFlourHistoryItem(\'' + c.id + '\', \'' + ev.id + '\')" title="حذف السطر" style="background:none; border:none; color:#dc2626; font-size:0.9rem; cursor:pointer; padding:2px 4px;">🗑️</button>' +
                     '</div>';
                 }).join('');
 
