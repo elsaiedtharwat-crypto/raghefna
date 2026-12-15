@@ -5902,8 +5902,8 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         document.addEventListener('DOMContentLoaded', function() { setTimeout(mountAccordionBar, 350); });
     }
 })();
-// =========================================================================
-// وحدة تسجيل وعرض وحذف تواريخ التسليم والسداد والتحويل داخل بطاقة الدقيق
+ // =========================================================================
+// وحدة تسجيل وعرض وتعديل وحذف تواريخ التسليم والسداد داخل بطاقة الدقيق
 // =========================================================================
 (function initFlourHistoryDatesModule() {
     function hookFlourUpdates() {
@@ -5952,7 +5952,37 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         };
     }
 
-    // دالة حذف سطر واحد من سجل الدقيق
+    // دالة تعديل تاريخ سطر في سجل الدقيق
+    window._editFlourHistoryDate = function(clientId, logId) {
+        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+        const rec = getRecord('flour', clientId, ym);
+        if (!rec || !Array.isArray(rec.flourHistoryLogs)) return;
+
+        const item = rec.flourHistoryLogs.find(function(x) { return String(x.id) === String(logId); });
+        if (!item) return;
+
+        const newDate = prompt('أدخل التاريخ الجديد بصيغة (سنة-شهر-يوم) مثل 2026-12-10:', item.date || dateVal);
+        if (!newDate) return;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
+            return alert('❌ صيغة التاريخ غير صحيحة، يرجى كتابتها مثل: 2026-12-10');
+        }
+
+        item.date = newDate.trim();
+        rec.updatedAt = Date.now();
+        appData.updatedAt = Date.now();
+
+        const cardBody = document.getElementById('card_body_' + clientId);
+        if (cardBody) {
+            const oldBox = cardBody.querySelector('.flour-dates-box');
+            if (oldBox) oldBox.remove();
+        }
+
+        if (typeof saveAll === 'function') saveAll(false);
+        injectFlourLogsToCards();
+    };
+
+    // دالة حذف سطر من سجل الدقيق
     window._deleteFlourHistoryItem = function(clientId, logId) {
         if (!confirm('هل تريد حذف هذا السطر من سجل التواريخ؟')) return;
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
@@ -5966,7 +5996,6 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         rec.updatedAt = Date.now();
         appData.updatedAt = Date.now();
 
-        // إزالة الصندوق لإعادة رسمه فوراً بالبيانات المحدثة
         const cardBody = document.getElementById('card_body_' + clientId);
         if (cardBody) {
             const oldBox = cardBody.querySelector('.flour-dates-box');
@@ -6008,9 +6037,9 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
                     else if (ev.type === 'convert') { bg = '#fffbeb'; color = '#b45309'; }
                     else if (ev.type === 'cancel') { bg = '#fef2f2'; color = '#b91c1c'; }
 
-                    return '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + bg + '; color:' + color + ';">' +
+                    return '<div style="display:flex; justify-content:space-between; align-items:center; gap:5px; padding:5px 8px; margin-bottom:4px; border-radius:6px; background:' + bg + '; color:' + color + ';">' +
                         '<span style="flex:1;">' + ev.text + '</span>' +
-                        '<span style="font-weight:bold; font-size:0.74rem; white-space:nowrap;">📅 ' + dName + '</span>' +
+                        '<span onclick="window._editFlourHistoryDate(\'' + c.id + '\', \'' + ev.id + '\')" title="اضغط لتعديل التاريخ" style="font-weight:bold; font-size:0.74rem; white-space:nowrap; cursor:pointer; text-decoration:underline;">📅 ' + dName + ' ✏️</span>' +
                         '<button type="button" onclick="window._deleteFlourHistoryItem(\'' + c.id + '\', \'' + ev.id + '\')" title="حذف السطر" style="background:none; border:none; color:#dc2626; font-size:0.9rem; cursor:pointer; padding:2px 4px;">🗑️</button>' +
                     '</div>';
                 }).join('');
