@@ -5550,9 +5550,10 @@ window.importBulkClients = function() {
         const payModes = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), appData.payModes || {});
         const clients = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
         return clients.filter(function(c) {
-            return payModes[activeTab + '_' + c.id] === 'monthly' ||
+            const cleanName = (c.name || '').trim();
+            return payModes[cleanName] === 'monthly' ||
                    payModes[c.id] === 'monthly' ||
-                   c.payMode === 'monthly';
+                   payModes[activeTab + '_' + c.id] === 'monthly';
         });
     }
 
