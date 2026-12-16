@@ -260,7 +260,18 @@ details.accordion summary {
         <button type="button" onclick="openProtectedDailyInventory()" style="padding:8px 6px; background:#b45309; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">جرد يومي</button>
         <button type="button" onclick="closeAndCarryOverMonth()" style="padding:8px 6px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">إغلاق الشهر وترحيل</button>
         <button type="button" id="archiveMemBtn" onclick="archiveOldMonths()" style="padding:8px 6px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">أرشفة الذاكرة (0%)</button>
+<div style="grid-column: 1 / -1; background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:8px; margin-top:4px; box-sizing:border-box;">
+    <div style="font-size:0.78rem; font-weight:bold; color:#1e40af; margin-bottom:5px;">📅 تاريخ بداية العمل الفعلي (اختياري):</div>
+    <div style="display:flex; gap:4px; align-items:center;">
+        <input type="text" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" id="sys_work_start_date" dir="ltr" lang="en" placeholder="اختر التاريخ..." style="flex:1; min-width:0; padding:6px 4px; border:1px solid #93c5fd; border-radius:6px; font-weight:bold; font-size:0.76rem; background:#fff; text-align:center; box-sizing:border-box;">
+        <button type="button" onclick="fillFirstNextMonth()" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:6px; padding:6px; font-weight:bold; font-size:0.72rem; white-space:nowrap; cursor:pointer; flex-shrink:0;">1 الشهر</button>
+        <button type="button" onclick="confirmWorkStartDate()" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:6px 8px; font-weight:bold; font-size:0.74rem; white-space:nowrap; cursor:pointer; flex-shrink:0;">✔️ تأكيد</button>
+        <button type="button" onclick="clearWorkStartDate()" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:6px 7px; font-weight:bold; font-size:0.74rem; white-space:nowrap; cursor:pointer; flex-shrink:0;">✕</button>
     </div>
+</div>
+
+    </div>
+
     <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
 </div>
   <div id="doughReportBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px; box-sizing:border-box;">
@@ -1687,19 +1698,68 @@ function formatDateDMY(isoDate) {
     const parts = isoDate.split('-');
     return parts[2] + '/' + parts[1] + '/' + parts[0];
 }
-function countActiveDaysInMonth(client, ym, maxDay, rec) {
+  function countActiveDaysInMonth(client, ym, maxDay, rec) {
     const history = migrateLegacyPause(client, rec, ym);
     const limit = Math.max(1, Math.min(30, parseInt(maxDay, 10) || 30));
+    const startIso = (client && client.startDate) ? client.startDate : (appData.workStartDate || '');
     let active = 0;
     for (let d = 1; d <= limit; d++) {
         const iso = ym + '-' + String(d).padStart(2, '0');
+        if (startIso && iso < startIso) continue;
         const paused = history.some(function (p) {
-return iso >= p.from && (!p.to || iso < p.to);
+            return iso >= p.from && (!p.to || iso < p.to);
         });
         if (!paused) active++;
     }
     return active;
 }
+function fillFirstNextMonth() {
+    const now = new Date();
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const yyyy = nextMonth.getFullYear();
+    const mm = String(nextMonth.getMonth() + 1).padStart(2, '0');
+    const firstNextIso = yyyy + '-' + mm + '-01';
+    const inp = document.getElementById('sys_work_start_date');
+    if (inp) {
+        inp.type = 'date';
+        inp.value = firstNextIso;
+    }
+}
+
+function confirmWorkStartDate() {
+    const inp = document.getElementById('sys_work_start_date');
+    const val = inp ? inp.value.trim() : '';
+    if (!val) {
+        if (!appData.workStartDate) {
+            alert('يرجى اختيار التاريخ أولاً قبل الضغط على تأكيد.');
+            return;
+        }
+        if (!confirm('هل تريد إلغاء تاريخ البداية والعودة للحساب الطبيعي من أول الشهر؟')) return;
+    } else {
+        if (!confirm('⚠️ تأكيد ضبط بداية العمل على (' + val + ')؟\n\nسيتم تجاهل كافة الأيام التي تسبق هذا التاريخ لجميع العملاء.')) return;
+    }
+    appData.workStartDate = val;
+    appData.updatedAt = Date.now();
+    if (typeof saveAll === 'function') saveAll(true);
+    if (typeof render === 'function') render();
+    alert(val ? '✅ تم اعتماد تاريخ بداية العمل: ' + val : '✅ تم إلغاء تاريخ البداية والعودة للوضع الطبيعي.');
+}
+function clearWorkStartDate() {
+    const inp = document.getElementById('sys_work_start_date');
+    if (inp) {
+        inp.value = '';
+        inp.type = 'text';
+    }
+    if (!appData.workStartDate) return;
+    if (!confirm('هل تريد إلغاء تاريخ البداية والعودة للحساب الطبيعي من أول الشهر؟')) return;
+    appData.workStartDate = '';
+    appData.updatedAt = Date.now();
+    if (typeof saveAll === 'function') saveAll(true);
+    if (typeof render === 'function') render();
+    alert('✅ تم إلغاء تاريخ البداية والعودة للوضع الطبيعي.');
+}
+
+
 function toggleChargeExtra(clientId) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
@@ -2187,6 +2247,9 @@ function sendMonthlyReportWA() {
         if (!workDateEl.value) workDateEl.value = todayStr;
         const dateVal = workDateEl.value;
         document.getElementById('dayNameBadge').innerText = formatDayName(dateVal);
+if (document.getElementById('sys_work_start_date')) {
+    document.getElementById('sys_work_start_date').value = appData.workStartDate || '';
+}
 
     if (activeTab === 'flour') {
         renderFlour();
