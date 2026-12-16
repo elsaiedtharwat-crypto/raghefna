@@ -277,33 +277,52 @@ details.accordion summary {
 <div id="dr_needed_hint" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:5px; padding:4px 6px; font-size:0.74rem; font-weight:bold; text-align:center; margin-bottom:5px;">🥖 المطلوب عجنه لتغطية الخبز: جاري الحساب...</div>
     
                 <div style="font-size:0.75rem; color:#15803d; font-weight:bold; text-align:center; margin-bottom:4px;">🔥 إنتاج المعجن اليوم (طوايل × أرغفة)</div>
-                <div style="display:flex; align-items:center; gap:4px;">
-                    <input type="number" id="dr_trays" oninput="saveDoughReport()" placeholder="الطوايل" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
-                    <span style="font-weight:bold; color:#15803d; font-size:0.9rem;">×</span>
-                    <input type="number" id="dr_per_tray" oninput="saveDoughReport()" placeholder="أرغفة الطاولة" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
-                    <span style="font-weight:bold; color:#15803d; font-size:0.9rem;">=</span>
-                    <div id="dr_produced_total" style="flex:1.1; background:#dcfce7; color:#15803d; border-radius:5px; padding:5px 4px; text-align:center; font-weight:bold; font-size:0.85rem; white-space:nowrap;">0 رغيف</div>
-                </div>
-            </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
                 <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:5px; text-align:center;">
                     <div style="font-size:0.72rem; color:#334155; font-weight:bold;">🥖 المسلّم للعملاء اليوم</div>
                     <div id="dr_delivered" style="font-weight:bold; font-size:0.92rem; color:#0284c7; margin-top:5px;">0</div>
+                </div>
+                <div style="background:#fff; border:1px solid #bbf7d0; border-radius:6px; padding:5px; text-align:center;">
+                    <div style="font-size:0.72rem; color:#15803d; font-weight:bold;">💵 مبيعات كاش (رغيف)</div>
+                    <input type="number" id="dr_cash_sold" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:4px; font-weight:bold; font-size:0.85rem; margin-top:3px; box-sizing:border-box;">
                 </div>
                 <div style="background:#fff; border:1px solid #fecaca; border-radius:6px; padding:5px; text-align:center;">
                     <div style="font-size:0.72rem; color:#dc2626; font-weight:bold;">🗑️ تالف / هالك (رغيف)</div>
                     <input type="number" id="dr_damaged" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fca5a5; border-radius:5px; padding:4px; font-weight:bold; font-size:0.85rem; margin-top:3px; box-sizing:border-box;">
                 </div>
+                <div style="background:#fff; border:1px solid #fde68a; border-radius:6px; padding:5px; text-align:center;">
+                    <div style="font-size:0.72rem; color:#b45309; font-weight:bold;">📦 متبقي فعلي (رغيف)</div>
+                    <input type="number" id="dr_actual_left" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fcd34d; border-radius:5px; padding:4px; font-weight:bold; font-size:0.85rem; margin-top:3px; box-sizing:border-box;">
+                </div>
             </div>
-            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px; margin-bottom:8px;">
-                <input type="text" id="dr_note" oninput="saveDoughReport()" placeholder="ملاحظات الجرد اليومي..." style="width:100%; border:none; font-size:0.78rem; outline:none; box-sizing:border-box;">
+
+            <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:6px; margin-bottom:6px;">
+                <div style="font-size:0.75rem; color:#166534; font-weight:bold; text-align:center; margin-bottom:4px;">🏦 حساب الدرج النقدي اليومي</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:5px;">
+                    <div style="background:#fff; border:1px solid #bbf7d0; border-radius:5px; padding:4px; text-align:center;">
+                        <div style="font-size:0.68rem; color:#475569; font-weight:bold;">سعر الرغيف الكاش (ج.م)</div>
+                        <input type="number" id="dr_bread_price" oninput="saveDoughReport()" placeholder="0.20" style="width:100%; text-align:center; border:1px solid #cbd5e1; border-radius:4px; padding:3px; font-weight:bold; font-size:0.82rem; margin-top:2px; box-sizing:border-box;">
+                    </div>
+                    <div style="background:#fff; border:1px solid #fecaca; border-radius:5px; padding:4px; text-align:center;">
+                        <div style="font-size:0.68rem; color:#dc2626; font-weight:bold;">مصروفات اليوم (ج.م)</div>
+                        <input type="number" id="dr_expenses" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fca5a5; border-radius:4px; padding:3px; font-weight:bold; font-size:0.82rem; margin-top:2px; box-sizing:border-box;">
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; border-radius:5px; padding:5px 8px;">
+                    <span style="font-weight:bold; color:#14532d; font-size:0.78rem;">💰 صافي الدرج المفترض:</span>
+                    <span id="dr_drawer_net" style="font-weight:bold; font-size:0.9rem; color:#15803d;">0 ج.م</span>
+                </div>
+            </div>
+
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px; margin-bottom:6px;">
+                <input type="text" id="dr_note" oninput="saveDoughReport()" placeholder="ملاحظات الجرد اليومي والمصروفات..." style="width:100%; border:none; font-size:0.78rem; outline:none; box-sizing:border-box;">
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; background:#fef3c7; border:1px solid #f59e0b; border-radius:6px; padding:6px 10px; margin-bottom:8px;">
-                <span style="font-weight:bold; color:#78350f; font-size:0.8rem;">الصافي المتبقي آخر اليوم:</span>
+                <span style="font-weight:bold; color:#78350f; font-size:0.8rem;">نتيجة مطابقة الخبز:</span>
                 <span id="dr_net_balance" style="font-weight:bold; font-size:0.9rem; color:#15803d;">0 رغيف</span>
             </div>
             <button type="button" class="btn-wa" style="width:100%; padding:7px; font-size:0.8rem; border-radius:6px; margin:0;" onclick="sendDailyDoughWA()">📲 إرسال الجرد اليومي (واتساب)</button>
-    <div id="dr_cash_log_box" style="margin-top: 10px;"></div>
+            <div id="dr_cash_log_box" style="margin-top: 10px;"></div>
 
         </div>
     <style>#daySummaryBox { display: none !important; }</style>
@@ -4555,8 +4574,8 @@ function loadDoughReport() {
 
     calcDoughReportUI(dateStr);
 }
-function saveDoughReport() {
-      const breadReqToday = (appData.clients.daily || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0) * 5), 0);
+  function saveDoughReport() {
+    const breadReqToday = (appData.clients.daily || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0) * 5), 0);
     const perTrayVal = Number(document.getElementById('dr_per_tray')?.value) || 0;
     const neededSacks = (breadReqToday / 725).toFixed(2);
     const neededTraysText = perTrayVal > 0 ? ' | ' + (breadReqToday / perTrayVal).toFixed(1) + ' طاولة' : '';
@@ -4569,19 +4588,35 @@ function saveDoughReport() {
     if (!appData.dailyDough) appData.dailyDough = {};
     const trays = parseFloat(document.getElementById('dr_trays').value) || 0;
     const perTray = parseFloat(document.getElementById('dr_per_tray').value) || 0;
-    if (perTray > 0) {
-        appData.defaultPerTray = perTray;
-    }
+    if (perTray > 0) appData.defaultPerTray = perTray;
+
+    const breadPrice = parseFloat(document.getElementById('dr_bread_price')?.value) || 0;
+    if (breadPrice > 0) appData.defaultCashBreadPrice = breadPrice;
+
     const produced = Math.round(trays * perTray);
     const damaged = parseFloat(document.getElementById('dr_damaged').value) || 0;
+    const cashSold = parseFloat(document.getElementById('dr_cash_sold')?.value) || 0;
+    const actualLeft = parseFloat(document.getElementById('dr_actual_left')?.value) || 0;
+    const expenses = parseFloat(document.getElementById('dr_expenses')?.value) || 0;
     const note = document.getElementById('dr_note').value || '';
     const delivered = getTodayDeliveredTotal(dateStr);
-    const net = produced - (delivered + damaged);
+
+    const net = produced - (delivered + cashSold + damaged + actualLeft);
+    const cashSalesAmount = Number((cashSold * breadPrice).toFixed(2));
+    const todayCashLogs = typeof getTodayCashLogs === 'function' ? getTodayCashLogs() : [];
+    const todayTotalCash = Number(todayCashLogs.reduce((s, x) => s + x.amount, 0).toFixed(2));
+    const drawerNet = Number(((cashSalesAmount + todayTotalCash) - expenses).toFixed(2));
+
     appData.dailyDough[dateStr] = {
         trays: trays,
         perTray: perTray,
         produced: produced,
         damaged: damaged,
+        cashSold: cashSold,
+        actualLeft: actualLeft,
+        breadPrice: breadPrice,
+        expenses: expenses,
+        drawerNet: drawerNet,
         delivered: delivered,
         net: net,
         note: note,
@@ -4591,33 +4626,68 @@ function saveDoughReport() {
     if (typeof saveAll === 'function') saveAll(true);
 }
 function calcDoughReportUI(dateStr) {
+    if (!dateStr) {
+        const dateInput = document.getElementById('workDate');
+        dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
+    }
+    const saved = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : null;
+    if (saved) {
+        if (document.getElementById('dr_cash_sold') && document.activeElement.id !== 'dr_cash_sold') {
+            document.getElementById('dr_cash_sold').value = saved.cashSold || '';
+        }
+        if (document.getElementById('dr_actual_left') && document.activeElement.id !== 'dr_actual_left') {
+            document.getElementById('dr_actual_left').value = saved.actualLeft || '';
+        }
+        if (document.getElementById('dr_expenses') && document.activeElement.id !== 'dr_expenses') {
+            document.getElementById('dr_expenses').value = saved.expenses || '';
+        }
+    }
+    const priceEl = document.getElementById('dr_bread_price');
+    if (priceEl && document.activeElement !== priceEl) {
+        priceEl.value = (saved && saved.breadPrice) ? saved.breadPrice : (appData.defaultCashBreadPrice || '');
+    }
+
     const trays = parseFloat(document.getElementById('dr_trays').value) || 0;
     const perTray = parseFloat(document.getElementById('dr_per_tray').value) || 0;
     const produced = Math.round(trays * perTray);
     const damaged = parseFloat(document.getElementById('dr_damaged').value) || 0;
+    const cashSold = parseFloat(document.getElementById('dr_cash_sold')?.value) || 0;
+    const actualLeft = parseFloat(document.getElementById('dr_actual_left')?.value) || 0;
+    const breadPrice = parseFloat(priceEl?.value) || 0;
+    const expenses = parseFloat(document.getElementById('dr_expenses')?.value) || 0;
     const delivered = getTodayDeliveredTotal(dateStr);
+
     document.getElementById('dr_produced_total').innerText = produced + ' رغيف';
     document.getElementById('dr_delivered').innerText = delivered + ' رغيف';
-    const net = produced - (delivered + damaged);
+
+    const net = produced - (delivered + cashSold + damaged + actualLeft);
     const netEl = document.getElementById('dr_net_balance');
     if (net > 0) {
-        netEl.style.color = '#15803d';
-        netEl.innerText = '+' + net + ' رغيف (متبقي)';
+        netEl.style.color = '#0284c7';
+        netEl.innerText = '+' + net + ' رغيف (زيادة غير مسجلة)';
     } else if (net < 0) {
         netEl.style.color = '#dc2626';
         netEl.innerText = net + ' رغيف (عجز)';
     } else {
-        netEl.style.color = '#0284c7';
+        netEl.style.color = '#15803d';
         netEl.innerText = '0 رغيف (متطابق تماماً)';
     }
-     // عرض سجل تحصيل اليوم داخل نافذة الجرد اليومي
-    const drCashBox = document.getElementById('dr_cash_log_box');
-    if (drCashBox) {
-        const todayCashLogs = getTodayCashLogs();
-        const todayTotalCash = Number(todayCashLogs.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
-        const todayBreadCash = Number(todayCashLogs.filter(function(x) { return x.section === 'خبز'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
-        const todayFlourCash = Number(todayCashLogs.filter(function(x) { return x.section === 'دقيق'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
 
+    const drCashBox = document.getElementById('dr_cash_log_box');
+    const todayCashLogs = typeof getTodayCashLogs === 'function' ? getTodayCashLogs() : [];
+    const todayTotalCash = Number(todayCashLogs.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+    const todayBreadCash = Number(todayCashLogs.filter(function(x) { return x.section === 'خبز'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+    const todayFlourCash = Number(todayCashLogs.filter(function(x) { return x.section === 'دقيق'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
+
+    const cashSalesAmount = Number((cashSold * breadPrice).toFixed(2));
+    const drawerNet = Number(((cashSalesAmount + todayTotalCash) - expenses).toFixed(2));
+    const drawerEl = document.getElementById('dr_drawer_net');
+    if (drawerEl) {
+        drawerEl.style.color = drawerNet >= 0 ? '#15803d' : '#dc2626';
+        drawerEl.innerText = drawerNet + ' ج.م';
+    }
+
+    if (drCashBox) {
         const rowsHtml = todayCashLogs.length === 0
             ? '<div style="color:#64748b; text-align:center; padding:6px 0; font-size:0.78rem;">لا توجد مدفوعات مسجلة اليوم</div>'
             : todayCashLogs.map(function(lg) {
@@ -4644,26 +4714,30 @@ function calcDoughReportUI(dateStr) {
                 '<div style="max-height:150px; overflow-y:auto;">' + rowsHtml + '</div>' +
             '</div>';
     }
- 
 }
 function sendDailyDoughWA() {
     saveDoughReport();
     const dateInput = document.getElementById('workDate');
     const dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
-    const d = appData.dailyDough[dateStr] || { trays: 0, perTray: 0, produced: 0, delivered: 0, damaged: 0, net: 0, note: '' };
+    const d = appData.dailyDough[dateStr] || { trays: 0, perTray: 0, produced: 0, delivered: 0, cashSold: 0, damaged: 0, actualLeft: 0, expenses: 0, drawerNet: 0, net: 0, note: '' };
     const lines = [
         { text: "التاريخ: " + dateStr, bold: true },
         { text: "إنتاج المعجن: " + d.trays + " طاولة × " + d.perTray + " = " + d.produced + " رغيف", bold: true },
-        { text: "المسلّم للعملاء اليوم: " + d.delivered + " رغيف" },
-        { text: "تالف / هالك: " + d.damaged + " رغيف" }
+        { text: "المسلّم للعملاء: " + d.delivered + " رغيف" },
+        { text: "مبيعات كاش (شباك): " + (d.cashSold || 0) + " رغيف" },
+        { text: "تالف / هالك: " + d.damaged + " رغيف" },
+        { text: "المتبقي الفعلي آخر اليوم: " + (d.actualLeft || 0) + " رغيف" }
     ];
     if (d.net > 0) {
-        lines.push({ text: "الصافي المتبقي: " + d.net + " رغيف", bold: true });
+        lines.push({ text: "الفرق: زيادة +" + d.net + " رغيف", bold: true });
     } else if (d.net < 0) {
-        lines.push({ text: "العجز اليومي: " + Math.abs(d.net) + " رغيف", bold: true });
+        lines.push({ text: "الفرق: عجز " + Math.abs(d.net) + " رغيف", bold: true });
     } else {
-        lines.push({ text: "الحالة: الجرد متطابق 100%", bold: true });
+        lines.push({ text: "مطابقة الخبز: متطابق تماماً 100%", bold: true });
     }
+    lines.push({ text: "مصروفات اليوم: " + (d.expenses || 0) + " ج.م" });
+    lines.push({ text: "صافي الدرج النقدي: " + (d.drawerNet || 0) + " ج.م", bold: true });
+
     if (d.note) {
         lines.push({ text: "ملاحظة: " + d.note });
     }
@@ -4671,6 +4745,7 @@ function sendDailyDoughWA() {
         shareReceiptAsImage("جرد يومي - المخبز", "تاريخ " + dateStr, lines, "", "جرد-يومي-" + dateStr);
     }
 }
+
 setInterval(function() {
     document.querySelectorAll('input[type="number"]').forEach(function(inp) {
         inp.type = 'text';
