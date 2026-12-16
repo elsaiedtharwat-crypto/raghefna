@@ -473,7 +473,7 @@ details.accordion {
     <span>➕ إضافة عميل جديد</span>
     <span id="addClientArrow" style="font-size:0.75rem; color:#6b7280;">▼</span>
   </div>
-  <div id="addClientBody" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #e5e7eb;">
+  <div id="addClientBody" style="display:block; margin-top:6px; padding-top:6px; border-top:1px dashed #e5e7eb;">
     <div class="controls-grid" style="display:grid; grid-template-columns:1.3fr 1fr; gap:5px;">
       <input type="text" id="newName" placeholder="الاسم بالكامل..." style="font-size:0.78rem; padding:4px 8px; height:32px; box-sizing:border-box;">
       <select id="newType" onchange="toggleMembersInput()" style="font-size:0.75rem; padding:4px 4px; height:32px; box-sizing:border-box;">
@@ -966,8 +966,10 @@ if (fMembers > 0) {
 document.getElementById('newName').value = '';
 document.getElementById('newPhone').value = '';
 saveAll();
+if (typeof goScreen === 'function') goScreen('home', document.querySelectorAll('.m-nav-btn')[0]);
 alert('✅ تم إضافة (' + name + ') في قسم الخبز (' + bMembers + ' أفراد) وقسم الدقيق (' + (fMembers * unitFlour) + ' كجم) بنجاح!');
 return;
+          
 }
 
 // الحالة العادية (قسم واحد فقط)
@@ -987,6 +989,9 @@ document.getElementById('newName').value = '';
 document.getElementById('newPhone').value = '';
 document.getElementById('newMembers').value = '1';
 saveAll();
+if (typeof goScreen === 'function') goScreen('home', document.querySelectorAll('.m-nav-btn')[0]);
+alert('✅ تم حفظ العميل (' + name + ') بنجاح!');
+
 }
 
 const LOAVES_PER_KG = 15;
@@ -6335,47 +6340,55 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
   <button type="button" class="m-nav-btn" onclick="goScreen('prices', this)"><span class="ico">⚖️</span><span>الحصص</span></button>
   <button type="button" class="m-nav-btn" onclick="goScreen('settings', this)"><span class="ico">⚙️</span><span>الإعدادات</span></button>
 </nav>
-
 <script>
 (function() {
-  const elPrices = document.getElementById('dailySettingsBody')?.parentElement;
-  const elTools = document.getElementById('toolsGridBody')?.parentElement;
-  const elDough = document.getElementById('doughReportBox');
-  const elStats = document.getElementById('statsMainCard');
-  const elAdd = document.getElementById('addClientBox');
-  const elSearch = document.getElementById('searchInput')?.parentElement;
-  const elClients = document.getElementById('clientsList');
-
-  ['dailySettingsBody', 'addClientBody', 'bulkBoxWrap'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.style.display = 'block';
-  });
-  if (document.getElementById('toolsGridBody')) document.getElementById('toolsGridBody').style.display = 'grid';
-  if (document.getElementById('statsBoxBody')) document.getElementById('statsBoxBody').classList.add('open');
+  window._currentScreenMode = 'home';
 
   window.goScreen = function(mode, btn) {
+    window._currentScreenMode = mode;
     document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
 
-    document.querySelectorAll('.container > div').forEach(d => {
-      const txt = d.textContent || '';
-      if (txt.includes('⭐') || txt.includes('اختصارات سريعة')) {
-        d.style.display = (mode === 'home') ? '' : 'none';
-      }
-    });
-[elPrices, elTools, elDough, elStats, elAdd, elSearch, elClients, document.getElementById('accordionShortcutsCard')].forEach(el => {
-      if (el) el.style.setProperty('display', 'none', 'important'); 
+    const elPrices = document.getElementById('dailySettingsBody')?.parentElement;
+    const elTools = document.getElementById('toolsGridBody')?.parentElement;
+    const elStats = document.getElementById('statsMainCard');
+    const elAdd = document.getElementById('addClientBox');
+    const elSearch = document.getElementById('searchInput')?.parentElement;
+    const elClients = document.getElementById('clientsList');
+    const accCard = document.getElementById('accordionShortcutsCard');
+
+    // إخفاء جميع الأقسام الرئيسية أولاً
+    [elPrices, elTools, elStats, elAdd, elSearch, elClients, accCard].forEach(el => {
+      if (el) el.style.setProperty('display', 'none', 'important');
     });
 
-    if (mode === 'home') { 
-   const accCard = document.getElementById('accordionShortcutsCard');
-if (accCard) accCard.style.setProperty('display', 'block', 'important');
-      if (elSearch) elSearch.style.setProperty('display', 'block', 'important'); 
-      if (elClients) elClients.style.setProperty('display', 'block', 'important'); 
+    // إخفاء أو إظهار شريط الاختصارات السريعة
+    document.querySelectorAll('.container > div').forEach(d => {
+      if (d.id === 'addClientBox') return; // لا تلمس صندوق إضافة العميل أبداً
+      const txt = d.textContent || '';
+      if (txt.includes('⭐') || txt.includes('اختصارات سريعة')) {
+        d.style.setProperty('display', (mode === 'home') ? 'block' : 'none', 'important');
+      }
+    });
+
+    // إظهار القسم المطلوب فقط
+    if (mode === 'home') {
+      if (accCard) accCard.style.setProperty('display', 'block', 'important');
+      if (elSearch) elSearch.style.setProperty('display', 'block', 'important');
+      if (elClients) elClients.style.setProperty('display', 'block', 'important');
+    } else if (mode === 'add') {
+      if (elAdd) {
+        elAdd.style.setProperty('display', 'block', 'important');
+        const addBody = document.getElementById('addClientBody');
+        if (addBody) addBody.style.setProperty('display', 'block', 'important');
+      }
+    } else if (mode === 'stats') {
+      if (elStats) elStats.style.setProperty('display', 'block', 'important');
+    } else if (mode === 'prices') {
+      if (elPrices) elPrices.style.setProperty('display', 'block', 'important');
+    } else if (mode === 'settings') {
+      if (elTools) elTools.style.setProperty('display', 'block', 'important');
     }
-    if (mode === 'add' && elAdd) elAdd.style.setProperty('display', 'block', 'important');
-    if (mode === 'stats' && elStats) elStats.style.setProperty('display', 'block', 'important');
-    if (mode === 'prices' && elPrices) elPrices.style.setProperty('display', 'block', 'important');
-    if (mode === 'settings' && elTools) elTools.style.setProperty('display', 'block', 'important');
   };
 
   goScreen('home', document.querySelector('.m-nav-btn'));
