@@ -182,6 +182,115 @@ details.accordion summary {
 }
 
     </style>
+  <style>
+  body { padding-bottom: 75px !important; }
+  .m-bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
+    background: #ffffff; border-top: 1px solid #e5e7eb;
+    display: flex; justify-content: space-around; align-items: center;
+    box-shadow: 0 -3px 12px rgba(0,0,0,0.08); z-index: 990;
+    max-width: 550px; margin: 0 auto;
+  }
+  .m-nav-btn {
+    flex: 1; border: none; background: none; display: flex; flex-direction: column;
+    align-items: center; gap: 3px; color: #64748b; font-size: 0.72rem; font-weight: bold; cursor: pointer;
+  }
+  .m-nav-btn.active { color: #78350f; }
+  .m-nav-btn span.ico { font-size: 1.2rem; }
+
+  /* الزر العائم للاختصارات */
+  .m-fab-wrap {
+    position: fixed; bottom: 76px; left: 16px; z-index: 995;
+    display: flex; flex-direction: column-reverse; align-items: flex-start;
+  }
+  .m-fab-btn {
+    width: 52px; height: 52px; border-radius: 50%; background: #d97706; color: #fff;
+    border: none; font-size: 1.4rem; box-shadow: 0 4px 12px rgba(217,119,6,0.4); cursor: pointer; transition: 0.25s;
+  }
+    .m-fab-wrap.open .m-fab-btn { background: #1e293b; font-size: 0; }
+.m-fab-wrap.open .m-fab-btn::after { content: "✕"; font-size: 1.3rem; color: #fff; }
+  .m-fab-menu { display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .m-fab-wrap.open .m-fab-menu { display: flex; }
+  .m-fab-menu button {
+    border-radius: 25px !important; padding: 10px 16px !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2) !important; font-size: 0.85rem !important; width: auto !important;
+  }
+    <style>
+/* تصغير الخطوط والمسافات لتكون أنعم وتعرض عملاء أكثر */
+.header { padding: 8px 10px !important; }
+.header h1 { font-size: 0.95rem !important; }
+.tab { font-size: 0.8rem !important; padding: 6px 4px !important; }
+.container { padding: 8px !important; }
+
+/* تصغير بطاقات العملاء */
+.person-card { padding: 6px 8px !important; margin-bottom: 6px !important; }
+.person-card .p-title, .person-card .p-head > div:first-child { font-size: 0.88rem !important; }
+.person-card .badge { font-size: 0.72rem !important; padding: 2px 6px !important; }
+.person-card .info-cell span { font-size: 0.72rem !important; }
+.person-card .info-cell strong, .person-card .info-cell input { font-size: 0.92rem !important; }
+.person-card input, .person-card select, .person-card button { font-size: 0.82rem !important; }
+
+/* تصغير الشريط السفلي والزر العائم */
+.m-bottom-nav { height: 54px !important; }
+.m-nav-btn { font-size: 0.65rem !important; gap: 1px !important; }
+.m-nav-btn span.ico { font-size: 1rem !important; }
+.m-fab-btn { width: 46px !important; height: 46px !important; font-size: 1.2rem !important; }
+/* تقليص ارتفاع الهيدر البني ورفع المحتوى للأعلى */
+.header { padding: 6px 10px !important; }
+.header-top { gap: 3px !important; }
+.brand-box svg { width: 24px !important; height: 24px !important; }
+ .brand-box > div { display: flex; align-items: baseline; gap: 6px; }
+.brand-sub { display: inline-block !important; font-size: 0.65rem !important; }
+.header-top > div:nth-child(2) { margin-top: 2px !important; padding: 2px 8px !important; }
+.tabs { margin-top: 5px !important; padding: 2px !important; }
+.tab { padding: 4px !important; font-size: 0.78rem !important; }
+   
+.container > div:nth-child(1),
+.container > div:nth-child(2),
+#statsMainCard,
+#addClientBox {
+  display: none;
+}
+ /* تهذيب خانة اختصارات سريعة في مكانها لتظهر في سطر واحد أنيق */
+.container > .card:has(summary),
+.container > details {
+  padding: 6px 10px !important;
+  margin-bottom: 6px !important;
+  border-radius: 10px !important;
+}
+.container summary,
+.container [onclick*="اختصارات"] {
+  font-size: 0.78rem !important;
+  white-space: nowrap !important;
+  padding: 4px 2px !important;
+}
+/* تهذيب صندوق اختصارات سريعة وضبط حجمه في سطر واحد أنيق */
+.container > div:not(#clientsList):not(#emptyMsg):not(#doughReportBox):not(#daySummaryBox) {
+  padding: 6px 10px !important;
+  margin-bottom: 6px !important;
+}
+.container [onclick*="اختصارات"],
+.container summary,
+.container > div > div[onclick] {
+  font-size: 0.78rem !important;
+  padding: 2px 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+ /* تهذيب صندوق اختصارات سريعة أينما وُجد في الصفحة */
+summary,
+details summary * {
+  font-size: 0.78rem !important;
+  padding: 2px 4px !important;
+  white-space: nowrap !important;
+}
+details.accordion {
+  margin: 6px 8px !important;
+  border-radius: 10px !important;
+}
+  
+</style>
 </head>
 <body>
 
@@ -349,8 +458,7 @@ details.accordion summary {
   <span style="font-weight:bold;">📦 جرد اليوم (<span id="dayNameBadge"></span>):</span>
   <span id="daySummary" style="font-weight:bold;">0 رغيف</span>
 </div>
-
-<div class="card" style="padding:8px; margin-bottom:6px;">
+<div class="card" id="statsMainCard" style="padding:8px; margin-bottom:6px;">
   <div onclick="var b=document.getElementById('statsBoxBody'); var a=document.getElementById('statsBoxArrow'); b.classList.toggle('open'); a.innerText=b.classList.contains('open')?'▲':'▼';" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:bold; font-size:0.8rem; color:#334155;">
     <span>الإحصائيات (المصروف والمتبقي)</span>
     <span id="statsBoxArrow" style="font-size:0.75rem; color:#64748b;">▼</span>
@@ -412,6 +520,17 @@ details.accordion summary {
         <textarea id="bulkClientsText" rows="3" placeholder="محمد علي 4&#10;محمود حسن 6" style="width:100%; padding:6px; border-radius:5px; border:1px solid #cbd5e1; font-family:inherit; font-size:0.75rem; box-sizing:border-box;"></textarea>
     </div>
 </div>
+</div>
+<div id="accordionShortcutsCard" style="background:#fff; border-radius:10px; margin:0 0 6px 0; box-shadow:0 1px 3px rgba(0,0,0,0.05); border:1px solid #e2e8f0; overflow:hidden;">
+  <div onclick="var b=document.getElementById('accShortcutsBody'); var a=document.getElementById('accShortcutsArrow'); if(b.style.display==='none'){b.style.display='flex';a.style.transform='rotate(180deg)';}else{b.style.display='none';a.style.transform='rotate(0deg)';}" style="padding:7px 10px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; background:#fff; user-select:none;">
+    <span style="font-weight:bold; color:#0f172a; font-size:0.78rem; white-space:nowrap;">⚡ اختصارات سريعة (صرف / سداد / شهري)</span>
+    <span id="accShortcutsArrow" style="color:#64748b; font-size:0.75rem; transition:transform 0.2s;">▼</span>
+  </div>
+  <div id="accShortcutsBody" style="display:none; padding:8px; background:#f8fafc; border-top:1px solid #e2e8f0; gap:6px; flex-wrap:wrap; justify-content:space-between;">
+    <button type="button" onclick="document.getElementById('bulkDispenseFloatBtn')?.click()" style="flex:1; background:#b45309; color:#fff; border:none; border-radius:6px; padding:7px; font-weight:bold; font-size:0.78rem; cursor:pointer;">🍞 صرف جماعي</button>
+    <button type="button" onclick="document.getElementById('bulkPayFloatBtn')?.click()" style="flex:1; background:#0f766e; color:#fff; border:none; border-radius:6px; padding:7px; font-weight:bold; font-size:0.78rem; cursor:pointer;">☑️ سداد جماعي</button>
+    <button type="button" onclick="document.getElementById('monthlyStmtFloatBtn')?.click()" style="flex:1; background:#1e3a8a; color:#fff; border:none; border-radius:6px; padding:7px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📅 كشف الشهري</button>
+  </div>
 </div>
 
 <div class="card" style="padding:8px;">
@@ -950,14 +1069,14 @@ const targetTab = 'daily';
     }
     const delSet = new Set((appData.deletedIds || []).map(String));
 
-const existingById = appData.clients[targetTab].find(
-  (c) => !delSet.has(String(c.id)) && String(c.sourceFlourClientId) === String(fCust.id)
-);
+    const existingById = appData.clients[targetTab].find(
+      (c) => !delSet.has(String(c.id)) && String(c.sourceFlourClientId) === String(fCust.id)
+    );
 
     const existingByName = !existingById
       ? appData.clients[targetTab].find(
           (c) =>
-            (!c.sourceFlourClientId || c.sourceFlourClientId === fCust.id) &&
+            !delSet.has(String(c.id)) &&
             normalizeName(c.name) === cleanName
         )
       : null;
@@ -967,7 +1086,7 @@ const existingById = appData.clients[targetTab].find(
       bCust = {
         id: makeUid('c'),
         sourceFlourClientId: fCust.id,
-        name: cleanName,
+        name: fCust.name.trim(),
         type: 'support',
         phone: fCust.phone || '',
         members: 0,
@@ -976,7 +1095,6 @@ const existingById = appData.clients[targetTab].find(
       appData.clients[targetTab].unshift(bCust);
     } else {
       bCust.sourceFlourClientId = fCust.id;
-      bCust.name = cleanName;
       if (!Array.isArray(bCust.pauseHistory)) bCust.pauseHistory = [];
     }
 
@@ -5998,25 +6116,24 @@ window.importBulkClients = function() {
 
         if (document.getElementById('accordionShortcutsCard')) return;
 
-        // 2. البحث عن شريط الاستيراد أو إضافة عميل جديد لوضع الشريط تحته بنفس التنسيق
         const searchInput = document.querySelector('input[placeholder*="ابحث بالاسم"]');
         const searchBoxContainer = searchInput ? searchInput.parentElement : null;
 
         const barWrapper = document.createElement('div');
         barWrapper.id = 'accordionShortcutsCard';
-        barWrapper.style.cssText = 'background:#fff; border-radius:12px; margin:8px 0; box-shadow:0 1px 4px rgba(0,0,0,0.08); border:1px solid #e2e8f0; overflow:hidden;';
+        // تقليل الهوامش الخارجية وجعله أنحف
+        barWrapper.style.cssText = 'background:#fff; border-radius:10px; margin:0 0 6px 0; box-shadow:0 1px 3px rgba(0,0,0,0.05); border:1px solid #e2e8f0; overflow:hidden;';
 
-        // رأس الشريط المطوي (مطابق لشكل الأشرطة في تطبيقك)
+        // تصغير الحشوة الداخلية وحجم الخط ليكون في سطر واحد رفيع
         const header = document.createElement('div');
-        header.style.cssText = 'padding:12px 14px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; background:#fff; user-select:none;';
+        header.style.cssText = 'padding:7px 10px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; background:#fff; user-select:none;';
         header.innerHTML =
-            '<span id="accShortcutsArrow" style="color:#475569; font-size:0.8rem; transition:transform 0.2s;">▼</span>' +
-            '<span style="font-weight:bold; color:#0f172a; font-size:0.95rem;">⚡ اختصارات سريعة (صرف / سداد / شهري)</span>';
+            '<span style="font-weight:bold; color:#0f172a; font-size:0.78rem; white-space:nowrap;">⚡ اختصارات سريعة (صرف / سداد / شهري)</span>' +
+            '<span id="accShortcutsArrow" style="color:#64748b; font-size:0.75rem; transition:transform 0.2s;">▼</span>';
 
-        // محتوى الشريط المطوي (مغلق افتراضياً)
         const body = document.createElement('div');
         body.id = 'accShortcutsBody';
-        body.style.cssText = 'display:none; padding:10px 12px; background:#f8fafc; border-top:1px solid #e2e8f0; gap:8px; flex-wrap:wrap; justify-content:space-between;';
+        body.style.cssText = 'display:none; padding:8px; background:#f8fafc; border-top:1px solid #e2e8f0; gap:6px; flex-wrap:wrap; justify-content:space-between;';
 
         const buttons = [
             { label: '🍞 صرف جماعي', bg: '#b45309', targetId: 'bulkDispenseFloatBtn' },
@@ -6054,10 +6171,7 @@ window.importBulkClients = function() {
         }
     }
 document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bulkPayFloatBtn, #monthlyStmtFloatBtn { display: none !important; }</style>');
-    setTimeout(mountAccordionBar, 350);
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() { setTimeout(mountAccordionBar, 350); });
-    }
+    mountAccordionBar();
 })();
  // =========================================================================
 // وحدة تسجيل وعرض وتعديل وحذف تواريخ التسليم والسداد داخل بطاقة الدقيق
@@ -6211,6 +6325,60 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
     }
 
     setInterval(injectFlourLogsToCards, 500);
+})();
+</script>
+    <!-- الشريط السفلي النهائي -->
+<nav class="m-bottom-nav">
+  <button type="button" class="m-nav-btn active" onclick="goScreen('home', this)"><span class="ico">🏠</span><span>التوزيع</span></button>
+  <button type="button" class="m-nav-btn" onclick="goScreen('add', this)"><span class="ico">➕</span><span>عميل +</span></button>
+  <button type="button" class="m-nav-btn" onclick="goScreen('stats', this)"><span class="ico">📊</span><span>الإحصائيات</span></button>
+  <button type="button" class="m-nav-btn" onclick="goScreen('prices', this)"><span class="ico">⚖️</span><span>الحصص</span></button>
+  <button type="button" class="m-nav-btn" onclick="goScreen('settings', this)"><span class="ico">⚙️</span><span>الإعدادات</span></button>
+</nav>
+
+<script>
+(function() {
+  const elPrices = document.getElementById('dailySettingsBody')?.parentElement;
+  const elTools = document.getElementById('toolsGridBody')?.parentElement;
+  const elDough = document.getElementById('doughReportBox');
+  const elStats = document.getElementById('statsMainCard');
+  const elAdd = document.getElementById('addClientBox');
+  const elSearch = document.getElementById('searchInput')?.parentElement;
+  const elClients = document.getElementById('clientsList');
+
+  ['dailySettingsBody', 'addClientBody', 'bulkBoxWrap'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display = 'block';
+  });
+  if (document.getElementById('toolsGridBody')) document.getElementById('toolsGridBody').style.display = 'grid';
+  if (document.getElementById('statsBoxBody')) document.getElementById('statsBoxBody').classList.add('open');
+
+  window.goScreen = function(mode, btn) {
+    document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    document.querySelectorAll('.container > div').forEach(d => {
+      const txt = d.textContent || '';
+      if (txt.includes('⭐') || txt.includes('اختصارات سريعة')) {
+        d.style.display = (mode === 'home') ? '' : 'none';
+      }
+    });
+[elPrices, elTools, elDough, elStats, elAdd, elSearch, elClients, document.getElementById('accordionShortcutsCard')].forEach(el => {
+      if (el) el.style.setProperty('display', 'none', 'important'); 
+    });
+
+    if (mode === 'home') { 
+   const accCard = document.getElementById('accordionShortcutsCard');
+if (accCard) accCard.style.setProperty('display', 'block', 'important');
+      if (elSearch) elSearch.style.setProperty('display', 'block', 'important'); 
+      if (elClients) elClients.style.setProperty('display', 'block', 'important'); 
+    }
+    if (mode === 'add' && elAdd) elAdd.style.setProperty('display', 'block', 'important');
+    if (mode === 'stats' && elStats) elStats.style.setProperty('display', 'block', 'important');
+    if (mode === 'prices' && elPrices) elPrices.style.setProperty('display', 'block', 'important');
+    if (mode === 'settings' && elTools) elTools.style.setProperty('display', 'block', 'important');
+  };
+
+  goScreen('home', document.querySelector('.m-nav-btn'));
 })();
 </script>
 </body>
