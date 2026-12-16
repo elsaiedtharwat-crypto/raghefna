@@ -277,6 +277,14 @@ details.accordion summary {
 <div id="dr_needed_hint" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:5px; padding:4px 6px; font-size:0.74rem; font-weight:bold; text-align:center; margin-bottom:5px;">🥖 المطلوب عجنه لتغطية الخبز: جاري الحساب...</div>
     
                 <div style="font-size:0.75rem; color:#15803d; font-weight:bold; text-align:center; margin-bottom:4px;">🔥 إنتاج المعجن اليوم (طوايل × أرغفة)</div>
+    <div style="display:flex; align-items:center; gap:4px; margin-bottom:6px;">
+    <input type="number" id="dr_trays" oninput="saveDoughReport()" placeholder="الطوايل" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
+    <span style="font-weight:bold; color:#15803d; font-size:0.9rem;">×</span>
+    <input type="number" id="dr_per_tray" oninput="saveDoughReport()" placeholder="أرغفة الطاولة" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
+    <span style="font-weight:bold; color:#15803d; font-size:0.9rem;">=</span>
+    <div id="dr_produced_total" style="flex:1.1; background:#dcfce7; color:#15803d; border-radius:5px; padding:5px 4px; text-align:center; font-weight:bold; font-size:0.85rem; white-space:nowrap;">0 رغيف</div>
+</div>
+</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
                 <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:5px; text-align:center;">
                     <div style="font-size:0.72rem; color:#334155; font-weight:bold;">🥖 المسلّم للعملاء اليوم</div>
