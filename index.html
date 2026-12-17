@@ -369,6 +369,17 @@ details.accordion {
         <button type="button" onclick="openProtectedDailyInventory()" style="padding:8px 6px; background:#b45309; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">جرد يومي</button>
         <button type="button" onclick="closeAndCarryOverMonth()" style="padding:8px 6px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">إغلاق الشهر وترحيل</button>
         <button type="button" id="archiveMemBtn" onclick="archiveOldMonths()" style="padding:8px 6px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.76rem; cursor:pointer;">أرشفة الذاكرة (0%)</button>
+      <div style="grid-column: 1 / -1; background:#fefce8; border:1px solid #fde047; border-radius:8px; padding:8px; margin-top:4px; box-sizing:border-box;">
+    <div style="font-size:0.78rem; font-weight:bold; color:#854d0e; margin-bottom:5px;">🏪 تخصيص اسم المخبز ورقم الهاتف (للطباعة والواتساب):</div>
+    <div style="display:flex; flex-direction:column; gap:5px;">
+        <input type="text" id="sys_bakery_name" placeholder="اسم المخبز (مثال: مخبز البركة البلدي)" style="width:100%; padding:6px 8px; border:1px solid #facc15; border-radius:6px; font-weight:bold; font-size:0.78rem; background:#fff; box-sizing:border-box;">
+        <div style="display:flex; gap:5px;">
+            <input type="tel" id="sys_bakery_phone" dir="ltr" placeholder="رقم هاتف المخبز (اختياري)" style="flex:1; min-width:0; padding:6px 8px; border:1px solid #facc15; border-radius:6px; font-weight:bold; font-size:0.78rem; background:#fff; text-align:center; box-sizing:border-box;">
+            <button type="button" onclick="saveBakeryInfo()" style="background:#ca8a04; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer; flex-shrink:0;">💾 حفظ</button>
+        </div>
+    </div>
+</div>
+
 <div style="grid-column: 1 / -1; background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:8px; margin-top:4px; box-sizing:border-box;">
     <div style="font-size:0.78rem; font-weight:bold; color:#1e40af; margin-bottom:5px;">📅 تاريخ بداية العمل الفعلي (اختياري):</div>
     <div style="display:flex; gap:4px; align-items:center;">
@@ -638,6 +649,16 @@ details.accordion {
 }
 #statsBoxBody:not(.open) {
     display: none !important;
+}
+html, body, .container, #clientsList, #statsBoxBody, #statsArea, details.accordion {
+    overflow-anchor: none !important;
+    scroll-behavior: auto !important;
+}
+
+details.accordion > summary {
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
   </style>
@@ -1677,6 +1698,100 @@ function setManualPrevDebt(clientId, val) {
         saveAll();
         alert('✓ تم حفظ الملاحظة');
     }
+function showInAppPrintPreview(titleText, bodyHtml) {
+    const old = document.getElementById('inAppPrintModal');
+    if (old) old.remove();
+
+    if (!document.getElementById('inAppPrintCss')) {
+        const st = document.createElement('style');
+        st.id = 'inAppPrintCss';
+        st.innerHTML =
+            '@media print { ' +
+                'body > *:not(#inAppPrintModal) { display: none !important; } ' +
+                '#inAppPrintModal { position: static !important; inset: auto !important; overflow: visible !important; padding: 0 !important; background: #fff !important; } ' +
+                '.no-print-bar { display: none !important; } ' +
+                '#inAppPrintContent.thermal-80 { width: 76mm !important; max-width: 76mm !important; font-size: 13px !important; margin: 0 !important; padding: 2mm !important; } ' +
+                '#inAppPrintContent.thermal-80 table { font-size: 11px !important; } ' +
+                '#inAppPrintContent.thermal-58 { width: 54mm !important; max-width: 54mm !important; font-size: 11px !important; margin: 0 !important; padding: 1mm !important; } ' +
+                '#inAppPrintContent.thermal-58 table { font-size: 9.5px !important; } ' +
+                '#inAppPrintContent.thermal-58 h2 { font-size: 13px !important; } ' +
+            '}';
+        document.head.appendChild(st);
+    }
+
+    const modal = document.createElement('div');
+    modal.id = 'inAppPrintModal';
+    modal.style.cssText = 'position:fixed; inset:0; background:#fff; z-index:999999; overflow-y:auto; padding:12px; box-sizing:border-box; direction:rtl; font-family:Tahoma,Arial,sans-serif; color:#0f172a;';
+    modal.innerHTML =
+        '<div class="no-print-bar" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; margin-bottom:14px; max-width:650px; margin-left:auto; margin-right:auto;">' +
+            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'\'; window.print();" style="padding:9px 6px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🖨️ طباعة A4 / PDF</button>' +
+            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'thermal-80\'; window.print();" style="padding:9px 6px; background:#0284c7; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🧾 بون عريض (80mm)</button>' +
+            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'thermal-58\'; window.print();" style="padding:9px 6px; background:#0369a1; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🧾 بون صغير (58mm)</button>' +
+            '<button type="button" onclick="document.getElementById(\'inAppPrintModal\').remove()" style="padding:9px 6px; background:#dc2626; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">✕ إغلاق ورجوع</button>' +
+        '</div>' +
+        '<div id="inAppPrintContent" style="max-width:650px; margin:auto;">' + bodyHtml + '</div>';
+
+    document.body.appendChild(modal);
+}
+
+ function printClientStatement(clientId) {
+    const ym = getMonthKey();
+    const client = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+    if (!client) return;
+
+    const rec = getRecord(activeTab, clientId, ym);
+    const f = calcFinancials(client, rec, ym, 0);
+    const todayDate = getSelectedWorkDate();
+
+    const logsRows = (rec.logs || []).length === 0
+        ? '<tr><td colspan="2" style="text-align:center; color:#64748b;">لا توجد حركات صرف مسجلة في هذا الشهر</td></tr>'
+        : rec.logs.map(function(l) {
+            return '<tr><td>' + l.date + ' (' + formatDayName(l.date) + ')</td><td><b>' + l.amount + '</b> رغيف</td></tr>';
+        }).join('');
+
+    const payRows = (rec.paymentLogs || []).length === 0
+        ? '<tr><td colspan="2" style="text-align:center; color:#64748b;">لا توجد دفعات مسددة في هذا الشهر</td></tr>'
+        : rec.paymentLogs.map(function(p) {
+            return '<tr><td>' + p.date + ' (' + formatDayName(p.date) + ')</td><td><b>' + Number(p.amount).toFixed(2) + '</b> ج.م</td></tr>';
+        }).join('');
+
+    const balLabel = f.balance > 0.01
+        ? ('المتبقي على العميل: ' + f.balance.toFixed(2) + ' ج.م')
+        : (f.balance < -0.01 ? ('رصيد دائن للعميل: ' + Math.abs(f.balance).toFixed(2) + ' ج.م') : 'الحساب خالص (0.00 ج.م)');
+    const htmlContent =
+        '<div style="text-align:center; border-bottom:2px solid #1e293b; padding-bottom:8px; margin-bottom:12px;">' +
+      '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — كشف حساب عميل</h2>' +
+(getBakeryHeaderInfo().phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + getBakeryHeaderInfo().phone + '</b></div>' : '') +
+            '<div style="font-size:0.85rem;">شهر: <b>' + ym + '</b> | تاريخ الطباعة: <b>' + todayDate + '</b></div>' +
+        '</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:8px; margin-bottom:12px; font-size:0.85rem;">' +
+            '<div>العميل: <b>' + client.name + '</b></div>' +
+            '<div>النظام: <b>' + (client.type === 'support' ? 'دعم (' + (client.members || 0) + ' أفراد)' : 'خبز حر') + '</b></div>' +
+            (client.phone ? '<div>الهاتف: <b>' + client.phone + '</b></div>' : '') +
+        '</div>' +
+        (client.type === 'support' ? (
+            '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; text-align:center;">' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">الحصة + الترحيل</span><strong>' + (f.quota + f.prevCarry) + ' رغيف</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المنصرف</span><strong>' + f.dispensed + ' رغيف</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">المتبقي</span><strong>' + f.remaining + ' رغيف</strong></div>' +
+            '</div>'
+        ) : '') +
+        '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; text-align:center;">' +
+            '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المطلوب</span><strong>' + f.netRequired.toFixed(2) + ' ج.م</strong></div>' +
+            '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المسدد</span><strong>' + f.paidThisMonth.toFixed(2) + ' ج.م</strong></div>' +
+            '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">متأخرات سابقة</span><strong>' + f.prevDebt.toFixed(2) + ' ج.م</strong></div>' +
+        '</div>' +
+        '<div style="text-align:center; font-size:1.05rem; font-weight:bold; padding:9px; border:2px solid #0f172a; border-radius:8px; background:#f1f5f9; margin-bottom:12px;">' + balLabel + '</div>' +
+        (rec.notes ? '<div style="margin-bottom:10px; font-size:0.85rem;"><b>ملاحظات:</b> ' + rec.notes + '</div>' : '') +
+        '<h4 style="margin:8px 0 5px;">📋 تفصيل حركات الصرف:</h4>' +
+        '<table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.85rem;"><thead><tr><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">التاريخ واليوم</th><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">الكمية المنصرفة</th></tr></thead><tbody>' + logsRows.replace(/<td>/g, '<td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">') + '</tbody></table>' +
+        '<h4 style="margin:8px 0 5px;">💵 تفصيل الدفعات المسددة:</h4>' +
+        '<table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.85rem;"><thead><tr><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">تاريخ السداد</th><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">المبلغ المدفوع</th></tr></thead><tbody>' + payRows.replace(/<td>/g, '<td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">') + '</tbody></table>';
+
+    showInAppPrintPreview('كشف حساب - ' + client.name, htmlContent);
+}
+
+ 
   function toggleSettleMonth(clientId) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
@@ -1923,6 +2038,47 @@ function fillFirstNextMonth() {
         inp.type = 'date';
         inp.value = firstNextIso;
     }
+}
+function getBakeryHeaderInfo() {
+    const name = (appData && appData.bakeryName && appData.bakeryName.trim()) ? appData.bakeryName.trim() : 'دفتر المخبز';
+    const phone = (appData && appData.bakeryPhone && appData.bakeryPhone.trim()) ? appData.bakeryPhone.trim() : '';
+    return { name: name, phone: phone };
+}
+
+function applyBakeryBranding() {
+    const info = getBakeryHeaderInfo();
+    const nameInp = document.getElementById('sys_bakery_name');
+    const phoneInp = document.getElementById('sys_bakery_phone');
+    if (nameInp && document.activeElement !== nameInp) nameInp.value = (appData && appData.bakeryName) || '';
+    if (phoneInp && document.activeElement !== phoneInp) phoneInp.value = (appData && appData.bakeryPhone) || '';
+    const h1El = document.querySelector('h1');
+    if (h1El) {
+        h1El.innerText = info.name;
+        h1El.style.setProperty('font-size', info.name.length > 12 ? '0.88rem' : '1.1rem', 'important');
+        h1El.style.setProperty('white-space', 'nowrap', 'important');
+    }
+    const syncBtnEl = document.getElementById('syncBtn');
+    if (syncBtnEl) {
+        syncBtnEl.style.setProperty('flex-shrink', '0', 'important');
+        syncBtnEl.style.setProperty('white-space', 'nowrap', 'important');
+    }
+        if (h1El.parentElement) {
+            h1El.parentElement.style.setProperty('display', 'flex', 'important');
+            h1El.parentElement.style.setProperty('flex-direction', 'column', 'important');
+            h1El.parentElement.style.setProperty('align-items', 'flex-start', 'important');
+        }
+
+}
+
+function saveBakeryInfo() {
+    const nameVal = (document.getElementById('sys_bakery_name').value || '').trim();
+    const phoneVal = (document.getElementById('sys_bakery_phone').value || '').trim();
+    appData.bakeryName = nameVal;
+    appData.bakeryPhone = phoneVal;
+    appData.updatedAt = Date.now();
+    applyBakeryBranding();
+    saveAll(false);
+    alert('✅ تم حفظ بيانات المخبز بنجاح! ستظهر الآن في الطباعة ورسائل الواتساب.');
 }
 
 function confirmWorkStartDate() {
@@ -2439,6 +2595,7 @@ function sendMonthlyReportWA() {
         openWhatsAppLink('', msg);
     }
   function render() {
+    applyBakeryBranding();
     const keepScroll = !window.focusedClientId;
     const prevY = keepScroll ? window.scrollY : 0;
     window.openCardIds = window.openCardIds || {};
@@ -2687,7 +2844,7 @@ cardsHtml +=
     '</div>';
 })() +
   (f.extraLoaves > 0 ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
-  '<details class="accordion"><summary>📊 التفاصيل والسجلات وحالة البطاقة</summary>' +
+'<details class="accordion"' + (window.openDetailsIds && window.openDetailsIds[c.id] ? ' open' : '') + ' ontoggle="window.openDetailsIds=window.openDetailsIds||{}; window.openDetailsIds[\'' + c.id + '\']=this.open;"><summary style="padding:6px 4px; cursor:pointer; user-select:none;">📊 التفاصيل والسجلات وحالة البطاقة</summary>' +
 
               '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
                     '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
@@ -2769,8 +2926,10 @@ cardsHtml +=
                         refundSectionHtml +
                         '<button class="log-btn" style="background:#ede9fe; border-color:#c4b5fd; color:#4c1d95; margin-top:6px;" onclick="var el=document.getElementById(\'plg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">💵 سجل الدفعات (' + rec.paymentLogs.length + ')</button>' +
                         '<div class="logs-box" id="plg_' + c.id + '">' + (payLogsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد دفعات مسجلة</div>') + '</div>' +
-                        '<div style="font-size:0.72rem; font-weight:bold; margin-top:6px; color:#6b7280;">📝 ملاحظات كشف الحساب:</div>' +
+                          '<div style="font-size:0.72rem; font-weight:bold; margin-top:6px; color:#6b7280;">📝 ملاحظات كشف الحساب:</div>' +
                         '<div class="notes-area"><input type="text" id="note_' + c.id + '" value="' + (rec.notes || '') + '" placeholder="اكتب ملاحظة للعميل..."><button class="btn-save-note" onclick="saveNote(\'' + c.id + '\')">حفظ</button></div>' +
+                        '<button type="button" onclick="printClientStatement(\'' + c.id + '\')" style="width:100%; margin-top:8px; padding:8px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.82rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">🖨️ طباعة / حفظ كشف حساب العميل (PDF)</button>' +
+
                     '</div>' +
                         '</div>' +
               '</div>';
@@ -3030,8 +3189,11 @@ function mergeData(local, remote) {
     });
     out.payModes = mergedPM;
     localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(mergedPM));
-  
-    return out;
+if (remote.machineState && !isLocalNewer) {
+    out.machineState = remote.machineState;
+}
+
+  return out;
 }
 
   const BACKUP_LIST_KEY = 'raghefna_daily_snapshots_v1';
@@ -3285,31 +3447,67 @@ async function pullCloud() {
         isSyncing = false;
     }
 }
-
     function openSyncModal() {
-        document.getElementById('roomCodeInput').value = roomCode;
+        const inp = document.getElementById('roomCodeInput');
+        if (inp) {
+            inp.value = roomCode || '';
+            setTimeout(() => { inp.focus(); inp.select(); }, 50);
+        }
         document.getElementById('syncModal').style.display = 'flex';
     }
 
     async function connectRoom() {
-        const code = document.getElementById('roomCodeInput').value.trim().toLowerCase();
-        if (!code) return alert('أدخل كود الغرفة أولاً');
-        roomCode = code;
+        const newCode = document.getElementById('roomCodeInput').value.trim().toLowerCase();
+        if (!newCode) return alert('أدخل كود الغرفة أولاً');
+
+        const oldCode = (roomCode || '').trim().toLowerCase();
+        if (oldCode && oldCode === newCode) {
+            closeModal('syncModal');
+            await pullCloud();
+            await saveAll(true);
+            return alert('✅ تم تحديث المزامنة على نفس الكود (' + newCode + ') بنجاح.');
+        }
+
+        let transferOnly = false;
+        if (oldCode && oldCode !== newCode) {
+            const modeChoice = prompt(
+                'تعديل كود الغرفة من (' + oldCode + ') إلى (' + newCode + '):\n\n' +
+                '1 = نقل بياناتي الحالية إلى الكود الجديد (تغيير الكود فقط)\n' +
+                '2 = الاتصال بغرفة موجودة وجلب بياناتها (مزامنة جهازين)',
+                '1'
+            );
+            if (!modeChoice) return;
+            if (modeChoice.trim() === '1') {
+                transferOnly = true;
+            }
+        }
+
+        roomCode = newCode;
         localStorage.setItem(ROOM_KEY, roomCode);
         closeModal('syncModal');
+
         isSyncing = false;
-        await pullCloud();
-        isSyncing = false;
-        await saveAll(true);
+        if (transferOnly) {
+            // رفع البيانات الحالية مباشرة للكود الجديد دون سحب بيانات قديمة
+            await saveAll(true);
+            alert('✅ تم تغيير كود الغرفة ونقل بياناتك إلى (' + newCode + ') بنجاح!');
+        } else {
+            await pullCloud();
+            isSyncing = false;
+            await saveAll(true);
+            alert('✅ تم الاتصال والمزامنة مع الغرفة (' + newCode + ') بنجاح!');
+        }
     }
 
     function disconnectRoom() {
+        if (!confirm('هل تريد فصل الربط السحابي عن هذا الجهاز؟ (ستبقى بياناتك محفوظة محلياً)')) return;
         roomCode = '';
         localStorage.removeItem(ROOM_KEY);
         document.getElementById('syncText').innerText = '📡 ربط';
         document.getElementById('syncBtn').className = 'top-btn';
         closeModal('syncModal');
     }
+
 const MASTER_PIN = '998877';
 
     function openPinModal() {
@@ -3746,6 +3944,83 @@ function deleteFlourTrade(tradeId) {
         saveAll();
     }
 }
+function getMachineStats() {
+    if (!appData.machineState) {
+        appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0 };
+    }
+    return appData.machineState;
+}
+
+function addMachineBalance() {
+    const inp = document.getElementById('machineAddInput');
+    const val = parseFloat(inp ? inp.value : 0) || 0;
+    if (val <= 0) return alert('اكتب عدد الأرغفة المراد إضافتها للماكينة');
+    const st = getMachineStats();
+    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) + val);
+    inp.value = '';
+    saveAll(false);
+}
+
+function recordMachinePunched(autoVal) {
+    const inp = document.getElementById('machinePunchInput');
+    const val = autoVal !== undefined ? autoVal : (parseFloat(inp ? inp.value : 0) || 0);
+    if (val <= 0) return alert('اكتب الرصيد المضروب على الماكينة');
+    const st = getMachineStats();
+    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) - val);
+    st.todayPunched = Math.round((parseFloat(st.todayPunched) || 0) + val);
+    if (inp) inp.value = '';
+    saveAll(false);
+}
+function editMachinePunched() {
+    const st = getMachineStats();
+    const oldVal = parseFloat(st.todayPunched) || 0;
+    const input = prompt('تعديل إجمالي الرصيد المضروب اليوم على الماكينة (الحالي: ' + oldVal + ' رغيف):', oldVal);
+    if (input === null) return;
+    const newVal = parseFloat(input);
+    if (isNaN(newVal) || newVal < 0) return alert('يرجى إدخال رقم صحيح.');
+
+    const diff = newVal - oldVal;
+    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) - diff);
+    st.todayPunched = Math.round(newVal);
+    saveAll(false);
+}
+function changeMachineTargetSacks() {
+    const st = getMachineStats();
+    const curSacks = parseFloat(st.targetSacks) || 6;
+    const input = prompt('أدخل عدد الشكائر المستهدفة للضرب اليوم (مثلاً 5 أو 6 أو 7):', curSacks);
+    if (input === null) return;
+    const val = parseFloat(input);
+    if (isNaN(val) || val <= 0) return alert('يرجى إدخال عدد صحيح أكبر من صفر.');
+    st.targetSacks = val;
+    saveAll(false);
+}
+function settleMachineCycle() {
+    const st = getMachineStats();
+    const toRestore = parseFloat(st.lastPunched) || 0;
+    const currentToday = parseFloat(st.todayPunched) || 0;
+
+    if (toRestore <= 0 && currentToday <= 0) {
+        return alert('لا توجد حركات ضرب معلقة لتنزيلها الآن.');
+    }
+
+    const msg = toRestore > 0
+        ? 'هل نزل رصيد السيستم الجديد؟\nسيتم إضافة (' + toRestore + ' رغيف) مضروب الأمس إلى الرصيد، وترحيل (' + currentToday + ' رغيف) مضروب اليوم للدورة القادمة.'
+        : 'هل أنهيت ضرب اليوم (' + currentToday + ' رغيف)؟\nسيتم ترحيله كـ "مضروب الأمس" لينزل في الرصيد عند ضغطة التنزيل القادمة.';
+
+    if (!confirm(msg)) return;
+
+    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) + toRestore);
+    st.lastPunched = currentToday;
+    st.todayPunched = 0;
+    saveAll(false);
+}
+
+function resetMachineState() {
+    if (!confirm('هل تريد تصفير عدادات ماكينة الخبز بالكامل؟')) return;
+    appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0 };
+    saveAll(false);
+}
+
     // تسجيل استلام دقيق وارد للمخزن
 function addFlourIncoming() {
         const inp = document.getElementById('flourInKgInput');
@@ -4125,8 +4400,11 @@ function renderFlour() {
   const actualStockRem = Number((totalIncomingKg - totalOutgoingKg).toFixed(2));
     
     // تحويل المتبقي الفعلي إلى شكائر وأرغفة
-    const remSacks = (actualStockRem / 50).toFixed(1);
-    const remLoavesEq = Math.max(0, Math.round((actualStockRem / 50) * 725));
+      const mStats = getMachineStats();
+    const machineReservedKg = Number(((mStats.currentBalance / 725) * 50).toFixed(2));
+    const freeAvailableKg = Number((actualStockRem - machineReservedKg).toFixed(2));
+    const remSacks = (freeAvailableKg / 50).toFixed(2);
+    const remLoavesEq = Math.round((freeAvailableKg / 50) * 725);
     const pureFlourDueKg = (appData.clients.flour || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0)), 0);
     const todayFlourCashList = getTodayCashLogs().filter(function(x) { return x.section === 'دقيق'; });
     const todayFlourPaidTotal = Number(todayFlourCashList.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
@@ -4171,21 +4449,75 @@ function renderFlour() {
                     '</div>' +
                 '</div>' +
             '</div>' +
-      '<div style="background:#fff; padding:9px 12px; border-radius:8px; border:1px solid #fde68a;">' +
+            (function() {
+                const targetSacks = parseFloat(mStats.targetSacks) || 6;
+                const targetLoaves = Math.round(targetSacks * 725);
+                const punchedNow = parseFloat(mStats.todayPunched) || 0;
+                const diffFromTarget = targetLoaves - punchedNow;
+                const editTargetBtn = '<button type="button" onclick="changeMachineTargetSacks()" style="background:#fff; border:1px solid currentColor; color:inherit; border-radius:4px; padding:1px 5px; font-size:0.65rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + targetSacks + ' ش</button>';
+
+                const stockSacks = Number((actualStockRem / 50).toFixed(2));
+                const machineSacks = Number((mStats.currentBalance / 725).toFixed(2));
+                const diffSacks = Number((stockSacks - machineSacks).toFixed(2));
+
+                const stockCompareBar =
+                    '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 7px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center; font-size:0.69rem; white-space:nowrap;">' +
+                        '<span>🏪 المخزن: <b style="color:' + (stockSacks >= 0 ? '#15803d' : '#dc2626') + ';">' + stockSacks + ' ش</b> <small style="color:#64748b;">(' + actualStockRem + ' كجم)</small></span>' +
+                        '<span style="font-weight:bold; color:' + (diffSacks >= 0 ? '#0369a1' : '#b45309') + ';">' + (diffSacks >= 0 ? 'فائض: +' + diffSacks : 'فرق: ' + diffSacks) + ' ش</span>' +
+                    '</div>';
+
+                const targetBanner = diffFromTarget > 0
+                    ? '<div style="background:#fef3c7; border:1px solid #fcd34d; color:#b45309; padding:4px 7px; border-radius:6px; font-size:0.69rem; font-weight:bold; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;"><span>⚠️ ينقصك لإكمال ' + targetSacks + ' ش: <b>' + diffFromTarget + ' رغيف</b></span>' + editTargetBtn + '</div>'
+                    : '<div style="background:#dcfce7; border:1px solid #86efac; color:#15803d; padding:4px 7px; border-radius:6px; font-size:0.69rem; font-weight:bold; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;"><span>✅ اكتمل مستهدف ' + targetSacks + ' ش' + (diffFromTarget < 0 ? ' (+' + Math.abs(diffFromTarget) + ')' : '') + '</span>' + editTargetBtn + '</div>';
+
+                return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; border:1px solid #bae6fd; margin-bottom:6px;">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">' +
+                        '<div>' +
+                            '<div style="font-size:0.78rem; color:#0369a1; font-weight:bold;">📠 رصيد ماكينة الخبز (السيستم)</div>' +
+                            '<div style="font-size:0.68rem; color:#475569; margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
+                                '<span>أمس: <b style="color:#0284c7;">' + mStats.lastPunched + '</b></span>' +
+                                '<span>| اليوم: <b style="color:#dc2626;">' + mStats.todayPunched + '</b></span>' +
+                                '<button type="button" onclick="editMachinePunched()" style="background:#fff; border:1px solid #cbd5e1; color:#334155; border-radius:4px; padding:0px 5px; font-size:0.65rem; font-weight:bold; cursor:pointer;">✏️ تعديل</button>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div style="text-align:left;">' +
+                            '<div style="font-size:0.95rem; font-weight:bold; color:' + (mStats.currentBalance >= 0 ? '#0284c7' : '#dc2626') + '; white-space:nowrap;">' + mStats.currentBalance + ' رغيف <button type="button" onclick="resetMachineState()" title="تصفير العدادات" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.72rem; padding:0;">↺</button></div>' +
+                            '<div style="font-size:0.68rem; color:#0369a1; font-weight:bold;">= ' + (mStats.currentBalance / 725).toFixed(2) + ' شيكارة</div>' +
+                        '</div>' +
+                    '</div>' +
+                    stockCompareBar +
+                    targetBanner +
+                    '<div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; padding-top:5px; border-top:1px dashed #bae6fd;">' +
+                        '<div style="display:flex; gap:3px;">' +
+                            '<input type="number" id="machineAddInput" placeholder="+ رصيد" style="width:100%; min-width:0; padding:4px; border:1px solid #7dd3fc; border-radius:5px; text-align:center; font-size:0.72rem; font-weight:bold; background:#fff;">' +
+                            '<button type="button" onclick="addMachineBalance()" style="background:#0284c7; color:#fff; border:none; border-radius:5px; padding:4px 7px; font-size:0.7rem; font-weight:bold; cursor:pointer; white-space:nowrap;">+ رصيد</button>' +
+                        '</div>' +
+                        '<div style="display:flex; gap:3px;">' +
+                            '<input type="number" id="machinePunchInput" placeholder="- مضروب" style="width:100%; min-width:0; padding:4px; border:1px solid #fca5a5; border-radius:5px; text-align:center; font-size:0.72rem; font-weight:bold; background:#fff;">' +
+                            '<button type="button" onclick="recordMachinePunched()" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:4px 7px; font-size:0.7rem; font-weight:bold; cursor:pointer; white-space:nowrap;">✓ خصم</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="margin-top:5px;">' +
+                        '<button type="button" onclick="settleMachineCycle()" style="width:100%; background:#0369a1; color:#fff; border:none; border-radius:5px; padding:5px; font-size:0.71rem; font-weight:bold; cursor:pointer;">🔄 تقفيل اليوم وتنزيل حصة الأمس (' + mStats.lastPunched + ')</button>' +
+                    '</div>' +
+                '</div>';
+            })() +
+
+      '<div style="background:#fff; padding:7px 10px; border-radius:8px; border:1px solid #fde68a;">' +
                 '<div onclick="var el=document.getElementById(\'flourStockDetails\'); var ar=document.getElementById(\'flourStockArrow\'); if(el.style.display===\'none\'){el.style.display=\'grid\';ar.innerText=\'▲\';}else{el.style.display=\'none\';ar.innerText=\'▼\';}" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;">' +
                     '<div>' +
-                        '<div style="font-size:0.85rem; color:#1e3a8a; font-weight:bold;">📦 رصيد الدقيق المتاح بالمخزن</div>' +
-                        '<div style="font-size:0.74rem; color:#64748b; margin-top:2px;">يعادل <b>' + actualStockRem + '</b> كجم | <b>' + remLoavesEq + '</b> رغيف</div>' +
+                        '<div style="font-size:0.78rem; color:#1e3a8a; font-weight:bold;">📦 الدقيق المتاح (الفائض)</div>' +
+                        '<div style="font-size:0.68rem; color:#64748b; margin-top:1px;">يعادل <b>' + freeAvailableKg + '</b> كجم | <b>' + remLoavesEq + '</b> رغيف</div>' +
                     '</div>' +
-                    '<div style="text-align:left;">' +
-                        '<span style="font-size:1.15rem; font-weight:bold; color:' + (actualStockRem >= 0 ? '#1d4ed8' : '#dc2626') + ';">' + remSacks + ' شيكارة</span>' +
-                        '<small id="flourStockArrow" style="font-size:0.75rem; color:#64748b; margin-right:5px;">▼</small>' +
+                    '<div style="text-align:left; white-space:nowrap;">' +
+                        '<span style="font-size:0.95rem; font-weight:bold; color:' + (freeAvailableKg >= 0 ? '#1d4ed8' : '#dc2626') + ';">' + remSacks + ' شيكارة</span>' +
+                        '<small id="flourStockArrow" style="font-size:0.7rem; color:#64748b; margin-right:4px;">▼</small>' +
                     '</div>' +
                 '</div>' +
-                '<div id="flourStockDetails" style="display:none; grid-template-columns:repeat(3, 1fr); gap:6px; text-align:center; margin-top:8px; padding-top:8px; border-top:1px dashed #fde68a;">' +
-                    '<div style="background:#f0fdf4; padding:6px 4px; border-radius:6px;"><div style="font-size:0.7rem; color:#15803d; font-weight:bold;">📥 الرصيد الوارد</div><div style="font-size:0.88rem; font-weight:bold; color:#16a34a;">' + (totalIncomingKg / 50).toFixed(2) + ' شيكارة</div><div style="font-size:0.65rem; color:#64748b;">(' + totalIncomingKg + ' كجم)</div></div>' +
-                    '<div style="background:#fffbeb; padding:6px 4px; border-radius:6px;"><div style="font-size:0.7rem; color:#b45309; font-weight:bold;">🌾 دقيق اليوم</div><div style="font-size:0.88rem; font-weight:bold; color:#d97706;">' + (todayFlourDispKg / 50).toFixed(2) + ' شيكارة</div><div style="font-size:0.65rem; color:#64748b;">(' + todayFlourDispKg.toFixed(1) + ' كجم)</div></div>' +
-                    '<div style="background:#eff6ff; padding:6px 4px; border-radius:6px;"><div style="font-size:0.7rem; color:#1d4ed8; font-weight:bold;">🥖 خبز اليوم (' + todayLoaves + ')</div><div style="font-size:0.88rem; font-weight:bold; color:#2563eb;">' + (todayBakedFlourKg / 50).toFixed(2) + ' شيكارة</div><div style="font-size:0.65rem; color:#64748b;">(' + todayBakedFlourKg + ' كجم)</div></div>' +
+                '<div id="flourStockDetails" style="display:none; grid-template-columns:repeat(3, 1fr); gap:5px; text-align:center; margin-top:6px; padding-top:6px; border-top:1px dashed #fde68a;">' +
+                    '<div style="background:#f0fdf4; padding:4px 3px; border-radius:5px;"><div style="font-size:0.65rem; color:#15803d; font-weight:bold;">📥 الوارد</div><div style="font-size:0.78rem; font-weight:bold; color:#16a34a;">' + (totalIncomingKg / 50).toFixed(2) + ' ش</div><div style="font-size:0.62rem; color:#64748b;">(' + totalIncomingKg + ' كجم)</div></div>' +
+                    '<div style="background:#fffbeb; padding:4px 3px; border-radius:5px;"><div style="font-size:0.65rem; color:#b45309; font-weight:bold;">🌾 دقيق اليوم</div><div style="font-size:0.78rem; font-weight:bold; color:#d97706;">' + (todayFlourDispKg / 50).toFixed(2) + ' ش</div><div style="font-size:0.62rem; color:#64748b;">(' + todayFlourDispKg.toFixed(1) + ' كجم)</div></div>' +
+                    '<div style="background:#eff6ff; padding:4px 3px; border-radius:5px;"><div style="font-size:0.65rem; color:#1d4ed8; font-weight:bold;">🥖 خبز اليوم</div><div style="font-size:0.78rem; font-weight:bold; color:#2563eb;">' + (todayBakedFlourKg / 50).toFixed(2) + ' ش</div><div style="font-size:0.62rem; color:#64748b;">(' + todayLoaves + ' رغيف)</div></div>' +
                 '</div>' +
             '</div>' +
 
@@ -4387,7 +4719,7 @@ window.addEventListener('popstate', function() {
 
     const overlay = document.createElement('div');
     overlay.id = 'fullScreenCardOverlay';
-    overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:900; overflow-y:auto; padding:5px 8px; box-sizing:border-box;';
+overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:900; overflow-y:auto; overflow-anchor:none; overscroll-behavior:contain; padding:5px 8px 65px 8px; box-sizing:border-box;';
 
     const bar = document.createElement('div');
 bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
@@ -4395,7 +4727,7 @@ bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style=
     targetBody.style.display = 'block';
     const arrow = card.querySelector('#card_arrow_' + cid);
     if (arrow) arrow.innerText = '▲';
-    card.style.zoom = '0.82';
+    card.style.fontSize = '0.88rem';
     overlay.appendChild(bar);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
@@ -6127,12 +6459,18 @@ window.importBulkClients = function() {
         }
         modal.innerHTML =
             '<div style="background:#fff; width:100%; max-width:520px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:92vh; box-shadow:0 12px 30px rgba(0,0,0,0.4);">' +
-                '<div style="background:#1e3a8a; color:#fff; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
-                    '<h3 style="margin:0; font-size:0.92rem; flex:1;">📅 كشف حساب الشهريين (' + ym + ')</h3>' +
-                    '<button type="button" onclick="window._shareMonthlyReportWhatsApp(false)" style="background:#16a34a; color:#fff; border:none; border-radius:7px; padding:5px 8px; font-size:0.74rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📲 الكل</button>' +
-                    '<button type="button" onclick="window._shareMonthlyReportWhatsApp(true)" style="background:#dc2626; color:#fff; border:none; border-radius:7px; padding:5px 8px; font-size:0.74rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚠️ المتخلفين</button>' +
-                    '<button type="button" onclick="document.getElementById(\'monthlyStmtModal\').remove()" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer; padding:0 4px;">✕</button>' +
+                          '<div style="background:#1e3a8a; color:#fff; padding:10px 14px;">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                        '<h3 style="margin:0; font-size:0.95rem;">📅 كشف حساب الشهريين (' + ym + ')</h3>' +
+                        '<button type="button" onclick="document.getElementById(\'monthlyStmtModal\').remove()" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer; padding:0 4px;">✕</button>' +
+                    '</div>' +
+                    '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">' +
+                        '<button type="button" onclick="window._shareMonthlyReportWhatsApp(false)" style="background:#16a34a; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">📲 الكل</button>' +
+                        '<button type="button" onclick="window._shareMonthlyReportWhatsApp(true)" style="background:#dc2626; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">⚠️ المتخلفين</button>' +
+                        '<button type="button" onclick="window._printMonthlyReport()" style="background:#0f172a; color:#fff; border:1px solid #93c5fd; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">🖨️ طباعة</button>' +
+                    '</div>' +
                 '</div>' +
+
                 '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 12px; background:#eff6ff; border-bottom:1px solid #bfdbfe; text-align:center;">' +
                     '<div style="background:#fff; padding:5px; border-radius:8px; border:1px solid #dbeafe;"><div style="font-size:0.68rem; color:#64748b;">إجمالي الشهر (' + monthlyClients.length + ' عميل)</div><div style="font-weight:bold; color:#1e3a8a; font-size:0.88rem;">' + grandTotalMonth.toFixed(2) + ' ج</div></div>' +
                     '<div style="background:#fff; padding:5px; border-radius:8px; border:1px solid #bbf7d0;"><div style="font-size:0.68rem; color:#64748b;">المدفوع والمحصل</div><div style="font-weight:bold; color:#15803d; font-size:0.88rem;">' + sumPaidTotal.toFixed(2) + ' ج</div></div>' +
@@ -6274,6 +6612,8 @@ window.importBulkClients = function() {
             extraLine +
             '• الإجمالي المطلوب: ' + finalDue.toFixed(2) + ' ج.م\n' +
             'شكراً لتعاملكم معنا 🍞';
+        const bInfo = getBakeryHeaderInfo();
+        const fullMsg = msg + '\n🍞 *' + bInfo.name + '*' + (bInfo.phone ? '\n📞 ' + bInfo.phone : '');
 
         let phone = (clientObj.phone || '').replace(/\D/g, '');
         if (phone.startsWith('01')) phone = '2' + phone;
@@ -6353,6 +6693,8 @@ window.importBulkClients = function() {
                 '━━━━━━━━━━━━━━\n\n' +
                 lines.join('\n──────────────\n') + '\n' +
                 '━━━━━━━━━━━━━━';
+            const bInfo = getBakeryHeaderInfo();
+            reportText += '\n🍞 *' + bInfo.name + '*' + (bInfo.phone ? '\n📞 ' + bInfo.phone : '');
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(reportText).catch(function() {});
@@ -6363,6 +6705,80 @@ window.importBulkClients = function() {
         } catch (err) {
             alert('حدث خطأ أثناء تجهيز التقرير: ' + err.message);
         }
+    };
+    window._printMonthlyReport = function() {
+        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+        const localPM = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+        const payModesMap = Object.assign({}, localPM, (appData && appData.payModes) || {});
+
+        const allClients = (appData.clients[activeTab] || []).slice().sort(function(a, b) {
+            return (a.name || '').localeCompare(b.name || '', 'ar');
+        });
+        const monthlyClients = allClients.filter(function(c) {
+            return payModesMap[(c.name || '').trim()] === 'monthly';
+        });
+
+        if (monthlyClients.length === 0) return alert('لا يوجد عملاء مسجلون في نظام الشهري.');
+
+        const onlyUnpaid = !!window._mstmtUnpaidOnly;
+        let totalMonthAll = 0;
+        let totalPaidAll = 0;
+        let totalRemAll = 0;
+        let rowNum = 0;
+        const rowsHtml = [];
+
+        monthlyClients.forEach(function(c) {
+            const rec = getRecord(activeTab, c.id, ym);
+            const p = calcFullMonthProjection(c, rec, ym, dateVal);
+            const paid = Number(((rec.paymentLogs || []).reduce(function(s, x) { return s + (parseFloat(x.amount) || 0); }, 0)).toFixed(2));
+            const rem = Number(Math.max(0, p.fullMonthRem || 0).toFixed(2));
+            const fullDue = Number((rem + paid).toFixed(2));
+
+            totalMonthAll += fullDue;
+            totalPaidAll += paid;
+            totalRemAll += rem;
+
+            const isUnpaid = rem > 0.01;
+            if (onlyUnpaid && !isUnpaid) return;
+
+            rowNum++;
+            rowsHtml.push(
+                '<tr>' +
+                    '<td>' + rowNum + '</td>' +
+                    '<td style="text-align:right; font-weight:bold;">' + c.name + '</td>' +
+                    '<td>' + (c.members || 0) + '</td>' +
+                    '<td>' + fullDue.toFixed(2) + '</td>' +
+                    '<td style="color:#15803d;">' + paid.toFixed(2) + '</td>' +
+              '<td style="font-weight:bold; white-space:nowrap; color:' + (isUnpaid ? '#dc2626' : '#15803d') + ';">' + (isUnpaid ? rem.toFixed(2) + ' ج' : '✅ خالص') + '</td>' +
+                    '<td style="width:90px;"></td>' +
+                '</tr>'
+            );
+        });
+
+        const htmlContent =
+            '<div style="text-align:center; border-bottom:2px solid #1e293b; padding-bottom:8px; margin-bottom:12px;">' +
+          '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — ' + (onlyUnpaid ? 'كشف المتخلفين عن السداد (شهري)' : 'كشف حساب عملاء الشهري الشامل') + '</h2>' +
+(getBakeryHeaderInfo().phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + getBakeryHeaderInfo().phone + '</b></div>' : '') +
+
+                '<div style="font-size:0.85rem;">شهر: <b>' + ym + '</b> | تاريخ الطباعة: <b>' + dateVal + '</b> | العدد: <b>' + rowNum + ' عميل</b></div>' +
+            '</div>' +
+            '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; text-align:center;">' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px; background:#f8fafc;"><span style="display:block; font-size:0.75rem; color:#475569;">إجمالي حساب الشهر</span><strong>' + totalMonthAll.toFixed(2) + ' ج.م</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px; background:#f8fafc;"><span style="display:block; font-size:0.75rem; color:#475569;">إجمالي المحصل</span><strong style="color:#15803d;">' + totalPaidAll.toFixed(2) + ' ج.م</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px; background:#f8fafc;"><span style="display:block; font-size:0.75rem; color:#475569;">صافي المتبقي لآخر الشهر</span><strong style="color:#dc2626;">' + totalRemAll.toFixed(2) + ' ج.م</strong></div>' +
+            '</div>' +
+            '<table style="width:100%; border-collapse:collapse; font-size:0.82rem;"><thead><tr>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">م</th>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">اسم العميل</th>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">الأفراد</th>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">المطلوب</th>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">المسدد</th>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">المتبقي</th>' +
+                '<th style="border:1px solid #94a3b8; padding:5px; background:#e2e8f0;">توقيع</th>' +
+            '</tr></thead><tbody>' + rowsHtml.join('').replace(/<td/g, '<td style="border:1px solid #94a3b8; padding:5px; text-align:center;"') + '</tbody></table>';
+
+        showInAppPrintPreview('كشف عملاء الشهري', htmlContent);
     };
 
     if (document.readyState === 'loading') {
@@ -6645,12 +7061,30 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         const addBody = document.getElementById('addClientBody');
         if (addBody) addBody.style.setProperty('display', 'block', 'important');
       }
-    } else if (mode === 'stats') {
-      if (elStats) elStats.style.setProperty('display', 'block', 'important');
+          } else if (mode === 'stats') {
+      if (elStats) {
+        elStats.style.setProperty('display', 'block', 'important');
+        const sb = document.getElementById('statsBoxBody');
+        const sa = document.getElementById('statsBoxArrow');
+        if (sb) { sb.classList.add('open'); sb.style.display = 'block'; }
+        if (sa) sa.innerText = '▲';
+      }
     } else if (mode === 'prices') {
-      if (elPrices) elPrices.style.setProperty('display', 'block', 'important');
+      if (elPrices) {
+        elPrices.style.setProperty('display', 'block', 'important');
+        const pb = document.getElementById('dailySettingsBody');
+        const pa = document.getElementById('dailySettingsArrow');
+        if (pb) pb.style.display = 'block';
+        if (pa) pa.innerText = '▲';
+      }
     } else if (mode === 'settings') {
-      if (elTools) elTools.style.setProperty('display', 'block', 'important');
+      if (elTools) {
+        elTools.style.setProperty('display', 'block', 'important');
+        const tb = document.getElementById('toolsGridBody');
+        const ta = document.getElementById('toolsGridArrow');
+        if (tb) tb.style.display = 'grid';
+        if (ta) ta.innerText = '▲';
+      }
     }
   };
 
