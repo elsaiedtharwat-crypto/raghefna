@@ -6606,7 +6606,7 @@ window.importBulkClients = function() {
                     '</div>' +
                     '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">' +
                         '<button type="button" onclick="window._shareMonthlyReportWhatsApp(false)" style="background:#16a34a; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">📲 الكل</button>' +
-                        '<button type="button" onclick="window._shareMonthlyReportWhatsApp(true)" style="background:#dc2626; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">⚠️ المتخلفين</button>' +
+                        '<button type="button" onclick="window._shareMonthlyReportWhatsApp(true)" style="background:#dc2626; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">غير المسدد</button>' +
                         '<button type="button" onclick="window._printMonthlyReport()" style="background:#0f172a; color:#fff; border:1px solid #93c5fd; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">🖨️ طباعة</button>' +
                     '</div>' +
                 '</div>' +
@@ -6917,7 +6917,7 @@ window.importBulkClients = function() {
 
         const htmlContent =
             '<div style="text-align:center; border-bottom:2px solid #1e293b; padding-bottom:8px; margin-bottom:12px;">' +
-          '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — ' + (onlyUnpaid ? 'كشف المتخلفين عن السداد (شهري)' : 'كشف حساب عملاء الشهري الشامل') + '</h2>' +
+          '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — ' + (onlyUnpaid ? 'كشف غير المسددين (شهري)' : 'كشف حساب عملاء الشهري الشامل') + '</h2>' +
 (getBakeryHeaderInfo().phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + getBakeryHeaderInfo().phone + '</b></div>' : '') +
 
                 '<div style="font-size:0.85rem;">شهر: <b>' + ym + '</b> | تاريخ الطباعة: <b>' + dateVal + '</b> | العدد: <b>' + rowNum + ' عميل</b></div>' +
@@ -7620,6 +7620,15 @@ window.applyStatsLock = applyStatsLock;
                 const unchecked = !!(chk && !chk.checked);
                 tr.classList.toggle('mr-hide-in-print', unchecked);
                 tr.style.opacity = unchecked ? '0.35' : '1';
+            });
+                      let seq = 1;
+            bodyRows.forEach(function (tr) {
+                if (isTotalRow(tr) || tr.classList.contains('mr-hide-in-print')) return;
+                const tds = Array.from(tr.querySelectorAll('td'));
+                const numCell = tds.find(function (td) {
+                    return !td.querySelector('input[type="checkbox"]') && /^\d+$/.test((td.innerText || '').trim());
+                });
+                if (numCell) numCell.textContent = String(seq++);
             });
         }
         // شريط تحكم أعلى الجدول (يختفي تلقائياً وقت الطباعة)
