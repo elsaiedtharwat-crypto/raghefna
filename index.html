@@ -3917,32 +3917,132 @@ function addFlourTrade() {
     if (!appData.flourTrades) appData.flourTrades = {};
     if (!appData.flourTrades[ym]) appData.flourTrades[ym] = [];
 
+    const tradeId = 'ftr_' + Date.now() + '_' + Math.random().toString(16).slice(2, 6);
+    const totalMoney = Number((sacks * sackPrice).toFixed(2));
+
     appData.flourTrades[ym].unshift({
-        id: 'ftr_' + Date.now(),
+        id: tradeId,
         date: dateVal,
         type: type,
         name: finalName,
         kg: kg,
         price: kgPrice,
-        total: Number((sacks * sackPrice).toFixed(2))
+        total: totalMoney
     });
 
     document.getElementById('fTradeName').value = '';
     document.getElementById('fTradeKg').value = '';
     document.getElementById('fTradePrice').value = '';
-      if (type === 'sell') {
-        logDailyCash('دقيق', '', finalName, Number((sacks * sackPrice).toFixed(2)), 'بيع دقيق حر');
+
+    if (type === 'sell') {
+        logDailyCash('دقيق', '', finalName, totalMoney, 'بيع دقيق حر', tradeId);
+        Object.keys(appData).forEach(function(key) {
+            if (key === 'flourTrades' || key === 'flourInLogs' || key === 'clients' || key === 'records') return;
+            const val = appData[key];
+            const lists = Array.isArray(val) ? [val] : (val && typeof val === 'object' ? Object.values(val) : []);
+            lists.forEach(function(arr) {
+                if (!Array.isArray(arr) || arr.length === 0) return;
+                [arr[0], arr[arr.length - 1]].forEach(function(row) {
+                    if (row && !row.tradeId && row.section === 'دقيق' && Number(row.amount) === totalMoney) {
+                        row.tradeId = tradeId;
+                    }
+                });
+            });
+        });
     }
 
     saveAll();
 }
+function removeFlourItemById(bucketName, targetId) {
+    if (!appData[bucketName]) return;
+    const target = String(targetId);
+    const activeYm = getMonthKey();
+    const keys = [activeYm].concat(Object.keys(appData[bucketName]).filter(function(k) { return k !== activeYm; }));
+    let removed = false;
+
+    keys.forEach(function(k) {
+        const list = appData[bucketName][k];
+        if (!Array.isArray(list)) return;
+        const next = list.filter(function(item) {
+            return String(item && item.id) !== target;
+        });
+        if (next.length !== list.length) {
+            appData[bucketName][k] = next;
+            removed = true;
+        }
+    });
+
+    if (removed) {
+        appData.updatedAt = Date.now();
+        saveAll(true);
+    }
+}
+
+function removeMatchingFlourDailyCash(trade) {
+    if (!trade || trade.type !== 'sell') return;
+    const tDate = String(trade.date || '');
+    const tAmount = Number(trade.total || 0);
+    const tName = String(trade.name || '');
+
+    function filterCashArray(arr) {
+        if (!Array.isArray(arr)) return false;
+        let removedOne = false;
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const x = arr[i];
+            if (!x || typeof x !== 'object') continue;
+            const sameSection = x.section === 'دقيق';
+            const sameAmount = Number(x.amount) === tAmount;
+            const sameDate = !x.date || String(x.date) === tDate;
+            const textBlob = JSON.stringify(x);
+            const sameLabel = !tName || textBlob.indexOf(tName) !== -1 || textBlob.indexOf('بيع دقيق حر') !== -1;
+            if (sameSection && sameAmount && sameDate && sameLabel) {
+                arr.splice(i, 1);
+                removedOne = true;
+                break;
+            }
+        }
+        return removedOne;
+    }
+
+    // يبحث تلقائياً في مصفوفات/كائنات سجل النقدية داخل appData (سواء مصفوفة مباشرة أو مقسّمة بالتاريخ/الشهر)
+    Object.keys(appData).forEach(function(key) {
+        if (key === 'flourTrades' || key === 'flourInLogs' || key === 'clients' || key === 'records') return;
+        const val = appData[key];
+        if (Array.isArray(val)) {
+            filterCashArray(val);
+        } else if (val && typeof val === 'object') {
+            Object.keys(val).forEach(function(subKey) {
+                if (Array.isArray(val[subKey])) filterCashArray(val[subKey]);
+            });
+        }
+    });
+}
 
 function deleteFlourTrade(tradeId) {
-    const ym = getMonthKey();
-    if (appData.flourTrades && appData.flourTrades[ym]) {
-        appData.flourTrades[ym] = appData.flourTrades[ym].filter(function(x) { return x.id !== tradeId; });
-        saveAll();
+    let removedTrade = null;
+    if (appData.flourTrades) {
+        const target = String(tradeId);
+        Object.keys(appData.flourTrades).forEach(function(k) {
+            const list = appData.flourTrades[k];
+            if (!Array.isArray(list)) return;
+            const found = list.find(function(item) {
+                return String(item && item.id) === target;
+            });
+            if (found) removedTrade = found;
+        });
     }
+
+    removeFlourItemById('flourTrades', tradeId);
+    if (removedTrade) {
+        removeMatchingFlourDailyCash(removedTrade);
+        appData.updatedAt = Date.now();
+        saveAll(true);
+    }
+    if (typeof renderFlour === 'function') renderFlour();
+}
+
+function deleteFlourInLog(logId) {
+    removeFlourItemById('flourInLogs', logId);
 }
 function getMachineStats() {
     if (!appData.machineState) {
@@ -4047,13 +4147,11 @@ function addFlourIncoming() {
     }
 
     // حذف سجل استلام دقيق
-    function deleteFlourIncoming(logId) {
-        const ym = getMonthKey();
-        if (!appData.flourInLogs || !appData.flourInLogs[ym]) return;
-        appData.flourInLogs[ym] = appData.flourInLogs[ym].filter(function(x) { return String(x.id) !== String(logId); });
-        saveAll();
-        renderFlour();
-    }
+  function deleteFlourIncoming(logId) {
+    removeFlourItemById('flourInLogs', logId);
+    if (typeof renderFlour === 'function') renderFlour();
+}
+
 // حساب أيام التوقف التلقائية لدقيق البطاقة في الشهر الحالي
 function getFlourStopInfo(clientId, ym) {
     const rec = getRecord('flour', clientId, ym);
@@ -7089,6 +7187,233 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
   };
 
   goScreen('home', document.querySelector('.m-nav-btn'));
+})();
+  (function() {
+    const LOCAL_LOCK_KEY = 'statsLockConfig_v2';
+    const UNLOCK_KEY = 'statsUnlockedSession_v2';
+
+    async function hashValue(kind, val) {
+        const clean = String(val || '').trim().toLowerCase();
+        const text = 'raghefna_' + kind + '::' + clean;
+        if (window.crypto && window.crypto.subtle) {
+            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+            return Array.from(new Uint8Array(buf)).map(function(b) {
+                return b.toString(16).padStart(2, '0');
+            }).join('');
+        }
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i++) {
+            h ^= text.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return 'fb_' + (h >>> 0).toString(16);
+    }
+
+    function readLockConfig() {
+        if (typeof appData !== 'undefined' && appData && appData.statsLock && appData.statsLock.pinHash) {
+            return appData.statsLock;
+        }
+        try {
+            const raw = localStorage.getItem(LOCAL_LOCK_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.pinHash) return parsed;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function writeLockConfig(cfg) {
+        if (cfg) {
+            try { localStorage.setItem(LOCAL_LOCK_KEY, JSON.stringify(cfg)); } catch (e) {}
+            if (typeof appData !== 'undefined' && appData) {
+                appData.statsLock = cfg;
+                appData.updatedAt = Date.now();
+                if (typeof saveAll === 'function') saveAll(true);
+            }
+        } else {
+            try { localStorage.removeItem(LOCAL_LOCK_KEY); } catch (e) {}
+            if (typeof appData !== 'undefined' && appData) {
+                delete appData.statsLock;
+                appData.updatedAt = Date.now();
+                if (typeof saveAll === 'function') saveAll(true);
+            }
+        }
+    }
+
+    function isUnlocked() {
+        return !readLockConfig() || sessionStorage.getItem(UNLOCK_KEY) === '1';
+    }
+
+    async function setupOrChangePin(skipOldCheck) {
+        const current = readLockConfig();
+        if (current && !skipOldCheck) {
+            const oldPin = prompt('اكتب الباسورد الحالي أولاً:');
+            if (oldPin === null) return;
+            if ((await hashValue('pin', oldPin)) !== current.pinHash) {
+                alert('الباسورد الحالي غير صحيح');
+                return;
+            }
+        }
+
+        const newPin = prompt('اكتب الباسورد الجديد لقسم الإحصائيات (اتركه فاضياً لإلغاء القفل):');
+        if (newPin === null) return;
+        const cleanPin = newPin.trim();
+
+        if (!cleanPin) {
+            writeLockConfig(null);
+            sessionStorage.removeItem(UNLOCK_KEY);
+            alert('تم إلغاء باسورد الإحصائيات');
+            applyStatsLock();
+            return;
+        }
+
+        const confirmPin = prompt('أعد كتابة الباسورد الجديد للتأكيد:');
+        if (confirmPin === null) return;
+        if (confirmPin.trim() !== cleanPin) {
+            alert('كلمتا المرور غير متطابقتين');
+            return;
+        }
+
+        const secQuestion = prompt(
+            'اكتب سؤال أمان لاستعادة الباسورد لو نسيته:',
+            (current && current.question) || 'ما اسم أول مدرسة أو حي؟'
+        );
+        if (secQuestion === null || !secQuestion.trim()) {
+            alert('لازم تكتب سؤال أمان عشان تقدر تستعيد الباسورد لو نسيته');
+            return;
+        }
+
+        const secAnswer = prompt('اكتب إجابة سؤال الأمان (احفظها كويس):');
+        if (secAnswer === null || !secAnswer.trim()) {
+            alert('لازم تكتب إجابة لسؤال الأمان');
+            return;
+        }
+
+        writeLockConfig({
+            pinHash: await hashValue('pin', cleanPin),
+            question: secQuestion.trim(),
+            answerHash: await hashValue('ans', secAnswer),
+            updatedAt: Date.now()
+        });
+        sessionStorage.setItem(UNLOCK_KEY, '1');
+        alert('تم حفظ الباسورد وسؤال الأمان ومزامنتهما بنجاح');
+        applyStatsLock();
+    }
+
+    async function recoverPin() {
+        const cfg = readLockConfig();
+        if (!cfg || !cfg.question || !cfg.answerHash) {
+            alert('لا يوجد سؤال أمان محفوظ لهذا الحساب');
+            return;
+        }
+        const ans = prompt('سؤال الأمان:\n' + cfg.question);
+        if (ans === null) return;
+        if ((await hashValue('ans', ans)) !== cfg.answerHash) {
+            alert('إجابة سؤال الأمان غير صحيحة');
+            return;
+        }
+        sessionStorage.setItem(UNLOCK_KEY, '1');
+        alert('تم التحقق بنجاح، يمكنك الآن تعيين باسورد جديد');
+        await setupOrChangePin(true);
+    }
+
+    function ensureToolbar(area) {
+        let bar = document.getElementById('statsPinToolbar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'statsPinToolbar';
+            bar.style.cssText = 'display:flex; gap:6px; justify-content:flex-end; margin:4px 0 6px; flex-wrap:wrap;';
+            area.parentNode.insertBefore(bar, area);
+        }
+
+        const hasPin = !!readLockConfig();
+        const mode = hasPin ? 'has' : 'none';
+        if (bar.dataset.mode === mode) return;
+        bar.dataset.mode = mode;
+
+        if (!hasPin) {
+            bar.innerHTML =
+                '<button type="button" id="btnSetStatsPin" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.75rem; font-weight:bold; cursor:pointer;">🔐 تعيين باسورد للإحصائيات</button>';
+            bar.querySelector('#btnSetStatsPin').addEventListener('click', function() {
+                setupOrChangePin(false);
+            });
+        } else {
+            bar.innerHTML =
+                '<button type="button" id="btnLockStatsNow" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:6px; padding:4px 10px; font-size:0.75rem; font-weight:bold; cursor:pointer;">🔒 قفل</button>' +
+                '<button type="button" id="btnEditStatsPin" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.75rem; font-weight:bold; cursor:pointer;">⚙️ تغيير / إلغاء الباسورد</button>';
+            bar.querySelector('#btnLockStatsNow').addEventListener('click', function() {
+                sessionStorage.removeItem(UNLOCK_KEY);
+                applyStatsLock();
+            });
+            bar.querySelector('#btnEditStatsPin').addEventListener('click', function() {
+                setupOrChangePin(false);
+            });
+        }
+    }
+
+    function applyStatsLock() {
+        const area = document.getElementById('statsArea');
+        if (!area || !area.parentNode) return;
+
+        if (isUnlocked()) {
+            area.style.display = '';
+            const oldGate = document.getElementById('statsLockGate');
+            if (oldGate) oldGate.remove();
+            ensureToolbar(area);
+            return;
+        }
+
+        const bar = document.getElementById('statsPinToolbar');
+        if (bar) bar.remove();
+        area.style.display = 'none';
+
+        let gate = document.getElementById('statsLockGate');
+        if (!gate) {
+            gate = document.createElement('div');
+            gate.id = 'statsLockGate';
+            gate.style.cssText = 'margin:8px 0; padding:18px 12px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; text-align:center;';
+            gate.innerHTML =
+                '<div style="font-weight:bold; color:#92400e; margin-bottom:8px; font-size:0.92rem;">🔒 قسم الإحصائيات مقفول بكلمة المرور الخاصة بك</div>' +
+                '<div style="display:flex; gap:6px; justify-content:center; max-width:260px; margin:0 auto;">' +
+                    '<input type="password" id="statsPinInput" placeholder="أدخل كلمة المرور" style="flex:1; min-width:0; padding:8px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-weight:bold; background:#fff;">' +
+                    '<button type="button" id="statsPinBtn" style="background:#92400e; color:#fff; border:none; border-radius:6px; padding:8px 14px; font-weight:bold; cursor:pointer;">فتح</button>' +
+                '</div>' +
+                '<div id="statsPinErr" style="color:#dc2626; font-size:0.78rem; margin-top:6px; display:none;">كلمة المرور غير صحيحة</div>' +
+                '<button type="button" id="statsForgotBtn" style="margin-top:10px; background:none; border:none; color:#92400e; text-decoration:underline; font-size:0.78rem; cursor:pointer;">نسيت كلمة المرور؟</button>';
+            area.parentNode.insertBefore(gate, area);
+
+            async function tryUnlock() {
+                const cfg = readLockConfig();
+                if (!cfg) {
+                    applyStatsLock();
+                    return;
+                }
+                const inp = gate.querySelector('#statsPinInput');
+                const err = gate.querySelector('#statsPinErr');
+                if ((await hashValue('pin', inp.value)) === cfg.pinHash) {
+                    sessionStorage.setItem(UNLOCK_KEY, '1');
+                    applyStatsLock();
+                } else {
+                    err.style.display = 'block';
+                    inp.value = '';
+                    inp.focus();
+                }
+            }
+
+            gate.querySelector('#statsPinBtn').addEventListener('click', tryUnlock);
+            gate.querySelector('#statsPinInput').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') tryUnlock();
+            });
+            gate.querySelector('#statsForgotBtn').addEventListener('click', recoverPin);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', applyStatsLock);
+    setTimeout(applyStatsLock, 150);
+
+    const observer = new MutationObserver(applyStatsLock);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
 </script>
 </body>
