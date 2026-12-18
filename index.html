@@ -2200,35 +2200,36 @@ function togglePauseCard(clientId) {
 }
 
 function getFlourPrevCarry(clientId, ym, depth) {
-        if (!depth) depth = 0;
-        if (depth > 12) return 0;
-        const rec = getRecord('flour', clientId, ym);
-        if (rec.flourCarryManual !== undefined && rec.flourCarryManual !== null) {
-            return parseFloat(rec.flourCarryManual) || 0;
-        }
-        const prevYm = getPrevMonthKey(ym);
-        const prevKey = 'flour_' + clientId + '_' + prevYm;
-        const prevRec = appData.records[prevKey];
-        if (!prevRec || prevRec.settled) return 0;
-
-        const hasPrevDisp = (parseFloat(prevRec.flourDispensed) || 0) > 0;
-        const hasPrevConv = (parseFloat(prevRec.flourConvertedToBread) || 0) > 0;
-        const hasPrevSold = (parseFloat(prevRec.flourSoldKg) || 0) > 0;
-        const hasManualCarry = prevRec.flourCarryManual !== undefined && prevRec.flourCarryManual !== null && (parseFloat(prevRec.flourCarryManual) || 0) > 0;
-        const hasPrevLogs = prevRec.logs && prevRec.logs.length > 0;
-        if (!hasPrevDisp && !hasPrevConv && !hasPrevSold && !hasManualCarry && !hasPrevLogs) {
-            return 0;
-        }
-
-        const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
-        if (!c) return 0;
-        const prevQuota = prevRec.flourQuota !== undefined ? parseFloat(prevRec.flourQuota) : (parseFloat(c.members) || 0);
-        const prevCarry = getFlourPrevCarry(clientId, prevYm, depth + 1);
-        const prevDisp = parseFloat(prevRec.flourDispensed) || 0;
-        const prevConv = parseFloat(prevRec.flourConvertedToBread) || 0;
-        const prevSold = parseFloat(prevRec.flourSoldKg) || 0;
-        return Math.max(0, Number(((prevQuota + prevCarry) - prevDisp - prevConv - prevSold).toFixed(2)));
+    if (!depth) depth = 0;
+    if (depth > 12) return 0;
+    const rec = getRecord('flour', clientId, ym);
+    if (rec.flourCarryManual !== undefined && rec.flourCarryManual !== null) {
+        return parseFloat(rec.flourCarryManual) || 0;
     }
+    const prevYm = getPrevMonthKey(ym);
+    const prevKey = 'flour_' + clientId + '_' + prevYm;
+    const prevRec = appData.records[prevKey];
+    if (!prevRec || prevRec.settled) return 0;
+
+    const hasPrevDisp = (parseFloat(prevRec.flourDispensed) || 0) > 0;
+    const hasPrevConv = (parseFloat(prevRec.flourConvertedToBread) || 0) > 0;
+    const hasPrevSold = (parseFloat(prevRec.flourSoldKg) || 0) > 0;
+    const hasManualCarry = prevRec.flourCarryManual !== undefined && prevRec.flourCarryManual !== null && (parseFloat(prevRec.flourCarryManual) || 0) !== 0;
+    const hasPrevLogs = prevRec.logs && prevRec.logs.length > 0;
+    if (!hasPrevDisp && !hasPrevConv && !hasPrevSold && !hasManualCarry && !hasPrevLogs) {
+        return 0;
+    }
+
+    const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+    if (!c) return 0;
+    const prevQuota = prevRec.flourQuota !== undefined ? parseFloat(prevRec.flourQuota) : (parseFloat(c.members) || 0);
+    const prevCarry = getFlourPrevCarry(clientId, prevYm, depth + 1);
+    const prevExtra = parseFloat(prevRec.flourExtraKg) || 0;
+    const prevDisp = parseFloat(prevRec.flourDispensed) || 0;
+    const prevConv = parseFloat(prevRec.flourConvertedToBread) || 0;
+    const prevSold = parseFloat(prevRec.flourSoldKg) || 0;
+    return Number(((prevQuota + prevCarry + prevExtra) - prevDisp - prevConv - prevSold).toFixed(2));
+}
 
 function updateFlourField(clientId, field, val) {
     const ym = getMonthKey();
@@ -4295,9 +4296,10 @@ function renderFlour() {
         const soldKg = parseFloat(rec.flourSoldKg) || 0;
         const freePrice = parseFloat(rec.flourFreePrice) || 0;
         const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
-        const remKg = Math.max(0, Number((totalDue - disp - soldKg - convBreadKg).toFixed(2)));
+        const remKg = Number(((totalDue + extraKg) - disp - soldKg - convBreadKg).toFixed(2));
+        const prevMoneyCarry = parseFloat(rec.flourPrevMoneyCarry) || 0;
+        const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
 
-        const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice)).toFixed(2));
         const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
 
       const moneyPaid = parseFloat(rec.flourPaid) || 0;
@@ -4306,7 +4308,7 @@ function renderFlour() {
         if (isPaid) cntPaid++; else if (moneyReq > 0) cntUnpaid++;
 
         totDueKg += totalDue;
-        totDispKg += disp;
+        totDispKg += disp + soldKg + convBreadKg;
         totMoneyDue += moneyReq;
         totMoneyPaid += moneyPaid;
 
@@ -4381,8 +4383,16 @@ function renderFlour() {
                         '<div class="info-cell"><span>إجمالي المستحق</span><strong style="color:#15803d;">' + totalDue + ' كجم</strong></div>' +
           '<div class="info-cell"><span>المنصرف (كجم)</span><input type="number" value="' + disp + '" onchange="updateFlourField(\'' + c.id + '\',\'flourDispensed\',this.value)">' + (disp > 0 ? '<button type="button" onclick="event.stopPropagation(); if(confirm(\'هل تريد إلغاء صرف (' + disp + ' كجم) وتصفير الخانة؟\')) updateFlourField(\'' + c.id + '\',\'flourDispensed\',0);" style="margin-top:4px; width:100%; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:5px; padding:2px 4px; font-size:0.72rem; font-weight:bold; cursor:pointer;">✖ إلغاء الصرف</button>' : '') + '</div>' +
                         '<div class="info-cell"><span>المدفوع (ج.م)</span><input type="number" value="' + moneyPaid + '" onchange="updateFlourField(\'' + c.id + '\',\'flourPaid\',this.value)"></div>' +
-                        '<div class="info-cell"><span>المتبقي دقيق</span><strong style="color:' + (remKg === 0 ? '#16a34a' : '#d97706') + ';">' + remKg + ' كجم</strong></div>' +
                     '</div>' +
+                                  '<div class="info-cell"><span>المتبقي دقيق</span><strong style="color:' + (remKg < 0 ? '#dc2626' : (remKg === 0 ? '#16a34a' : '#d97706')) + ';">' + (remKg < 0 ? 'مقدم عليه: ' + Math.abs(remKg) + ' كجم' : remKg + ' كجم') + '</strong></div>' +
+                              (prevMoneyCarry !== 0
+                        ? '<div style="margin-top:6px; padding:5px 8px; border-radius:6px; font-size:0.78rem; font-weight:bold; text-align:center; ' +
+                          (prevMoneyCarry > 0
+                              ? 'background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;">⚠️ متأخرات مالية سابقة: ' + prevMoneyCarry + ' ج.م'
+                              : 'background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;">ℹ️ رصيد مالي مرحّل له: ' + Math.abs(prevMoneyCarry) + ' ج.م') +
+                          '</div>'
+                        : '') +
+
                      '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px; margin-top:8px;">' +
                         '<div style="font-size:0.78rem; font-weight:bold; color:#92400e; margin-bottom:6px;">⚖️ دقيق إضافي (فوق الحصة) أو مُباع من الحصة:</div>' +
                         '<div class="info-grid" style="grid-template-columns: repeat(3, 1fr); gap:6px;">' +
@@ -4420,7 +4430,7 @@ function renderFlour() {
         });
     });
     const grandTotDispKg = totDispKg + totSplitFlourKg;
-    const totRemKg = Math.max(0, totDueKg - totDispKg);
+      const totRemKg = Number((totDueKg - totDispKg).toFixed(2));
     const totUnpaidMoney = Math.max(0, totMoneyDue - totMoneyPaid);
 
     // 2. حساب عمليات البيع والشراء الحر بسعر متغير
@@ -4708,18 +4718,33 @@ function renderFlour() {
         });
     });
 
+    const flourPricePerKg = parseFloat(appData.prices.flour) || 2.50;
     (appData.clients.flour || []).forEach(function(fc) {
         const curFRec = getRecord('flour', fc.id, ym);
         const quota = curFRec.flourQuota !== undefined ? parseFloat(curFRec.flourQuota) : (parseFloat(fc.members) || 0);
         const carry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fc.id, ym, 0) : 0;
-        const totalDisp = (parseFloat(curFRec.flourDispensed) || 0) +
-                          (parseFloat(curFRec.flourConvertedToBread) || 0) +
-                          (parseFloat(curFRec.flourSoldKg) || 0);
-        const remKg = Number(Math.max(0, (quota + carry) - totalDisp).toFixed(2));
+        const disp = parseFloat(curFRec.flourDispensed) || 0;
+        const extraKg = parseFloat(curFRec.flourExtraKg) || 0;
+        const soldKg = parseFloat(curFRec.flourSoldKg) || 0;
+        const freePrice = parseFloat(curFRec.flourFreePrice) || 0;
+        const totalDisp = disp + (parseFloat(curFRec.flourConvertedToBread) || 0) + soldKg;
+
+        // ترحيل الكيلوجرامات (موجب أو سالب عند الصرف المقدم)
+        const remKg = Number(((quota + carry + extraKg) - totalDisp).toFixed(2));
+
+        // ترحيل الرصيد المالي المتبقي (عليه موجب / له سالب)
+        const prevMoneyCarry = parseFloat(curFRec.flourPrevMoneyCarry) || 0;
+        const calcMoney = Number(((disp * flourPricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
+        const moneyReq = curFRec.flourAmount !== undefined ? parseFloat(curFRec.flourAmount) : calcMoney;
+        const moneyPaid = parseFloat(curFRec.flourPaid) || 0;
+        const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
 
         const nextFRec = getRecord('flour', fc.id, nextYm);
         nextFRec.flourCarryManual = remKg;
+        nextFRec.flourPrevMoneyCarry = Math.abs(moneyRem) > 0.01 ? moneyRem : 0;
         nextFRec.updatedAt = Date.now();
+        curFRec.settled = true;
+        curFRec.updatedAt = Date.now();
     });
 
     if (workDateEl) workDateEl.value = nextYm + '-01';
@@ -7104,6 +7129,19 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
             }
 
             cardBody.appendChild(box);
+                      if (!cardBody.querySelector('.btn-print-flour-card')) {
+                const pBtn = document.createElement('button');
+                pBtn.type = 'button';
+                pBtn.className = 'btn-print-flour-card';
+                pBtn.textContent = '🖨️ طباعة كشف حساب الدقيق';
+                pBtn.style.cssText = 'width:100%; margin-top:8px; padding:9px; background:#0369a1; color:#fff; border:none; border-radius:8px; font-size:0.84rem; font-weight:bold; cursor:pointer;';
+                pBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (typeof printFlourClient === 'function') printFlourClient(c.id);
+                });
+                cardBody.appendChild(pBtn);
+            }
+
         });
     }
 
@@ -8036,7 +8074,66 @@ window.printSingleClient58 = function(root) {
     }
     window.location.href = 'rawbt:base64,' + btoa(s);
 };
+   function printFlourClient(clientId) {
+    const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+    if (!c) return;
+    const ym = getMonthKey();
+    const parts = ym.split('-');
+    const monthName = MONTHS_AR[parseInt(parts[1], 10) - 1] + ' ' + parts[0];
+    const rec = getRecord('flour', c.id, ym);
+
+    const quota = rec.flourQuota !== undefined ? parseFloat(rec.flourQuota) : (parseFloat(c.members) || 0);
+    const carry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(c.id, ym, 0) : 0;
+    const totalDue = Number((quota + carry).toFixed(2));
+    const disp = parseFloat(rec.flourDispensed) || 0;
+    const extraKg = parseFloat(rec.flourExtraKg) || 0;
+    const soldKg = parseFloat(rec.flourSoldKg) || 0;
+    const freePrice = parseFloat(rec.flourFreePrice) || 0;
+    const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
+    const remKg = Number(((totalDue + extraKg) - disp - soldKg - convBreadKg).toFixed(2));
+
+    const pricePerKg = parseFloat(appData.prices.flour) || 2.50;
+    const prevMoneyCarry = parseFloat(rec.flourPrevMoneyCarry) || 0;
+    const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
+    const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
+    const moneyPaid = parseFloat(rec.flourPaid) || 0;
+    const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
+
+    const remLabel = remKg < 0 ? ('مقدم عليه: ' + Math.abs(remKg) + ' كجم') : (remKg + ' كجم');
+    const bodyHtml =
+        '<div style="background:#fff; color:#0f172a; padding:14px; border-radius:10px; border:1px solid #cbd5e1; direction:rtl; font-size:0.9rem; line-height:1.9;">' +
+            '<h3 style="margin:0 0 8px; text-align:center; border-bottom:2px solid #0f172a; padding-bottom:6px;">دفتر المخبز — كشف حساب عميل (دقيق)</h3>' +
+            '<div><b>الشهر:</b> ' + monthName + '</div>' +
+            '<div><b>العميل:</b> ' + (c.name || '') + '</div>' +
+            '<div><b>النظام:</b> دقيق</div>' +
+            '<div><b>الحصة:</b> ' + quota + ' كجم</div>' +
+            '<div><b>ترحيل سابق:</b> ' + carry + ' كجم</div>' +
+            '<div><b>إجمالي المستحق:</b> ' + totalDue + ' كجم</div>' +
+            '<div><b>المنصرف:</b> ' + disp + ' كجم' + (convBreadKg > 0 ? ' | خبز: ' + convBreadKg + ' كجم' : '') + (soldKg > 0 ? ' | مُباع: ' + soldKg + ' كجم' : '') + '</div>' +
+            (extraKg > 0 ? '<div><b>دقيق إضافي:</b> ' + extraKg + ' كجم</div>' : '') +
+            '<div><b>المتبقي دقيق:</b> ' + remLabel + '</div>' +
+            (prevMoneyCarry !== 0 ? '<div><b>متأخرات مالية سابقة:</b> ' + prevMoneyCarry + ' ج.م</div>' : '') +
+            '<div><b>إجمالي المطلوب:</b> ' + moneyReq + ' ج.م</div>' +
+            '<div><b>إجمالي المسدد:</b> ' + moneyPaid + ' ج.م</div>' +
+            '<div><b>' + (moneyRem <= 0 ? 'الحساب خالص' : 'المتبقي سداد: ' + moneyRem + ' ج.م') + '</b></div>' +
+        '</div>';
+
+    const old = document.getElementById('inAppPrintModal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'inAppPrintModal';
+    modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:#f1f5f9; overflow-y:auto; padding:12px;';
+    modal.innerHTML =
+        '<div class="no-print-bar" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; margin-bottom:14px; max-width:650px; margin-left:auto; margin-right:auto;">' +
+            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'\'; window.print();" style="padding:9px 6px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🖨️ طباعة A4 / PDF</button>' +
+            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'thermal-80\'; window.print();" style="padding:9px 6px; background:#0284c7; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🧾 بون عريض (80mm)</button>' +
+            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'thermal-58\'; window.print();" style="padding:9px 6px; background:#0369a1; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🧾 بون صغير (58mm)</button>' +
+            '<button type="button" onclick="document.getElementById(\'inAppPrintModal\').remove()" style="padding:9px 6px; background:#dc2626; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">✕ إغلاق ورجوع</button>' +
+            '<button type="button" onclick="if(typeof printSingleClient58===\'function\'){printSingleClient58(document.getElementById(\'inAppPrintContent\'));}else{alert(\'دالة الطباعة الحرارية غير محمّلة\');}" style="grid-column:1 / -1; padding:10px; background:#0f766e; color:#fff; border:none; border-radius:8px; font-size:0.86rem; font-weight:bold; cursor:pointer;">🖨️ طباعة بلوتوث 58mm</button>' +
+        '</div>' +
+        '<div id="inAppPrintContent" style="max-width:650px; margin:auto;">' + bodyHtml + '</div>';
+    document.body.appendChild(modal);
+}
 </script>
- 
 </body>
 </html>
