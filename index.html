@@ -2845,7 +2845,8 @@ cardsHtml +=
         '<span>صرف <b>' + fDisp + '</b> | متبقي <b style="color:#15803d;">' + fRem + ' كجم</b></span>' +
     '</div>';
 })() +
-  (f.extraLoaves > 0 ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
+    (f.extraLoaves > 0 && !(JSON.stringify(rec || {}).includes('free') || JSON.stringify(c || {}).includes('free')) ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
+
 '<details class="accordion"' + (window.openDetailsIds && window.openDetailsIds[c.id] ? ' open' : '') + ' ontoggle="window.openDetailsIds=window.openDetailsIds||{}; window.openDetailsIds[\'' + c.id + '\']=this.open;"><summary style="padding:6px 4px; cursor:pointer; user-select:none;">📊 التفاصيل والسجلات وحالة البطاقة</summary>' +
 
               '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
@@ -2899,16 +2900,25 @@ cardsHtml +=
             '<span style="background:#fef3c7; border:1px solid #fcd34d; padding:1px 6px; border-radius:6px; color:#b45309;">' + f.extraLoaves + ' رغيف</span>' +
         '</div>' +
         '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">' +
-            '<button type="button" ' + (rec.chargeExtraAsFree ? 'onclick="toggleChargeExtra(\'' + c.id + '\')"' : '') + ' style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid ' + (!rec.chargeExtraAsFree ? '#0284c7' : '#cbd5e1') + '; background:' + (!rec.chargeExtraAsFree ? '#e0f2fe' : '#fff') + '; color:' + (!rec.chargeExtraAsFree ? '#0369a1' : '#64748b') + ';">' +
-                (!rec.chargeExtraAsFree ? '✓ ' : '') + '⏳ خصم عند التشغيل' +
-            '</button>' +
-            '<button type="button" ' + (!rec.chargeExtraAsFree ? 'onclick="toggleChargeExtra(\'' + c.id + '\')"' : '') + ' style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid ' + (rec.chargeExtraAsFree ? '#d97706' : '#cbd5e1') + '; background:' + (rec.chargeExtraAsFree ? '#fef3c7' : '#fff') + '; color:' + (rec.chargeExtraAsFree ? '#b45309' : '#64748b') + ';">' +
-                (rec.chargeExtraAsFree ? '✓ ' : '') + '💵 حسابها حر (' + (f.extraLoaves * appData.prices.free).toFixed(2) + ' ج)' +
-            '</button>' +
+    (rec.chargeExtraAsFree
+        ? '<div style="background:#dcfce7; border:1px solid #16a34a; color:#15803d; padding:8px; border-radius:8px; text-align:center; font-size:0.8rem; font-weight:bold;">' +
+              '💵 بطاقة بيع حر (' + (f.extraLoaves * appData.prices.free).toFixed(2) + ' ج) — لا تُخصم من الدعم' +
+              '<div style="margin-top:6px;">' +
+                  '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\')" style="background:#fff; color:#334155; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.74rem; font-weight:bold; cursor:pointer;">إرجاع إلى خصم عند التشغيل</button>' +
+              '</div>' +
+          '</div>'
+        : '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\')" style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid #0284c7; background:#e0f2fe; color:#0369a1;">' +
+              '✓ ⏳ خصم عند التشغيل' +
+          '</button>' +
+          '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\')" style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid #cbd5e1; background:#fff; color:#64748b;">' +
+              '💵 حسابها حر (' + (f.extraLoaves * appData.prices.free).toFixed(2) + ' ج)' +
+          '</button>'
+    ) +
         '</div>' +
     '</div>'
 ) : '') +
-'<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + ((rec.chargeExtraAsFree || f.directFreeLoaves > 0) ? (((rec.chargeExtraAsFree ? f.extraLoaves : 0) + (f.directFreeLoaves || 0)) + ' × ' + appData.prices.free + ' = ') : '') + (f.extraCost + (f.directFreeCost || 0)).toFixed(2) + '</b></span></div>' +
+
+  '<div class="calc-details">' + calcSupportHtml + '<span>حر: <b>' + ((rec.chargeExtraAsFree || f.directFreeLoaves > 0) ? (((rec.chargeExtraAsFree ? f.extraLoaves : 0) + (f.directFreeLoaves || 0)) + ' × ' + appData.prices.free + ' = ') : '') + (f.extraCost + (f.directFreeCost || 0)).toFixed(2) + '</b></span></div>' +
 
               '<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; margin-bottom:6px; background:#fef2f2; padding:4px 8px; border-radius:6px; border:1px solid #fecaca;"><span style="color:#991b1b; font-weight:bold;">⚠️ متأخرات سابقة (ج.م):</span><input type="number" step="0.5" value="' + f.prevDebt + '" onchange="setManualPrevDebt(\'' + c.id + '\',this.value)" style="width:75px; text-align:center; border:1px solid #fca5a5; border-radius:5px; padding:2px; font-weight:bold; color:#dc2626;"></div>' +
                         debtBannerHtml +
@@ -8216,5 +8226,44 @@ window.printSingleClient58 = function(root) {
     document.body.appendChild(modal);
 }
 </script>
+  <script>
+(function () {
+  const TARGETS = ['حصة دقيق مقسمة', 'حالة الشهر:', 'حالة البطاقة:', 'تسوية أرغفة زائدة'];
+
+  function cleanFree() {
+    document.querySelectorAll('.person-card, .card').forEach(function (card) {
+      const txt = card.innerText || '';
+      const isFree = typeof appData !== 'undefined' && (appData.clients[activeTab] || []).some(function (c) {
+        return (Number(c.members || 0) === 0 || c.type === 'free' || c.isFree === true) && c.name && txt.includes(c.name);
+      });
+      if (!isFree) return;
+
+      const freeBtn = Array.from(card.querySelectorAll('button')).find(function (b) {
+        return (b.innerText || '').includes('حسابها حر') && !(b.innerText || '').includes('✓');
+      });
+      if (freeBtn) {
+        freeBtn.click();
+        return;
+      }
+
+      const det = card.querySelector('details.accordion');
+      if (det) {
+        det.style.display = '';
+        Array.from(det.querySelectorAll('div')).forEach(function (box) {
+          const ct = box.innerText || '';
+          if (ct.length > 220) return;
+          if (/المطلوب|سحبه|سدده|سجل الصرف|متأخرات سابقة/.test(ct)) return;
+          if (TARGETS.some(function (k) { return ct.includes(k); })) {
+            box.style.display = 'none';
+          }
+        });
+      }
+    });
+  }
+
+  setInterval(cleanFree, 250);
+})();
+</script>
+
 </body>
 </html>
