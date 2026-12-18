@@ -5809,7 +5809,7 @@ window.addEventListener('popstate', function () {
 <script>
 (function(){
     const KEY = 'bakery_pay_modes_v2';
-    const LABELS = {daily:'يومي', monthly:'شهري', partial:'جزئي'};
+    const LABELS = {daily:'يومي', monthly:'شهري', partial:'يومي'};
     const loadModes = () => {
         try {
             const loc = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -5946,7 +5946,6 @@ window.importBulkClients = function() {
                     <div class="pm-grp">
                         <button type="button" class="pm-btn ${mode==='daily'?'act-daily':''}" onclick="_setPM(this,'daily')">يومي</button>
                         <button type="button" class="pm-btn ${mode==='monthly'?'act-monthly':''}" onclick="_setPM(this,'monthly')">شهري</button>
-                        <button type="button" class="pm-btn ${mode==='partial'?'act-partial':''}" onclick="_setPM(this,'partial')">جزئي</button>
                     </div>`;
                 const row = payInp.parentElement;
                 if (row && row.parentElement) row.parentElement.insertBefore(bar, row);
@@ -6506,7 +6505,14 @@ window.importBulkClients = function() {
 
     function openMonthlyStatementModal() {
         const old = document.getElementById('monthlyStmtModal');
-        if (old) old.remove();
+        let prevScrollTop = 0;
+        if (old) {
+            const oldScroller = Array.from(old.querySelectorAll('div')).find(function(el) {
+                return /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollTop > 0;
+            });
+            if (oldScroller) prevScrollTop = oldScroller.scrollTop;
+            old.remove();
+        }
 
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
         const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
@@ -6609,6 +6615,14 @@ window.importBulkClients = function() {
             '</div>';
 
         document.body.appendChild(modal);
+              if (prevScrollTop > 0) {
+            requestAnimationFrame(function() {
+                const newScroller = Array.from(modal.querySelectorAll('div')).find(function(el) {
+                    return /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
+                });
+                if (newScroller) newScroller.scrollTop = prevScrollTop;
+            });
+        }
     }
 
     window._onMstmtExtraChange = function(clientId) {
@@ -6801,35 +6815,46 @@ window.importBulkClients = function() {
             if (unpaidOnly && lines.length === 0) {
                 return alert('🎉 جميع عملاء الشهري سددوا حسابهم بالكامل!');
             }
-
             const title = unpaidOnly
                 ? '⚠️ *كشف متابعة التحصيل — شهر ' + ym + '*'
                 : '📋 *كشف حساب الشهريين الشامل — شهر ' + ym + '*';
 
-            const reportText =
+            const hideTotalsChk = document.getElementById('mrHideTotals');
+            const hideTotals = !!(hideTotalsChk && hideTotalsChk.checked);
+
+            let summaryLines =
+                '👥 العملاء: *' + monthlyClients.length + '* (✅ سدد: ' + paidCount + ' | ⏳ متبقي: ' + unpaidCount + ')\n';
+
+            if (!hideTotals) {
+                summaryLines +=
+                    '💰 إجمالي الشهر: *' + totalMonthAll.toFixed(2) + ' ج*\n' +
+                    '💵 المحصل: *' + totalPaidAll.toFixed(2) + ' ج*\n' +
+                    '❗ المتبقي للتحصيل: *' + totalRemAll.toFixed(2) + ' ج*\n';
+            }
+
+            let reportText =
                 title + '\n' +
                 '💡 *(انسخ الرسالة وألصقها، وعدّل خانة الحالة أمام من دفع ثم أعد إرسالها)*\n' +
                 '━━━━━━━━━━━━━━\n' +
-                '👥 العملاء: *' + monthlyClients.length + '* (✅ سدد: ' + paidCount + ' | ⏳ متبقي: ' + unpaidCount + ')\n' +
-                '💰 إجمالي الشهر: *' + totalMonthAll.toFixed(2) + ' ج*\n' +
-                '💵 المحصل: *' + totalPaidAll.toFixed(2) + ' ج*\n' +
-                '❗ المتبقي للتحصيل: *' + totalRemAll.toFixed(2) + ' ج*\n' +
+                summaryLines +
                 '━━━━━━━━━━━━━━\n\n' +
                 lines.join('\n──────────────\n') + '\n' +
                 '━━━━━━━━━━━━━━';
+
             const bInfo = getBakeryHeaderInfo();
             reportText += '\n🍞 *' + bInfo.name + '*' + (bInfo.phone ? '\n📞 ' + bInfo.phone : '');
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(reportText).catch(function() {});
             }
+          const baseWa = 'https://' + 'wa.me' + '/?text=';
 
-            const baseWa = 'https://' + 'https://whatsapp.com' + '/send?text=';
             window.location.href = baseWa + encodeURIComponent(reportText);
         } catch (err) {
             alert('حدث خطأ أثناء تجهيز التقرير: ' + err.message);
         }
     };
+
     window._printMonthlyReport = function() {
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
         const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
@@ -7543,12 +7568,37 @@ window.applyStatsLock = applyStatsLock;
             td.innerHTML = '<input type="checkbox" class="mr-row-chk" checked>';
             tr.insertBefore(td, tr.firstChild);
         });
+        function ensureSummaryCardCheckboxes() {
+            getSummaryCards(root).forEach(function(card) {
+                if (card.querySelector('.mr-card-chk')) return;
+                const lbl = document.createElement('label');
+                lbl.className = 'mr-hide-in-print';
+                lbl.style.cssText = 'display:inline-flex; align-items:center; gap:4px; font-size:0.7rem; color:#334155; cursor:pointer; margin-bottom:2px;';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.className = 'mr-card-chk';
+                cb.checked = !bar.querySelector('#mrHideTotals').checked;
+                cb.addEventListener('change', function() {
+                    const hideCard = !cb.checked;
+                    card.classList.toggle('mr-hide-in-print', hideCard);
+                    card.style.opacity = hideCard ? '0.35' : '1';
+                });
+                lbl.appendChild(cb);
+                lbl.appendChild(document.createTextNode('اطبعها'));
+                card.prepend(lbl);
+            });
+        }
 
         function applyVisibility() {
             const hideTotals = bar.querySelector('#mrHideTotals').checked;
+            ensureSummaryCardCheckboxes();
+
             getSummaryCards(root).forEach(function(card) {
+                const cb = card.querySelector('.mr-card-chk');
+                if (cb) cb.checked = !hideTotals;
                 card.classList.toggle('mr-hide-in-print', hideTotals);
-                card.style.display = hideTotals ? 'none' : '';
+                card.style.opacity = hideTotals ? '0.35' : '1';
+                card.style.display = '';
             });
             root.querySelectorAll('.mr-total-row').forEach(function(tr) {
                 tr.classList.toggle('mr-hide-in-print', hideTotals);
@@ -7557,11 +7607,11 @@ window.applyStatsLock = applyStatsLock;
             bodyRows.forEach(function(tr) {
                 if (isTotalRow(tr)) return;
                 const chk = tr.querySelector('.mr-row-chk');
-                const unchecked = chk && !chk.checked;
+                const unchecked = !!(chk && !chk.checked);
                 tr.classList.toggle('mr-hide-in-print', unchecked);
+                tr.style.opacity = unchecked ? '0.35' : '1';
             });
         }
-
         // شريط تحكم أعلى الجدول (يختفي تلقائياً وقت الطباعة)
         const bar = document.createElement('div');
         bar.className = 'mr-hide-in-print';
@@ -7575,6 +7625,25 @@ window.applyStatsLock = applyStatsLock;
                 '<button type="button" id="mrCopySelected" style="background:#15803d; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-weight:bold; cursor:pointer;">📋 نسخ المحدد</button>' +
             '</div>';
         table.parentNode.insertBefore(bar, table);
+
+        const hideTotalsChk = bar.querySelector('#mrHideTotals');
+        const summaryLabels = ['إجمالي حساب الشهر', 'إجمالي المحصل', 'صافي المتبقي لآخر الشهر'];
+
+        function syncSummaryCards() {
+            const hide = !!(hideTotalsChk && hideTotalsChk.checked);
+            document.querySelectorAll('div, section').forEach(function(el) {
+                const txt = (el.innerText || '').trim();
+                if (!txt || txt.length > 90) return;
+                if (!summaryLabels.some(function(lbl) { return txt.indexOf(lbl) !== -1; })) return;
+                const childHasLabel = Array.from(el.children).some(function(ch) {
+                    const c = (ch.innerText || '').trim();
+                    return c.length <= 90 && summaryLabels.some(function(lbl) { return c.indexOf(lbl) !== -1; });
+                });
+                if (!childHasLabel) {
+                    el.style.display = hide ? 'none' : '';
+                }
+            });
+        }
 
         const checkAll = table.querySelector('#mrCheckAll');
         if (checkAll) {
@@ -7592,7 +7661,11 @@ window.applyStatsLock = applyStatsLock;
             }
         });
 
-        bar.querySelector('#mrHideTotals').addEventListener('change', applyVisibility);
+        hideTotalsChk.addEventListener('change', function() {
+            applyVisibility();
+            syncSummaryCards();
+        });
+        syncSummaryCards();
 
         bar.querySelector('#mrSelectNone').addEventListener('click', function() {
             table.querySelectorAll('.mr-row-chk').forEach(function(c) { c.checked = false; });
@@ -7647,8 +7720,7 @@ window.applyStatsLock = applyStatsLock;
         applyVisibility();
     }
 window.enhanceMonthlyReport = enhanceMonthlyReport;
-
-    obs.observe(document.documentElement, { childList: true, subtree: true });
+    if (typeof obs !== 'undefined') obs.observe(document.documentElement, { childList: true, subtree: true });
     setTimeout(enhanceMonthlyReport, 200);
 })();
 window._mrThermal = {
