@@ -7392,10 +7392,18 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
     }
 
     function applyStatsLock() {
+          if (!document.getElementById('statsHardLockCss')) {
+        const st = document.createElement('style');
+        st.id = 'statsHardLockCss';
+        st.textContent = '#statsArea.stats-locked-hard, #statsArea.stats-locked-hard * { display: none !important; visibility: hidden !important; }';
+        document.head.appendChild(st);
+    }
+
         const area = document.getElementById('statsArea');
         if (!area || !area.parentNode) return;
 
         if (isUnlocked()) {
+          area.classList.remove('stats-locked-hard');
             area.style.display = '';
             const oldGate = document.getElementById('statsLockGate');
             if (oldGate) oldGate.remove();
@@ -7406,6 +7414,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
         const bar = document.getElementById('statsPinToolbar');
         if (bar) bar.remove();
         area.style.display = 'none';
+area.classList.add('stats-locked-hard');
 
         let gate = document.getElementById('statsLockGate');
         if (!gate) {
