@@ -8598,22 +8598,27 @@ window.printSingleClient58 = function(root) {
 })();
 </script>
   <script>
-    (function() {
+(function() {
     document.addEventListener('click', function(e) {
         const btn = e.target.closest('button');
         if (!btn || (btn.textContent || '').trim().indexOf('دمج') === -1) return;
 
+        let p = btn.parentElement;
+        while (p && p !== document.body) {
+            if ((p.textContent || '').indexOf('دمج مع:') !== -1) return;
+            p = p.parentElement;
+        }
+
+        const row = btn.parentElement && btn.parentElement.parentElement;
+        const rowText = row ? (row.textContent || '') : '';
+        if (rowText.indexOf('+') === -1) return;
+
         const ym = getMonthKey();
         const list = (appData.clients && appData.clients[activeTab]) || [];
-        let cardBox = btn.parentElement;
-        while (cardBox && cardBox !== document.body && (cardBox.textContent || '').length < 40) {
-            cardBox = cardBox.parentElement;
-        }
-        const cardText = cardBox ? (cardBox.textContent || '') : '';
         const currentClient = list.slice().sort(function(a, b) {
             return String(b.name || '').length - String(a.name || '').length;
         }).find(function(c) {
-            return c && c.name && cardText.indexOf(c.name) !== -1;
+            return c && c.name && rowText.indexOf(c.name) !== -1;
         });
 
         if (!currentClient) return;
