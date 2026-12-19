@@ -309,12 +309,20 @@ details.accordion {
                   <div class="brand-sub">تصميم: Elsayed Tharwat</div>
                 </div>
             </div>
-            <button class="top-btn" id="syncBtn" style="width:auto; padding:5px 10px;" onclick="openSyncModal()"><span id="syncText">📡 ربط</span></button>
+<button class="top-btn" id="syncBtn" style="width:auto; padding:5px 10px;" onclick="openSyncModal()"><span id="syncText">📡 ربط</span></button>
         </div>
    <div style="margin-top:6px; display:flex; align-items:center; justify-content:center; gap:6px; background:rgba(0,0,0,0.22); padding:4px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.18);">
     <span style="font-size:0.78rem; color:#fde68a; font-weight:bold;"> تاريخ العمل:</span>
-    <input type="date" id="workDate" onchange="render()" style="background:#fff; color:#1e293b; border:none; border-radius:6px; padding:2px 6px; font-size:0.78rem; font-weight:bold; height:26px;">
+    <input type="date" id="workDate" lang="en-GB" onchange="render()" style="background:#fff; color:#1e293b; border:none; border-radius:6px; padding:2px 6px; font-size:0.78rem; font-weight:bold; height:26px;">
 </div>
+<script>
+(function () {
+    var d = new Date();
+    var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    var el = document.getElementById('workDate');
+    if (el && !el.value) el.value = iso;
+})();
+</script>
    
     </div>
 <div class="tabs" style="display:flex; gap:6px;">
@@ -725,12 +733,6 @@ details.accordion > summary {
         if (m === 0) { m = 12; y -= 1; }
         return y + '-' + String(m).padStart(2, '0');
     }
-
-    function getDaysInMonth(ym) {
-        const parts = ym.split('-');
-        return new Date(parseInt(parts[0]), parseInt(parts[1]), 0).getDate();
-    }
-
     function getRecord(tab, clientId, ym) {
         const key = tab + '_' + clientId + '_' + ym;
         if (!appData.records[key]) {
@@ -798,120 +800,124 @@ return Math.max(0, (prevQuota + prevCarry + (parseFloat(prevRec.convertedFromFlo
     }
 
 function calcFinancials(client, rec, ymOverride, depth) {
-        if (!depth) depth = 0;
-        const ym = ymOverride || getMonthKey();
-        const members = parseInt(client.members) || 0;
-const curMonthDays = getDaysInMonth(ym);
-const quota = client.type === 'support' ? (members * 5 * curMonthDays) : 0;
+    if (!depth) depth = 0;
+    const ym = ymOverride || getMonthKey();
+    const members = parseInt(client.members) || 0;
+    const curMonthDays = getDaysInMonth(ym);
+    const quota = client.type === 'support' ? (members * 5 * curMonthDays) : 0;
 
-        const prevYm = getPrevMonthKey(ym);
-        const prevKey = activeTab + '_' + client.id + '_' + prevYm;
-        const prevRec = appData.records[prevKey];
+    const prevYm = getPrevMonthKey(ym);
+    const prevKey = activeTab + '_' + client.id + '_' + prevYm;
+    const prevRec = appData.records[prevKey];
 
-        let autoPrevCarry = 0;
-        if (prevRec && !prevRec.settled && client.type === 'support' && depth < 12) {
-            const prevLogsDisp = (prevRec.logs || []).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-const prevSplitLoaves = (parseFloat(prevRec.splitFlourKg) || 0) * 15;
- const prevMonthDays = getDaysInMonth(prevYm);
-const prevActiveDays = countActiveDaysInMonth(client, prevYm, prevMonthDays, prevRec);
-const prevWasPaused = prevActiveDays < prevMonthDays;
-const prevConvBread = parseFloat(prevRec.convertedFromFlourLoaves) || 0;
-const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevWasPaused || (parseFloat(prevRec.prevCarryManual) > 0) || prevConvBread > 0;
-if (prevHasActivity) {
-    const prevEarned = Math.min(quota, members * 5 * prevActiveDays);
-    const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
-const rawPrevCarry = (prevEarned + prevFin.prevCarry + prevConvBread) - prevFin.dispensed;
-if (prevRec.chargeExtraAsFree) {
-    autoPrevCarry = Math.max(0, rawPrevCarry);
-} else if ((prevFin.extraLoaves || 0) > 0) {
-    autoPrevCarry = -Math.max(0, prevFin.extraLoaves || 0);
-} else {
-    autoPrevCarry = Math.max(0, rawPrevCarry);
-}
-
-}
+    let autoPrevCarry = 0;
+    if (prevRec && !prevRec.settled && client.type === 'support' && depth < 12) {
+        const prevLogsDisp = (prevRec.logs || []).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+        const prevSplitLoaves = (parseFloat(prevRec.splitFlourKg) || 0) * 15;
+        const prevMonthDays = getDaysInMonth(prevYm);
+        const prevQuota = members * 5 * prevMonthDays;
+        const prevActiveDays = countActiveDaysInMonth(client, prevYm, prevMonthDays, prevRec);
+        const prevWasPaused = prevActiveDays < prevMonthDays;
+        const prevConvBread = parseFloat(prevRec.convertedFromFlourLoaves) || 0;
+        const prevHasActivity = prevLogsDisp > 0 || prevSplitLoaves > 0 || prevWasPaused || (parseFloat(prevRec.prevCarryManual) > 0) || prevConvBread > 0;
+        if (prevHasActivity) {
+            const prevEarned = Math.min(prevQuota, members * 5 * prevActiveDays);
+            const prevFin = calcFinancials(client, prevRec, prevYm, depth + 1);
+            const rawPrevCarry = (prevEarned + prevFin.prevCarry + prevConvBread) - prevFin.dispensed;
+            if (prevRec.chargeExtraAsFree) {
+                autoPrevCarry = Math.max(0, rawPrevCarry);
+            } else if ((prevFin.extraLoaves || 0) > 0) {
+                autoPrevCarry = -Math.max(0, prevFin.extraLoaves || 0);
+            } else {
+                autoPrevCarry = Math.max(0, rawPrevCarry);
+            }
         }
-const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && String(rec.prevCarryManual).trim() !== '' && !isNaN(parseFloat(rec.prevCarryManual)) && parseFloat(rec.prevCarryManual) >= 0);
-
-        const prevCarry = client.type === 'support'
-            ? (hasManualOverride ? (parseFloat(rec.prevCarryManual) || 0) : autoPrevCarry)
-            : 0;
-  const convBreadLoaves = parseFloat(rec.convertedFromFlourLoaves) || 0;
-const totalAvail = quota + prevCarry + convBreadLoaves;
-
-        const logsDispensed = rec.logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-        const splitFlourKg = parseFloat(rec.splitFlourKg) || 0;
-        const splitFlourLoaves = splitFlourKg * 15;
-        const dispensed = logsDispensed + splitFlourLoaves;
-        const convertedLoaves = rec.logs.filter(function(l) { return String(l.id).startsWith('conv_'); }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-        const actualBreadLogs = Math.max(0, logsDispensed - convertedLoaves);
-const workDateVal = getSelectedWorkDate();
-const dayNum = workDateVal.startsWith(ym + '-')
-    ? (parseInt(workDateVal.split('-')[2], 10) || 1)
-    : curMonthDays;
-const effectiveDay = countActiveDaysInMonth(client, ym, dayNum, rec);
-const fullMonthActiveDays = countActiveDaysInMonth(client, ym, curMonthDays, rec);
-const actualMonthQuota = client.type === 'support' ? Math.min(quota, members * 5 * fullMonthActiveDays) : 0;
-
-const chargeExtraAsFree = !!rec.chargeExtraAsFree;
-const earnedQuota = (activeTab === 'daily') ? Math.min(actualMonthQuota, members * 5 * effectiveDay) : actualMonthQuota;
-
-const capQuota = actualMonthQuota;
-const breadAvail = Math.max(0, (capQuota + prevCarry + convBreadLoaves) - splitFlourLoaves);
-
-const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
-const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
-
-// إذا اختار حساب الأرغفة الزائدة كـ "حر"، لا تُخصم من رصيده المتبقي في الحصة الجديدة
-const effectiveDispensedForRem = chargeExtraAsFree ? (dispensed - extraLoaves) : dispensed;
-const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry + convBreadLoaves) - effectiveDispensedForRem) : 0;
-
-        const directFreeLogs = rec.freeLogs || [];
-        const directFreeLoaves = directFreeLogs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-        const directFreeCost = Number((directFreeLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
-
-        const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
-        const extraCost = chargeExtraAsFree
-            ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
-            : 0;
-
-        const splitFlourCost = 0;
-        const monthCost = Number((supportCost + extraCost + directFreeCost).toFixed(2));
-
-        const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
-        const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : 0;
-
-        const paidThisMonth = Number(rec.paymentLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
-        const refunded = Number(rec.refundLogs.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0).toFixed(2));
-
-        const netRequired = Number((monthCost + prevDebt - prevCredit).toFixed(2));
-        const balance = Number((netRequired - paidThisMonth + refunded).toFixed(2));
-        const clientEntitlementNet = balance < 0 ? Math.abs(balance) : 0;
-        return {
-            quota: actualMonthQuota,
-            prevCarry: prevCarry,
-            totalAvail: actualMonthQuota + prevCarry + convBreadLoaves,
-            dispensed: dispensed,
-            remaining: remaining,
-            supportLoaves: supportLoaves,
-            extraLoaves: extraLoaves,
-            directFreeLoaves: directFreeLoaves,
-            directFreeCost: directFreeCost,
-            supportCost: supportCost,
-            extraCost: extraCost,
-            splitFlourKg: splitFlourKg,
-            splitFlourLoaves: splitFlourLoaves,
-            splitFlourCost: splitFlourCost,
-            monthCost: monthCost,
-            prevDebt: prevDebt,
-            prevCredit: prevCredit,
-            netRequired: netRequired,
-            paidThisMonth: paidThisMonth,
-            refunded: refunded,
-            balance: balance,
-            clientEntitlementNet: clientEntitlementNet
-        };
     }
+
+    const hasManualOverride = (rec.prevCarryManual !== null && rec.prevCarryManual !== undefined && String(rec.prevCarryManual).trim() !== '' && !isNaN(parseFloat(rec.prevCarryManual)) && parseFloat(rec.prevCarryManual) >= 0);
+
+    const prevCarry = client.type === 'support'
+        ? (hasManualOverride ? (parseFloat(rec.prevCarryManual) || 0) : autoPrevCarry)
+        : 0;
+    const convBreadLoaves = parseFloat(rec.convertedFromFlourLoaves) || 0;
+
+    const logs = Array.isArray(rec.logs) ? rec.logs : [];
+    const logsDispensed = logs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+    const splitFlourKg = parseFloat(rec.splitFlourKg) || 0;
+    const splitFlourLoaves = splitFlourKg * 15;
+    const dispensed = logsDispensed + splitFlourLoaves;
+    const convertedLoaves = logs.filter(function(l) { return String(l.id).startsWith('conv_'); }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+    const actualBreadLogs = Math.max(0, logsDispensed - convertedLoaves);
+
+    const workDateVal = getSelectedWorkDate();
+    const dayNum = workDateVal.startsWith(ym + '-')
+        ? (parseInt(workDateVal.split('-')[2], 10) || 1)
+        : curMonthDays;
+    const effectiveDay = countActiveDaysInMonth(client, ym, dayNum, rec);
+    const fullMonthActiveDays = countActiveDaysInMonth(client, ym, curMonthDays, rec);
+    const actualMonthQuota = client.type === 'support' ? Math.min(quota, members * 5 * fullMonthActiveDays) : 0;
+
+    const chargeExtraAsFree = !!rec.chargeExtraAsFree;
+    const earnedQuota = (activeTab === 'daily') ? Math.min(actualMonthQuota, members * 5 * effectiveDay) : actualMonthQuota;
+
+    const capQuota = actualMonthQuota;
+    const breadAvail = Math.max(0, (capQuota + prevCarry + convBreadLoaves) - splitFlourLoaves);
+
+    const supportLoaves = client.type === 'support' ? Math.min(actualBreadLogs, breadAvail) : 0;
+    const extraLoaves = client.type === 'support' ? Math.max(0, actualBreadLogs - breadAvail) : actualBreadLogs;
+
+    // إذا اختار حساب الأرغفة الزائدة كـ "حر"، لا تُخصم من رصيده المتبقي في الحصة الجديدة
+    const effectiveDispensedForRem = chargeExtraAsFree ? (dispensed - extraLoaves) : dispensed;
+    const remaining = client.type === 'support' ? Math.max(0, (earnedQuota + prevCarry + convBreadLoaves) - effectiveDispensedForRem) : 0;
+
+    const directFreeLogs = Array.isArray(rec.freeLogs) ? rec.freeLogs : [];
+    const directFreeLoaves = directFreeLogs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
+    const directFreeCost = Number((directFreeLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
+
+    const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
+    const extraCost = chargeExtraAsFree
+        ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
+        : 0;
+
+    const splitFlourCost = 0;
+    const monthCost = Number((supportCost + extraCost + directFreeCost).toFixed(2));
+
+    const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
+    const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : 0;
+
+    const paymentLogs = Array.isArray(rec.paymentLogs) ? rec.paymentLogs : [];
+    const refundLogs = Array.isArray(rec.refundLogs) ? rec.refundLogs : [];
+    const paidThisMonth = Number(paymentLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
+    const refunded = Number(refundLogs.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0).toFixed(2));
+
+    const netRequired = Number((monthCost + prevDebt - prevCredit).toFixed(2));
+    const balance = Number((netRequired - paidThisMonth + refunded).toFixed(2));
+    const clientEntitlementNet = balance < 0 ? Math.abs(balance) : 0;
+    return {
+        quota: actualMonthQuota,
+        prevCarry: prevCarry,
+        totalAvail: actualMonthQuota + prevCarry + convBreadLoaves,
+        dispensed: dispensed,
+        remaining: remaining,
+        supportLoaves: supportLoaves,
+        extraLoaves: extraLoaves,
+        directFreeLoaves: directFreeLoaves,
+        directFreeCost: directFreeCost,
+        supportCost: supportCost,
+        extraCost: extraCost,
+        splitFlourKg: splitFlourKg,
+        splitFlourLoaves: splitFlourLoaves,
+        splitFlourCost: splitFlourCost,
+        monthCost: monthCost,
+        prevDebt: prevDebt,
+        prevCredit: prevCredit,
+        netRequired: netRequired,
+        paidThisMonth: paidThisMonth,
+        refunded: refunded,
+        balance: balance,
+        clientEntitlementNet: clientEntitlementNet
+    };
+}
 
       function switchTab(tab) {
         activeTab = tab; 
@@ -1464,7 +1470,7 @@ function allowMoneyWrite(sig) {
     lastMoneyWriteAt = now;
     return true;
 }
-function addDirectFreeBread(clientId, btnEl) {
+  function addDirectFreeBread(clientId, btnEl) {
     const trigger = btnEl || (typeof event !== 'undefined' ? event.target : null);
     const cardScope = trigger && trigger.closest ? trigger.closest('.person-card, #fullScreenCardOverlay') : null;
     const scope = cardScope || document;
@@ -1474,6 +1480,9 @@ function addDirectFreeBread(clientId, btnEl) {
     if (amt <= 0) return alert('اكتب عدد أرغفة الخبز الحر أولاً');
 
     const dateVal = document.getElementById('workDate').value || todayStr;
+    if (typeof allowMoneyWrite === 'function' && !allowMoneyWrite('free|' + clientId + '|' + dateVal + '|' + amt)) return;
+    if (!confirm('تأكيد تسجيل (' + amt + ' رغيف حر) بتاريخ ' + dateVal + '؟')) return;
+
     const ym = dateVal.slice(0, 7);
     const rec = getRecord(activeTab, clientId, ym);
     rec.freeLogs = rec.freeLogs || [];
@@ -1492,9 +1501,11 @@ function addDirectFreeBread(clientId, btnEl) {
     saveAll(true);
     render();
 }
-function deleteDirectFreeLog(clientId, logId) {
+
+function deleteDirectFreeLog(clientId, logId, dateStr) {
     if (!confirm('حذف سجل الخبز الحر هذا؟')) return;
-    const rec = getRecord(activeTab, clientId, getMonthKey());
+    const ym = (dateStr && String(dateStr).length >= 7) ? String(dateStr).slice(0, 7) : getMonthKey();
+    const rec = getRecord(activeTab, clientId, ym);
     if (rec.freeLogs) {
         rec.freeLogs = rec.freeLogs.filter(function(l) { return String(l.id) !== String(logId); });
     }
@@ -2037,18 +2048,24 @@ function formatDateDMY(isoDate) {
     const month = parseInt(parts[1], 10);
     return new Date(year, month, 0).getDate(); // يعطي 28 أو 29 أو 30 أو 31 تلقائياً
 }
-
 function countActiveDaysInMonth(client, ym, maxDay, rec) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return 0;
     const history = migrateLegacyPause(client, rec, ym);
+    const list = Array.isArray(history) ? history : [];
     const monthDays = getDaysInMonth(ym);
-    const limit = Math.max(1, Math.min(monthDays, parseInt(maxDay, 10) || monthDays));
-    const startIso = (client && client.startDate) ? client.startDate : (appData.workStartDate || '');
+    const parsedMax = parseInt(maxDay, 10);
+    if (parsedMax === 0) return 0;
+    const limit = Math.max(1, Math.min(monthDays, Number.isFinite(parsedMax) ? parsedMax : monthDays));
+
+    const rawStart = (client && client.startDate) ? client.startDate : (appData.workStartDate || '');
+    const startIso = /^\d{4}-\d{2}-\d{2}$/.test(String(rawStart).trim()) ? String(rawStart).trim() : '';
+
     let active = 0;
     for (let d = 1; d <= limit; d++) {
         const iso = ym + '-' + String(d).padStart(2, '0');
         if (startIso && iso < startIso) continue;
-        const paused = history.some(function (p) {
-            return iso >= p.from && (!p.to || iso < p.to);
+        const paused = list.some(function (p) {
+            return p && p.from && iso >= p.from && (!p.to || iso < p.to);
         });
         if (!paused) active++;
     }
@@ -2065,8 +2082,10 @@ function fillFirstNextMonth() {
     if (inp) {
         inp.type = 'date';
         inp.value = firstNextIso;
+        inp.dispatchEvent(new Event('change'));
     }
 }
+
 function getBakeryHeaderInfo() {
     const name = (appData && appData.bakeryName && appData.bakeryName.trim()) ? appData.bakeryName.trim() : 'دفتر المخبز';
     const phone = (appData && appData.bakeryPhone && appData.bakeryPhone.trim()) ? appData.bakeryPhone.trim() : '';
@@ -2143,11 +2162,13 @@ function clearWorkStartDate() {
 }
 
 
-function toggleChargeExtra(clientId) {
+function toggleChargeExtra(clientId, forceVal) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
-    rec.chargeExtraAsFree = !rec.chargeExtraAsFree;
-    rec.updatedAt = Date.now();
+    rec.chargeExtraAsFree = (typeof forceVal === 'boolean') ? forceVal : !rec.chargeExtraAsFree;
+    const now = Date.now();
+    rec.updatedAt = now;
+    appData.updatedAt = now;
     saveAll(true);
     render();
 }
@@ -2160,6 +2181,14 @@ function togglePauseCard(clientId) {
 
     const refDate = getCardDate(clientId);
     const history = migrateLegacyPause(client, rec, ym);
+    const touchAndSave = function () {
+        const now = Date.now();
+        rec.updatedAt = now;
+        client.updatedAt = now;
+        appData.updatedAt = now;
+        saveAll(true);
+        render();
+    };
 
     if (history.length === 0) {
         const fromInput = prompt('تاريخ بداية الإيقاف (YYYY-MM-DD):', refDate);
@@ -2167,9 +2196,7 @@ function togglePauseCard(clientId) {
         const fromDate = fromInput.trim();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) return alert('استخدم الصيغة YYYY-MM-DD');
         history.push({ from: fromDate, to: null });
-        rec.updatedAt = Date.now();
-        saveAll(true);
-        render();
+        touchAndSave();
         return;
     }
 
@@ -2212,18 +2239,18 @@ function togglePauseCard(clientId) {
         if (!confirm('مسح كل فترات الإيقاف لهذه البطاقة؟')) return;
         client.pauseHistory = [];
     } else if (act === '4') {
+        if (!last.to) return alert('أنهِ الفترة الحالية أولاً من الاختيار (2) قبل إضافة فترة جديدة.');
         const v = prompt('بداية الفترة الجديدة (YYYY-MM-DD):', refDate);
         if (!v) return;
         const d = v.trim();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('استخدم الصيغة YYYY-MM-DD');
+        if (d < last.to) return alert('بداية الفترة الجديدة لا تكون قبل نهاية الفترة السابقة (' + last.to + ')');
         history.push({ from: d, to: null });
     } else {
         return;
     }
 
-    rec.updatedAt = Date.now();
-    saveAll(true);
-    render();
+    touchAndSave();
 }
 
 function getFlourPrevCarry(clientId, ym, depth) {
@@ -2845,20 +2872,20 @@ cardsHtml +=
                         const fLogsHtml = fLogs.map(function(fl) {
                             return '<div class="log-row"><span>🥖 (' + formatDayName(fl.date) + ') <b>' + fl.amount + ' رغيف حر</b></span><button class="btn-del-log" onclick="deleteDirectFreeLog(\'' + c.id + '\',\'' + fl.id + '\')">✕</button></div>';
                         }).join('');
-                        return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8px; border-radius:10px; margin-bottom:6px;">' +
+return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8px; border-radius:10px; margin-bottom:6px;">' +
                             '<div style="display:flex; gap:4px; align-items:center;">' +
-                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-5);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-5</button>' +
-                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=Math.max(1,(parseInt(el.value)||0)-1);" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-1</button>' +
-                                '<input type="number" id="direct_free_' + c.id + '" value="5" style="flex:1; min-width:45px; padding:6px 2px; font-size:0.95rem; font-weight:bold; text-align:center; border:2px solid #2563eb; border-radius:6px; background:#fff; color:#1e3a8a;">' +
-                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=(parseInt(el.value)||0)+1;" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+1</button>' +
-                                '<button type="button" onclick="var el=document.getElementById(\'direct_free_' + c.id + '\'); el.value=(parseInt(el.value)||0)+5;" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+5</button>' +
+                                '<button type="button" onclick="var box=this.parentNode; var el=box.querySelector(\'input\'); el.value=Math.max(0,(parseInt(el.value)||0)-5)||\'\';" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-5</button>' +
+                                '<button type="button" onclick="var box=this.parentNode; var el=box.querySelector(\'input\'); el.value=Math.max(0,(parseInt(el.value)||0)-1)||\'\';" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">-1</button>' +
+                                '<input type="number" id="direct_free_' + c.id + '" value="" placeholder="0" min="1" style="flex:1; min-width:45px; padding:6px 2px; font-size:0.95rem; font-weight:bold; text-align:center; border:2px solid #2563eb; border-radius:6px; background:#fff; color:#1e3a8a;">' +
+                                '<button type="button" onclick="var box=this.parentNode; var el=box.querySelector(\'input\'); el.value=(parseInt(el.value)||0)+1;" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:7px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+1</button>' +
+                                '<button type="button" onclick="var box=this.parentNode; var el=box.querySelector(\'input\'); el.value=(parseInt(el.value)||0)+5;" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:7px 8px; font-weight:bold; font-size:0.82rem; cursor:pointer;">+5</button>' +
                                 '<button type="button" onclick="addDirectFreeBread(\'' + c.id + '\', this)" style="flex:1.5; background:#2563eb; color:#fff; border:none; border-radius:6px; padding:8px 6px; font-size:0.84rem; font-weight:bold; cursor:pointer; white-space:nowrap;">+ بيع حر</button>' +
                             '</div>' +
                             (fLogs.length > 0 ? '<div style="margin-top:5px;">' + fLogsHtml + '</div>' : '') +
                         '</div>';
                     })() +
 
-              (function() {
+(function() {
     const fc = (appData.clients.flour || []).find(function(x) { return x.name && c.name && x.name.trim() === c.name.trim(); });
     if (!fc) return '';
     const fRec = getRecord('flour', fc.id, ym);
@@ -2867,20 +2894,20 @@ cardsHtml +=
     const fTotal = Number((fQuota + fCarry).toFixed(2));
     const fDisp = Number(((parseFloat(fRec.flourDispensed) || 0) + (parseFloat(fRec.flourConvertedToBread) || 0) + (parseFloat(fRec.flourSoldKg) || 0)).toFixed(2));
     const fRem = Number(Math.max(0, fTotal - fDisp).toFixed(2));
-                return '<div style="background:#fefce8; border:1px solid #fde047; color:#854d0e; padding:6px 10px; border-radius:8px; margin:6px 0; font-size:0.84rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">' +
+    return '<div style="background:#fefce8; border:1px solid #fde047; color:#854d0e; padding:6px 10px; border-radius:8px; margin:6px 0; font-size:0.84rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">' +
         '<span><b>🌾 حساب الدقيق:</b> مستحق <b>' + fTotal + '</b> كجم</span>' +
         '<span>صرف <b>' + fDisp + '</b> | متبقي <b style="color:#15803d;">' + fRem + ' كجم</b></span>' +
     '</div>';
 })() +
-    (f.extraLoaves > 0 && !(JSON.stringify(rec || {}).includes('free') || JSON.stringify(c || {}).includes('free')) ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
+(f.extraLoaves > 0 && !(rec && Array.isArray(rec.freeLogs) && rec.freeLogs.length > 0) ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
 
 '<details class="accordion"' + (window.openDetailsIds && window.openDetailsIds[c.id] ? ' open' : '') + ' ontoggle="window.openDetailsIds=window.openDetailsIds||{}; window.openDetailsIds[\'' + c.id + '\']=this.open;"><summary style="padding:6px 4px; cursor:pointer; user-select:none;">📊 التفاصيل والسجلات وحالة البطاقة</summary>' +
 
-              '<button class="log-btn" onclick="var el=document.getElementById(\'lg_' + c.id + '\'); el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
-                    '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
-                    supportGridHtml +
-              '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;"><span style="color:#92400e; font-weight:bold;">🌾 حصة دقيق مقسمة (كجم):</span><input type="number" step="0.5" value="' + (rec.splitFlourKg || 0) + '" onchange="updateBreadFlourSplit(\'' + c.id + '\',this.value)" style="width:70px; text-align:center; border:1px solid #fcd34d; border-radius:5px; padding:3px; font-weight:bold;"></div>' +
-                    convertBarHtml +   
+    '<button type="button" class="log-btn" onclick="var el=this.nextElementSibling; el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
+    '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
+    supportGridHtml +
+    '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;"><span style="color:#92400e; font-weight:bold;">🌾 حصة دقيق مقسمة (كجم):</span><input type="number" step="0.5" value="' + (rec.splitFlourKg || 0) + '" onchange="updateBreadFlourSplit(\'' + c.id + '\',this.value)" style="width:70px; text-align:center; border:1px solid #fcd34d; border-radius:5px; padding:3px; font-weight:bold;"></div>' +
+    convertBarHtml +
 (function() {
     const fc = (appData.clients.flour || []).find(function(x) { return x.name && c.name && x.name.trim() === c.name.trim(); });
     if (!fc) return '';
@@ -2896,22 +2923,23 @@ cardsHtml +=
     return '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:6px 8px; margin-bottom:8px; font-size:0.76rem;">' +
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">' +
             '<span style="color:#166534; font-weight:bold; white-space:nowrap;">🔄 تحويل دقيق لخبز <small style="font-weight:normal;">(كجم=15)</small></span>' +
-            '<span id="conv_prev_' + c.id + '" style="background:#dcfce7; color:#15803d; padding:2px 7px; border-radius:4px; font-weight:bold; white-space:nowrap;">75 رغيف</span>' +
+            '<span id="conv_prev_' + c.id + '" class="conv-prev" style="background:#dcfce7; color:#15803d; padding:2px 7px; border-radius:4px; font-weight:bold; white-space:nowrap;">0 رغيف</span>' +
         '</div>' +
         '<div style="display:flex; gap:6px; align-items:center;">' +
-            '<input type="number" id="conv_kg_' + c.id + '" min="5" max="' + fRem + '" step="1" value="5" oninput="var v=parseFloat(this.value)||0; document.getElementById(\'conv_prev_' + c.id + '\').innerText=(v>=5 ? (v*15)+\' رغيف\' : \'الحد الأدنى 5\');" style="width:55px; text-align:center; border:1px solid #4ade80; border-radius:5px; padding:4px; font-weight:bold; font-size:0.8rem; background:#fff;">' +
-            '<button type="button" class="btn-mini" style="flex:1; background:#16a34a; color:#fff; border:none; font-weight:bold; padding:5px 8px; white-space:nowrap; font-size:0.76rem;" onclick="customConvertFlourToBread(\'' + c.id + '\', \'' + fc.id + '\', ' + fRem + ', ' + f.prevCarry + ')">✓ تحويل لخبز</button>' +
-            (fConv > 0 ? '<button type="button" class="btn-mini" style="background:#dc2626; color:#fff; border:none; font-weight:bold; padding:5px 8px; white-space:nowrap; font-size:0.76rem;" onclick="undoFlourToBread(\'' + c.id + '\', \'' + fc.id + '\', ' + fConv + ', ' + f.prevCarry + ')">↩️ تراجع</button>' : '') +
+            '<input type="number" id="conv_kg_' + c.id + '" min="5" max="' + fRem + '" step="1" value="" placeholder="5" oninput="var v=parseFloat(this.value)||0; var pv=this.parentNode.parentNode.querySelector(\'.conv-prev\'); if(pv) pv.innerText=(v===0 ? \'0 رغيف\' : (v>=5 ? (v*15)+\' رغيف\' : \'الحد الأدنى 5\'));" style="width:55px; text-align:center; border:1px solid #4ade80; border-radius:5px; padding:4px; font-weight:bold; font-size:0.8rem; background:#fff;">' +
+      '<button type="button" class="btn-mini" style="flex:1; background:#16a34a; color:#fff; border:none; font-weight:bold; padding:5px 8px; white-space:nowrap; font-size:0.76rem;" onclick="customConvertFlourToBread(\'' + c.id + '\', \'' + fc.id + '\', ' + fRem + ', ' + f.prevCarry + ', this)">✓ تحويل لخبز</button>' +
+
+(fConv > 0 ? '<button type="button" class="btn-mini" style="background:#dc2626; color:#fff; border:none; font-weight:bold; padding:5px 8px; white-space:nowrap; font-size:0.76rem;" onclick="undoFlourToBread(\'' + c.id + '\', \'' + fc.id + '\', ' + fConv + ', ' + f.prevCarry + ')">↩️ تراجع</button>' : '') +
         '</div>' +
     '</div>';
 })() +
 
-              '<div style="background:' + (rec.settled ? '#dcfce7' : '#f1f5f9') + '; border:1px solid ' + (rec.settled ? '#86efac' : '#cbd5e1') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">' +
-                        '<span style="font-weight:bold; color:' + (rec.settled ? '#15803d' : '#475569') + ';">' + (rec.settled ? '✅ الشهر مُصفّى (مُغلق ولا يُرحّل)' : '📊 حالة الشهر: تراكمي للشهر التالي') + '</span>' +
-                        '<button type="button" class="btn-mini" style="background:' + (rec.settled ? '#64748b' : '#0f766e') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="toggleSettleMonth(\'' + c.id + '\')">' + (rec.settled ? '🔓 إلغاء التصفية' : '🔒 تصفية الشهر') + '</button>' +
-                    '</div>' +
-  (function () {
-    var activePause = getActivePause(c, getCardDate(c.id), rec, getMonthKey());
+'<div style="background:' + (rec.settled ? '#dcfce7' : '#f1f5f9') + '; border:1px solid ' + (rec.settled ? '#86efac' : '#cbd5e1') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">' +
+    '<span style="font-weight:bold; color:' + (rec.settled ? '#15803d' : '#475569') + ';">' + (rec.settled ? '✅ الشهر مُصفّى (مُغلق ولا يُرحّل)' : '📊 حالة الشهر: تراكمي للشهر التالي') + '</span>' +
+    '<button type="button" class="btn-mini" style="background:' + (rec.settled ? '#64748b' : '#0f766e') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="toggleSettleMonth(\'' + c.id + '\')">' + (rec.settled ? '🔓 إلغاء التصفية' : '🔒 تصفية الشهر') + '</button>' +
+'</div>' +
+(function () {
+    var activePause = getActivePause(c, getCardDate(c.id), rec, ym);
 
     return '<div style="background:' + (activePause ? '#fef2f2' : '#f8fafc') + '; border:1px solid ' + (activePause ? '#fca5a5' : '#e2e8f0') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
         '<span style="font-weight:bold; color:' + (activePause ? '#dc2626' : '#334155') + ';">' + (activePause ? '⏸️ البطاقة متوقفة منذ ' + formatDateDMY(activePause.from) : '▶️ حالة البطاقة: نشطة وتعمل') + '</span>' +
@@ -2928,16 +2956,16 @@ cardsHtml +=
         '</div>' +
         '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">' +
     (rec.chargeExtraAsFree
-        ? '<div style="background:#dcfce7; border:1px solid #16a34a; color:#15803d; padding:8px; border-radius:8px; text-align:center; font-size:0.8rem; font-weight:bold;">' +
+        ? '<div style="grid-column:1 / -1; background:#dcfce7; border:1px solid #16a34a; color:#15803d; padding:8px; border-radius:8px; text-align:center; font-size:0.8rem; font-weight:bold;">' +
               '💵 بطاقة بيع حر (' + (f.extraLoaves * appData.prices.free).toFixed(2) + ' ج) — لا تُخصم من الدعم' +
               '<div style="margin-top:6px;">' +
-                  '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\')" style="background:#fff; color:#334155; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.74rem; font-weight:bold; cursor:pointer;">إرجاع إلى خصم عند التشغيل</button>' +
+                  '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\', false)" style="background:#fff; color:#334155; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.74rem; font-weight:bold; cursor:pointer;">إرجاع إلى خصم عند التشغيل</button>' +
               '</div>' +
           '</div>'
-        : '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\')" style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid #0284c7; background:#e0f2fe; color:#0369a1;">' +
+        : '<button type="button" disabled style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; border:1.5px solid #0284c7; background:#e0f2fe; color:#0369a1;">' +
               '✓ ⏳ خصم عند التشغيل' +
           '</button>' +
-          '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\')" style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid #cbd5e1; background:#fff; color:#64748b;">' +
+          '<button type="button" onclick="toggleChargeExtra(\'' + c.id + '\', true)" style="padding:7px 4px; border-radius:8px; font-size:0.76rem; font-weight:bold; cursor:pointer; border:1.5px solid #cbd5e1; background:#fff; color:#64748b;">' +
               '💵 حسابها حر (' + (f.extraLoaves * appData.prices.free).toFixed(2) + ' ج)' +
           '</button>'
     ) +
@@ -3883,7 +3911,7 @@ document.getElementById('pFree').value = (appData.prices.free !== undefined && a
                     'أفضل تطبيق لحساب حصص الخبز، الترحيل الشهري، وتوزيع الدقيق والمدفوعات مع المزامنة السحابية.\n\n' +
                     '🔗 رابط الاستخدام المباشر:\n' + appUrl + '\n\n' +
                     'تصميم وتطوير: Elsayed Tharwat';
-        window.open('https://wa.me' + encodeURIComponent(msg), '_blank');
+        window.open('https://wa.me' + '/?text=' + encodeURIComponent(msg), '_blank');
     }
 // === دوال التعديل المباشر، الدفع في الدقيق، وبند الدقيق في الخبز ===
 
@@ -5152,7 +5180,7 @@ function archiveOldMonths() {
                 'button[onclick*="flexibleDispense"], button[onclick*="addDirectFreeBread"], ' +
                 'button[onclick*="toggleFlourPaidStatus"], button[onclick*="addFlourTrade"], ' +
                 'button[onclick*="convertBreadToFlour"], button[onclick*="customConvertFlourToBread"], ' +
-                'button[onclick*="undoFlourToBread"], button[onclick*="toggleSettleMonth"], ' +
+                'button[onclick*=""], button[onclick*="toggleSettleMonth"], ' +
                 'button[onclick*="togglePauseCard"], button[onclick*="deleteDailyCashLog"], ' +
                 'button[onclick*="closeAndCarryOverMonth"], button[onclick*="mergeTwoCards"], ' +
                 'button[onclick*="editClientName"], button[onclick*="requestPin(\'deleteClient"], ' +
@@ -5274,19 +5302,21 @@ function archiveOldMonths() {
         });
     });
 }
-
-function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
+function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem, unusedPrevCarry, btnEl) {
     if (window.isConvertingFlour) return;
 
-    const inputEl = document.getElementById('conv_kg_' + breadClientId);
-    const kg = Number(parseFloat(inputEl && inputEl.value).toFixed(2));
+    const scope = (btnEl && btnEl.parentNode) ? btnEl.parentNode : document;
+    const inputEl = scope.querySelector('#conv_kg_' + breadClientId) || document.getElementById('conv_kg_' + breadClientId);
+    const rawVal = inputEl ? parseFloat(inputEl.value) : NaN;
+    const kg = Number.isFinite(rawVal) ? Number(rawVal.toFixed(2)) : NaN;
 
     if (!Number.isFinite(kg) || kg < 5) {
         alert('⚠️ عفواً، يجب أن تكون كمية التحويل 5 كيلو دقيق على الأقل.');
         return;
     }
-    if (kg > maxFlourRem) {
-        alert('⚠️ رصيد الدقيق المتبقي (' + maxFlourRem + ' كجم) لا يكفي لخصم ' + kg + ' كجم.');
+    const maxRem = parseFloat(maxFlourRem) || 0;
+    if (kg > maxRem) {
+        alert('⚠️ رصيد الدقيق المتبقي (' + maxRem + ' كجم) لا يكفي لخصم ' + kg + ' كجم.');
         return;
     }
 
@@ -5297,6 +5327,7 @@ function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
 
     window.isConvertingFlour = true;
     try {
+        const workDate = document.getElementById('workDate') ? document.getElementById('workDate').value : todayStr;
         const ym = getMonthKey();
         const now = Date.now();
         const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab;
@@ -5309,7 +5340,6 @@ function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
         bRec.convertedFromFlourLoaves = Math.round((parseFloat(bRec.convertedFromFlourLoaves) || 0) + loavesToAdd);
         bRec.prevCarry = Math.round((parseFloat(bRec.prevCarry) || 0) + loavesToAdd);
 
-        const workDate = document.getElementById('workDate') ? document.getElementById('workDate').value : todayStr;
         if (!Array.isArray(bRec.logs)) bRec.logs = [];
         bRec.logs.unshift({
             id: makeUid('f2b'),
@@ -5324,6 +5354,7 @@ function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
             note: 'تحويل ' + kg + ' كجم دقيق إلى ' + loavesToAdd + ' رغيف'
         });
 
+        if (inputEl) inputEl.value = '';
         bRec.updatedAt = now;
         appData.updatedAt = now;
         saveAll(true);
@@ -5333,12 +5364,21 @@ function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem) {
         window.isConvertingFlour = false;
     }
 }
+
 function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, currentShownCarry) {
-    const kgStr = prompt('كم كيلو دقيق تريد إرجاعه من خانة (تم صرفه خبز)؟ (المحول حالياً: ' + currentFlourConv + ' كجم)', currentFlourConv);
+    const ym = getMonthKey();
+    const fRec = getRecord('flour', flourClientId, ym);
+    const maxConv = Number((parseFloat(fRec.flourConvertedToBread) || parseFloat(currentFlourConv) || 0).toFixed(2));
+    if (maxConv <= 0) {
+        alert('⚠️ لا توجد كمية محولة حالياً للتراجع عنها.');
+        return;
+    }
+
+    const kgStr = prompt('كم كيلو دقيق تريد إرجاعه من خانة (تم صرفه خبز)؟ (المحول حالياً: ' + maxConv + ' كجم)', maxConv);
     if (kgStr === null) return;
     const kg = Number(parseFloat(kgStr).toFixed(2));
-    if (!Number.isFinite(kg) || kg <= 0 || kg > currentFlourConv) {
-        alert('⚠️ يرجى إدخال كمية صحيحة لا تتجاوز المحول (' + currentFlourConv + ' كجم).');
+    if (!Number.isFinite(kg) || kg <= 0 || kg > maxConv) {
+        alert('⚠️ يرجى إدخال كمية صحيحة لا تتجاوز المحول (' + maxConv + ' كجم).');
         return;
     }
 
@@ -5346,26 +5386,58 @@ function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, curren
     const loavesToDeduct = Math.round(kg * rate);
     const subtractBread = confirm('هل تريد أيضاً خصم ما يعادلها (' + loavesToDeduct + ' رغيف) من رصيد الخبز؟\n\n- اضغط "موافق" لإرجاع الدقيق وخصم الخبز معاً.\n- اضغط "إلغاء" لإرجاع الدقيق فقط.');
 
-    const ym = getMonthKey();
     const now = Date.now();
     const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab;
 
     // 1. خصم الكمية من خانة (تم صرفه خبز)
-    const fRec = getRecord('flour', flourClientId, ym);
-    fRec.flourConvertedToBread = Math.max(0, Number(((parseFloat(fRec.flourConvertedToBread) || 0) - kg).toFixed(2)));
+    fRec.flourConvertedToBread = Math.max(0, Number((maxConv - kg).toFixed(2)));
     fRec.updatedAt = now;
 
-    // 2. خصم الأرغفة من الخبز وتنظيف السجلات
+    // 2. خصم الأرغفة من الخبز وتحديث/تنظيف السجلات
     const bRec = getRecord(breadTab, breadClientId, ym);
     if (subtractBread) {
-        bRec.convertedFromFlourLoaves = Math.max(0, Math.round((parseFloat(fRec.flourConvertedToBread) || 0) * rate));
+        bRec.convertedFromFlourLoaves = Math.max(0, Math.round(fRec.flourConvertedToBread * rate));
         bRec.prevCarry = Math.round((parseFloat(bRec.prevCarry) || 0) - loavesToDeduct);
     }
+
     if (Array.isArray(bRec.logs)) {
-        bRec.logs = bRec.logs.filter(function(l) {
-            return !String(l.id).startsWith('conv_') && !String(l.id).startsWith('f2b');
-        });
+        if (fRec.flourConvertedToBread === 0) {
+            bRec.logs = bRec.logs.filter(function(l) {
+                const isConv = String(l.id).startsWith('conv_') || String(l.id).startsWith('f2b') || l.type === 'flour_to_bread';
+                if (isConv && typeof markDeleted === 'function') markDeleted(l.id);
+                return !isConv;
+            });
+        } else {
+            let remKg = kg;
+            const nextLogs = [];
+            for (let i = 0; i < bRec.logs.length; i++) {
+                const l = bRec.logs[i];
+                const isConv = String(l.id).startsWith('conv_') || String(l.id).startsWith('f2b') || l.type === 'flour_to_bread';
+                if (!isConv || remKg <= 0) {
+                    nextLogs.push(l);
+                    continue;
+                }
+                const logKg = Number((parseFloat(l.kg) || 0).toFixed(2));
+                if (logKg > 0 && logKg <= remKg) {
+                    remKg = Number((remKg - logKg).toFixed(2));
+                    if (typeof markDeleted === 'function') markDeleted(l.id);
+                } else if (logKg > remKg) {
+                    const leftKg = Number((logKg - remKg).toFixed(2));
+                    const leftLoaves = Math.round(leftKg * rate);
+                    remKg = 0;
+                    nextLogs.push(Object.assign({}, l, {
+                        kg: leftKg,
+                        loaves: leftLoaves,
+                        note: 'تحويل ' + leftKg + ' كجم دقيق إلى ' + leftLoaves + ' رغيف'
+                    }));
+                } else {
+                    if (typeof markDeleted === 'function') markDeleted(l.id);
+                }
+            }
+            bRec.logs = nextLogs;
+        }
     }
+
     bRec.updatedAt = now;
     appData.updatedAt = now;
 
@@ -5740,7 +5812,7 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
         originalPrimaryName: primary.name,
         originalPrimaryMembers: primary.members
     };
-    if (sectionTab === 'flour') {
+  if (sectionTab === 'flour') {
         const q1 = rec1.flourQuota !== undefined ? parseFloat(rec1.flourQuota) : (parseFloat(primary.members) || 0);
         const q2 = rec2.flourQuota !== undefined ? parseFloat(rec2.flourQuota) : (parseFloat(secondary.members) || 0);
         primary.members = Number(((parseFloat(primary.members) || 0) + (parseFloat(secondary.members) || 0)).toFixed(2));
@@ -5756,7 +5828,7 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
         if (stop1.stopped && subStopped === 0) subStopped += q1;
         if (stop2.stopped) subStopped += q2;
         if (subStopped > 0) {
-            rec1.stoppedSu = subStopped;
+            rec1.stoppedSubQuota = Number(subStopped.toFixed(2));
             rec1.allStopped = (stop1.stopped && stop2.stopped);
         }
         if (stop1.stopped || stop2.stopped) {
@@ -5781,24 +5853,39 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
                 rec1.days[d] = (parseFloat(rec1.days[d]) || 0) + (parseFloat(rec2.days[d]) || 0);
             }
         }
+        ['logs', 'freeLogs', 'paymentLogs', 'refundLogs'].forEach(function (arrKey) {
+            if (!Array.isArray(rec2[arrKey]) || rec2[arrKey].length === 0) return;
+            rec1[arrKey] = Array.isArray(rec1[arrKey]) ? rec1[arrKey] : [];
+            const seen = new Set(rec1[arrKey].map(function (x) { return x && x.id ? String(x.id) : ''; }));
+            rec2[arrKey].forEach(function (item) {
+                if (item && (!item.id || !seen.has(String(item.id)))) {
+                    rec1[arrKey].push(item);
+                }
+            });
+        });
+        rec1.splitFlourKg = Number(((parseFloat(rec1.splitFlourKg) || 0) + (parseFloat(rec2.splitFlourKg) || 0)).toFixed(2));
+        rec1.convertedFromFlourLoaves = Math.round((parseFloat(rec1.convertedFromFlourLoaves) || 0) + (parseFloat(rec2.convertedFromFlourLoaves) || 0));
         rec1.paid = Number(((parseFloat(rec1.paid) || 0) + (parseFloat(rec2.paid) || 0)).toFixed(2));
         rec1.carryManual = Number(((parseFloat(rec1.carryManual) || 0) + (parseFloat(rec2.carryManual) || 0)).toFixed(2));
     }
     if (!primary.name.includes(secondary.name)) {
         primary.name = primary.name + ' + ' + secondary.name;
     }
+    const now = Date.now();
+    rec1.updatedAt = now;
+    primary.updatedAt = now;
     appData.deletedIds = appData.deletedIds || [];
     if (!appData.deletedIds.includes(secondary.id)) appData.deletedIds.push(secondary.id);
-    appData.clients[sectionTab] = list.filter(c => c.id !== secondary.id);
-markDeleted(secondary.id);
-appData.updatedAt = Date.now();
-saveAll(true);
+    appData.clients[sectionTab] = list.filter(function (c) { return c.id !== secondary.id; });
+    markDeleted(secondary.id);
+    appData.updatedAt = now;
+    saveAll(true);
     alert('✅ تم دمج البطاقتين بنجاح!');
 }
 function unmergeCard(primaryId, sectionTab) {
     const ym = getMonthKey();
     const list = appData.clients[sectionTab] || [];
-    const primary = list.find(c => c.id === primaryId);
+    const primary = list.find(function (c) { return c.id === primaryId; });
     if (!primary) return;
     const rec1 = getRecord(sectionTab, primaryId, ym);
     const backup = rec1.mergedBackup;
@@ -5808,14 +5895,28 @@ function unmergeCard(primaryId, sectionTab) {
     if (!confirm('🔓 هل تريد فك الدمج وإعادة بطاقة (' + backup.client.name + ') كبطاقة مستقلة؟')) {
         return;
     }
+
+    const now = Date.now();
     const secClient = backup.client;
     const secRec = backup.record || {};
-    appData.clients[sectionTab].push(secClient);
-    appData.records[sectionTab] = appData.records[sectionTab] || {};
-    appData.records[sectionTab][secClient.id] = appData.records[sectionTab][secClient.id] || {};
-    appData.records[sectionTab][secClient.id][ym] = secRec;
+    secClient.updatedAt = now;
+    secRec.updatedAt = now;
+
+    if (Array.isArray(appData.deletedIds)) {
+        appData.deletedIds = appData.deletedIds.filter(function (id) {
+            return String(id) !== String(secClient.id);
+        });
+    }
+    if (!list.some(function (c) { return String(c.id) === String(secClient.id); })) {
+        appData.clients[sectionTab].push(secClient);
+    }
+    appData.records[sectionTab + '_' + secClient.id + '_' + ym] = secRec;
+
     primary.name = backup.originalPrimaryName || primary.name.replace(' + ' + secClient.name, '');
-    primary.members = backup.originalPrimaryMembers !== undefined ? backup.originalPrimaryMembers : Math.max(0, (parseFloat(primary.members) || 0) - (parseFloat(secClient.members) || 0));
+    primary.members = backup.originalPrimaryMembers !== undefined
+        ? backup.originalPrimaryMembers
+        : Math.max(0, (parseFloat(primary.members) || 0) - (parseFloat(secClient.members) || 0));
+
     if (sectionTab === 'flour') {
         const q2 = secRec.flourQuota !== undefined ? parseFloat(secRec.flourQuota) : (parseFloat(secClient.members) || 0);
         rec1.flourQuota = Math.max(0, Number(((parseFloat(rec1.flourQuota) || 0) - q2).toFixed(2)));
@@ -5831,11 +5932,40 @@ function unmergeCard(primaryId, sectionTab) {
         }
         delete rec1.stoppedSubQuota;
         delete rec1.allStopped;
+    } else {
+        if (secRec.days && rec1.days) {
+            for (const d in secRec.days) {
+                if (rec1.days[d] !== undefined) {
+                    const left = Number(((parseFloat(rec1.days[d]) || 0) - (parseFloat(secRec.days[d]) || 0)).toFixed(2));
+                    if (left > 0) rec1.days[d] = left;
+                    else delete rec1.days[d];
+                }
+            }
+        }
+        ['logs', 'freeLogs', 'paymentLogs', 'refundLogs'].forEach(function (arrKey) {
+            if (!Array.isArray(secRec[arrKey]) || !Array.isArray(rec1[arrKey])) return;
+            const secIds = new Set(secRec[arrKey].map(function (x) { return x && x.id ? String(x.id) : ''; }).filter(Boolean));
+            if (secIds.size > 0) {
+                rec1[arrKey] = rec1[arrKey].filter(function (item) {
+                    return !(item && item.id && secIds.has(String(item.id)));
+                });
+            }
+        });
+        rec1.splitFlourKg = Math.max(0, Number(((parseFloat(rec1.splitFlourKg) || 0) - (parseFloat(secRec.splitFlourKg) || 0)).toFixed(2)));
+        rec1.convertedFromFlourLoaves = Math.max(0, Math.round((parseFloat(rec1.convertedFromFlourLoaves) || 0) - (parseFloat(secRec.convertedFromFlourLoaves) || 0)));
+        rec1.paid = Math.max(0, Number(((parseFloat(rec1.paid) || 0) - (parseFloat(secRec.paid) || 0)).toFixed(2)));
+        rec1.carryManual = Number(((parseFloat(rec1.carryManual) || 0) - (parseFloat(secRec.carryManual) || 0)).toFixed(2));
     }
+
     delete rec1.mergedBackup;
-    saveAll();
+    primary.updatedAt = now;
+    rec1.updatedAt = now;
+    appData.updatedAt = now;
+    saveAll(true);
+    render();
     alert('✅ تم فك الدمج وإعادة بطاقة (' + secClient.name + ') بنجاح!');
 }
+
   switchTab('daily');
 window.addEventListener('popstate', function () {
     if (window.focusedClientId) {
@@ -6668,12 +6798,13 @@ window.importBulkClients = function() {
                 '</div>';
             }).join('');
         }
-        modal.innerHTML =
+const unpaidActive = !!window._mstmtUnpaidOnly;
+modal.innerHTML =
             '<div style="background:#fff; width:100%; max-width:520px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:92vh; box-shadow:0 12px 30px rgba(0,0,0,0.4);">' +
-                          '<div style="background:#1e3a8a; color:#fff; padding:10px 14px;">' +
+                '<div style="background:#1e3a8a; color:#fff; padding:10px 14px;">' +
                     '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
                         '<h3 style="margin:0; font-size:0.95rem;">📅 كشف حساب الشهريين (' + ym + ')</h3>' +
-                        '<button type="button" onclick="document.getElementById(\'monthlyStmtModal\').remove()" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer; padding:0 4px;">✕</button>' +
+                        '<button type="button" onclick="var m=document.getElementById(\'monthlyStmtModal\'); if(m) m.remove();" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer; padding:0 4px;">✕</button>' +
                     '</div>' +
                     '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">' +
                         '<button type="button" onclick="window._shareMonthlyReportWhatsApp(false)" style="background:#16a34a; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">📲 الكل</button>' +
@@ -6690,18 +6821,19 @@ window.importBulkClients = function() {
                 '</div>' +
                 '<div style="padding:8px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; gap:6px;">' +
                     '<input type="text" id="mstmtSearchInput" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterMonthlyStmtList()" style="flex:1; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem;">' +
-                    '<button type="button" id="btnMstmtUnpaidOnly" onclick="window._toggleMstmtUnpaidFilter()" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; padding:6px 10px; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">غير المسددين (' + unpaidCount + ')</button>' +
+                    '<button type="button" id="btnMstmtUnpaidOnly" onclick="window._toggleMstmtUnpaidFilter()" style="background:' + (unpaidActive ? '#dc2626' : '#fee2e2') + '; color:' + (unpaidActive ? '#fff' : '#b91c1c') + '; border:1px solid ' + (unpaidActive ? '#b91c1c' : '#fecaca') + '; padding:6px 10px; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">غير المسددين (' + unpaidCount + ')</button>' +
                 '</div>' +
                 '<div id="mstmtCardsContainer" style="overflow-y:auto; flex:1; padding:8px 10px;">' + listHtml + '</div>' +
             '</div>';
 
         document.body.appendChild(modal);
-              if (prevScrollTop > 0) {
+        if (unpaidActive && typeof window._filterMonthlyStmtList === 'function') {
+            window._filterMonthlyStmtList();
+        }
+        if (prevScrollTop > 0) {
             requestAnimationFrame(function() {
-                const newScroller = Array.from(modal.querySelectorAll('div')).find(function(el) {
-                    return /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight;
-                });
-                if (newScroller) newScroller.scrollTop = prevScrollTop;
+                const scroller = modal.querySelector('#mstmtCardsContainer');
+                if (scroller) scroller.scrollTop = prevScrollTop;
             });
         }
     }
@@ -6808,7 +6940,7 @@ window.importBulkClients = function() {
         openMonthlyStatementModal();
     };
 
-    window._sendMonthlyWhatsapp = function(clientId) {
+window._sendMonthlyWhatsapp = function(clientId) {
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
         const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
         const clientObj = (appData.clients[activeTab] || []).find(function(x) { return String(x.id) === String(clientId); });
@@ -6836,14 +6968,20 @@ window.importBulkClients = function() {
 
         let phone = (clientObj.phone || '').replace(/\D/g, '');
         if (phone.startsWith('01')) phone = '2' + phone;
-        const url = phone ? ('https://wa.me' + phone + '?text=' + encodeURIComponent(msg)) : ('https://wa.me' + encodeURIComponent(msg));
+        const encoded = encodeURIComponent(fullMsg);
+        const url = phone ? ('https://wa.me' + phone + '?text=' + encoded) : ('https://wa.me' + encoded);
         window.open(url, '_blank');
     };
     window._shareMonthlyReportWhatsApp = function(unpaidOnly) {
         try {
             const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
             const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
-            const localPM = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+            let localPM = {};
+            try {
+                localPM = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}') || {};
+            } catch (e) {
+                localPM = {};
+            }
             const payModesMap = Object.assign({}, localPM, (appData && appData.payModes) || {});
 
             const allClients = (appData.clients[activeTab] || []).slice().sort(function(a, b) {
@@ -6882,13 +7020,13 @@ window.importBulkClients = function() {
                 if (isUnpaid) {
                     lines.push(
                         '*' + idxNum + '. ' + c.name + '* (' + (c.members || 0) + ' أفراد)\n' +
-                        '   المطلوب: *' + rem + ' ج*' + (paid > 0 ? ' (سدد سابقاً ' + paid + ' ج)' : '') + '\n' +
+                        '   المطلوب: *' + rem.toFixed(2) + ' ج*' + (paid > 0 ? ' (سدد سابقاً ' + paid.toFixed(2) + ' ج)' : '') + '\n' +
                         '   ✍️ الحالة: ⏳ لم يدفع  |  تاريخ الدفع: ........'
                     );
                 } else {
                     lines.push(
                         '*' + idxNum + '. ' + c.name + '* (' + (c.members || 0) + ' أفراد)\n' +
-                        '   ✅ *سدد بالكامل* (' + fullDue + ' ج)'
+                        '   ✅ *سدد بالكامل* (' + fullDue.toFixed(2) + ' ج)'
                     );
                 }
             });
@@ -6936,10 +7074,15 @@ window.importBulkClients = function() {
         }
     };
 
-    window._printMonthlyReport = function() {
+window._printMonthlyReport = function() {
         const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
         const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
-        const localPM = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+        let localPM = {};
+        try {
+            localPM = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}') || {};
+        } catch (e) {
+            localPM = {};
+        }
         const payModesMap = Object.assign({}, localPM, (appData && appData.payModes) || {});
 
         const allClients = (appData.clients[activeTab] || []).slice().sort(function(a, b) {
@@ -6965,12 +7108,12 @@ window.importBulkClients = function() {
             const rem = Number(Math.max(0, p.fullMonthRem || 0).toFixed(2));
             const fullDue = Number((rem + paid).toFixed(2));
 
+            const isUnpaid = rem > 0.01;
+            if (onlyUnpaid && !isUnpaid) return;
+
             totalMonthAll += fullDue;
             totalPaidAll += paid;
             totalRemAll += rem;
-
-            const isUnpaid = rem > 0.01;
-            if (onlyUnpaid && !isUnpaid) return;
 
             rowNum++;
             rowsHtml.push(
@@ -6980,16 +7123,17 @@ window.importBulkClients = function() {
                     '<td>' + (c.members || 0) + '</td>' +
                     '<td>' + fullDue.toFixed(2) + '</td>' +
                     '<td style="color:#15803d;">' + paid.toFixed(2) + '</td>' +
-              '<td style="font-weight:bold; white-space:nowrap; color:' + (isUnpaid ? '#dc2626' : '#15803d') + ';">' + (isUnpaid ? rem.toFixed(2) + ' ج' : '✅ خالص') + '</td>' +
+                    '<td style="font-weight:bold; white-space:nowrap; color:' + (isUnpaid ? '#dc2626' : '#15803d') + ';">' + (isUnpaid ? rem.toFixed(2) + ' ج' : '✅ خالص') + '</td>' +
                     '<td style="width:90px;"></td>' +
                 '</tr>'
             );
         });
 
+        const headerInfo = getBakeryHeaderInfo();
         const htmlContent =
             '<div style="text-align:center; border-bottom:2px solid #1e293b; padding-bottom:8px; margin-bottom:12px;">' +
-          '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — ' + (onlyUnpaid ? 'كشف غير المسددين (شهري)' : 'كشف حساب عملاء الشهري الشامل') + '</h2>' +
-(getBakeryHeaderInfo().phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + getBakeryHeaderInfo().phone + '</b></div>' : '') +
+            '<h2>🍞 ' + headerInfo.name + ' — ' + (onlyUnpaid ? 'كشف غير المسددين (شهري)' : 'كشف حساب عملاء الشهري الشامل') + '</h2>' +
+            (headerInfo.phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + headerInfo.phone + '</b></div>' : '') +
 
                 '<div style="font-size:0.85rem;">شهر: <b>' + ym + '</b> | تاريخ الطباعة: <b>' + dateVal + '</b> | العدد: <b>' + rowNum + ' عميل</b></div>' +
             '</div>' +
@@ -8352,8 +8496,56 @@ window.printSingleClient58 = function(root) {
     window.exportInAppPreviewToWord = function() {
         const contentEl = document.getElementById('inAppPrintContent');
         if (!contentEl) return;
+    const liveBoxes = Array.from(contentEl.querySelectorAll('input[type="checkbox"]'));
+    const liveStates = liveBoxes.map(function(cb) { return !!cb.checked; });
 
-        const clone = contentEl.cloneNode(true);
+    const clone = contentEl.cloneNode(true);
+    const cloneBoxes = Array.from(clone.querySelectorAll('input[type="checkbox"]'));
+    cloneBoxes.forEach(function(cb, idx) {
+        cb.checked = liveStates[idx];
+    });
+
+    // حذف العناصر المخفية فعلياً في المعاينة (زي الإجماليات عند تفعيل "إخفاء الإجماليات")
+    const liveAll = Array.from(contentEl.querySelectorAll('*'));
+    const cloneAll = Array.from(clone.querySelectorAll('*'));
+    liveAll.forEach(function(el, idx) {
+        if (!cloneAll[idx] || !cloneAll[idx].parentNode) return;
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || el.classList.contains('print-hide') || el.classList.contains('skip-print')) {
+            cloneAll[idx].remove();
+        }
+    });
+
+    // حذف صفوف الجدول اللي مش متعلّم عليها بعلامة صح
+    clone.querySelectorAll('tbody tr').forEach(function(tr) {
+        const cb = tr.querySelector('input[type="checkbox"]');
+        if (cb && !cb.checked) tr.remove();
+    });
+
+    // حذف كروت الإجماليات اللي مربع "اطبعها" بتاعها مش متعلّم
+    clone.querySelectorAll('div').forEach(function(box) {
+        if (!box.parentNode) return;
+        const cb = box.querySelector(':scope > input[type="checkbox"], :scope > label > input[type="checkbox"]');
+        if (cb && !cb.checked && (box.textContent || '').indexOf('اطبعها') !== -1) {
+            box.remove();
+        }
+    });
+
+    // إزالة مربعات الاختيار وعمودها الفاضي قبل تحويل الجداول للوورد
+    clone.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
+        const cell = cb.closest('td, th');
+        if (cell && (cell.textContent || '').trim() === '') {
+            cell.remove();
+        } else {
+            const lbl = cb.closest('label');
+            if (lbl && (lbl.textContent || '').indexOf('اطبعها') !== -1) {
+                lbl.remove();
+            } else {
+                cb.remove();
+            }
+        }
+    });
+
         clone.querySelectorAll('.no-print, button, input, select, textarea').forEach(function(el) {
             el.remove();
         });
@@ -8451,6 +8643,11 @@ window.printSingleClient58 = function(root) {
             el.setAttribute('align', 'center');
             el.style.cssText = 'display:block; text-align:center; margin:6px 0; font-size:14pt; font-weight:bold;';
         });
+clone.querySelectorAll('table, tr, td, th, div, p, h1, h2, h3').forEach(function(el) {
+    el.setAttribute('dir', 'rtl');
+    el.style.direction = 'rtl';
+    el.style.unicodeBidi = 'embed';
+});
 
         const htmlDoc =
             '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
@@ -8461,9 +8658,11 @@ window.printSingleClient58 = function(root) {
             '<style>' +
             '@page WordSection1 { size: 21cm 29.7cm; margin: 1.2cm; mso-page-orientation: portrait; }' +
             'div.WordSection1 { page: WordSection1; width: 100%; direction: rtl; }' +
-            'body { direction: rtl; font-family: Arial, Tahoma, sans-serif; color: #0f172a; }' +
-            '</style></head>' +
-            '<body dir="rtl"><div class="WordSection1" dir="rtl">' + clone.innerHTML + '</div></body></html>';
+        'body, div, p, span, h1, h2, h3, table, tr, td, th { direction: rtl; unicode-bidi: embed; text-align: right; }' +
+        'table { width: 100%; border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }' +
+                  'h1, h2, h3, p { display: block; margin: 4px 0; text-align: center; }' +
+        '</style></head>' +
+        '<body dir="rtl" style="direction:rtl; unicode-bidi:embed; text-align:right;"><div class="WordSection1" dir="rtl" style="direction:rtl; unicode-bidi:embed; text-align:right;">' + clone.innerHTML + '</div></body></html>';
 
         const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword;charset=utf-8' });
         const url = URL.createObjectURL(blob);
