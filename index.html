@@ -6128,8 +6128,7 @@ window.importBulkClients = function() {
                 } else {
                     balHtml = '<span style="background:#fef3c7; color:#b45309; padding:2px 7px; border-radius:8px; font-size:0.75rem; font-weight:bold;">عليه: ' + info.totalBal.toFixed(2) + ' ج</span>';
                 }
-
-                return '<div class="bulk-row-item" data-served="' + hasServedToday + '" data-debt="' + hasDebt + '" style="display:flex; align-items:center; justify-content:space-between; padding:10px 8px; border-bottom:1px solid #e2e8f0; gap:8px; background:' + (info.isPrepaid ? '#f8fafc' : '#fff') + ';">' +
+              return '<div class="bulk-row-item" data-served="' + hasServedToday + '" data-debt="' + hasDebt + '" data-daily="' + ((typeof appData !== 'undefined' && appData.payModes && typeof c !== 'undefined' && c && (appData.payModes[c.id] === 'monthly' || appData.payModes[String(c.name || '').trim()] === 'monthly')) ? '0' : '1') + '" style="display:flex; align-items:center; justify-content:space-between; padding:10px 8px; border-bottom:1px solid #e2e8f0; gap:8px; background:' + (info.isPrepaid ? '#f8fafc' : '#fff') + ';">' +
                     '<label style="display:flex; align-items:flex-start; gap:8px; flex:1; cursor:pointer;">' +
                         '<input type="checkbox" class="bulk-pay-chk" data-cid="' + c.id + '" data-prepaid="' + (info.isPrepaid ? '1' : '0') + '" style="width:20px; height:20px; margin-top:2px; accent-color:#0f766e;" onchange="window._updateBulkPaySummary()">' +
                         '<div style="display:flex; flex-direction:column; gap:4px;">' +
@@ -6152,16 +6151,19 @@ window.importBulkClients = function() {
                 '</div>' +
                 '<div style="padding:8px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:8px;">' +
                     '<input type="text" id="bulkPaySearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkPayList()" style="width:100%; box-sizing:border-box; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">' +
-                    '<div style="display:flex; gap:6px; justify-content:space-between;">' +
-                        '<button type="button" id="btnFilterServedOnly" onclick="window._toggleServedOnlyFilter()" style="flex:1; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:6px 8px; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">🍞 صرف اليوم فقط</button>' +
-                        '<button type="button" id="btnFilterDebtOnly" onclick="window._toggleDebtOnlyFilter()" style="flex:1; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:6px 8px; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">💰 غير المسددين فقط</button>' +
-                        '<button type="button" onclick="window._toggleAllBulkPay()" style="background:#e2e8f0; color:#334155; border:none; padding:6px 10px; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">تحديد المستحقين</button>' +
+                              '<div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px;">' +
+                        '<button type="button" id="btnFilterServedOnly" onclick="window._toggleServedOnlyFilter()" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">🍞 صرف اليوم فقط</button>' +
+                        '<button type="button" id="btnFilterDebtOnly" onclick="window._toggleDebtOnlyFilter()" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">💰 غير المسددين فقط</button>' +
+                        '<button type="button" id="btnFilterDailyOnly" onclick="window._toggleDailyOnlyFilter()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">📅 يومي فقط</button>' +
+                        '<button type="button" onclick="window._toggleAllBulkPay()" style="background:#e2e8f0; color:#334155; border:none; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">☑️ تحديد المستحقين</button>' +
                     '</div>' +
+
                 '</div>' +
                 '<div id="bulkPayListContainer" style="overflow-y:auto; flex:1; padding:4px 8px;">' + rowsHtml + '</div>' +
                 '<div style="padding:12px 14px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
                     '<div id="bulkPaySummary" style="font-size:0.85rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الإجمالي: 0.00 ج.م</div>' +
-                    '<button type="button" onclick="window._executeBulkPay()" style="background:#16a34a; color:#fff; border:none; border-radius:10px; padding:10px 16px; font-weight:bold; font-size:0.9rem; cursor:pointer;">✅ تسديد المحدد</button>' +
+                              '<button type="button" onclick="window._executeBulkPay()" style="background:#16a34a; color:#fff; border:none; border-radius:10px; padding:10px 14px; font-weight:bold; font-size:0.86rem; white-space:nowrap; flex-shrink:0; cursor:pointer;">✅ تسديد المحدد</button>' +
+
                 '</div>' +
             '</div>';
 
@@ -6170,6 +6172,7 @@ window.importBulkClients = function() {
 
     window._servedOnlyActive = false;
     window._debtOnlyActive = false;
+    window._dailyOnlyActive = false;
 
     window._toggleServedOnlyFilter = function() {
         window._servedOnlyActive = !window._servedOnlyActive;
@@ -6191,6 +6194,16 @@ window.importBulkClients = function() {
         window._filterBulkPayList();
     };
 
+    window._toggleDailyOnlyFilter = function() {
+        window._dailyOnlyActive = !window._dailyOnlyActive;
+        const btn = document.getElementById('btnFilterDailyOnly');
+        if (btn) {
+            btn.style.background = window._dailyOnlyActive ? '#16a34a' : '#dcfce7';
+            btn.style.color = window._dailyOnlyActive ? '#fff' : '#166534';
+        }
+        window._filterBulkPayList();
+    };
+
     window._filterBulkPayList = function() {
         const searchEl = document.getElementById('bulkPaySearch');
         const term = (searchEl ? searchEl.value : '').trim().toLowerCase();
@@ -6199,7 +6212,9 @@ window.importBulkClients = function() {
             const matchText = row.textContent.toLowerCase().includes(term);
             const matchServed = !window._servedOnlyActive || row.getAttribute('data-served') === '1';
             const matchDebt = !window._debtOnlyActive || row.getAttribute('data-debt') === '1';
-            row.style.display = (matchText && matchServed && matchDebt) ? 'flex' : 'none';
+            const matchDaily = !window._dailyOnlyActive || row.getAttribute('data-daily') === '1';
+            row.style.display = (matchText && matchServed && matchDebt && matchDaily) ? 'flex' : 'none';
+
         });
     };
 
