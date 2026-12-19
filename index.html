@@ -8597,27 +8597,35 @@ window.printSingleClient58 = function(root) {
     };
 })();
 </script>
-</script>
   <script>
-(function() {
+    (function() {
     document.addEventListener('click', function(e) {
         const btn = e.target.closest('button');
-        if (!btn || btn.textContent.trim().indexOf('دمج') === -1) return;
+        if (!btn || (btn.textContent || '').trim().indexOf('دمج') === -1) return;
 
         const ym = getMonthKey();
-        const list = appData.clients[activeTab] || [];
-        const mergedClient = list.find(function(c) {
-            const r = getRecord(activeTab, c.id, ym);
-            return r && r.mergedBackup && r.mergedBackup.client &&
-                   (window.openCardIds && window.openCardIds[c.id] || c.name.indexOf('+') !== -1);
+        const list = (appData.clients && appData.clients[activeTab]) || [];
+        let cardBox = btn.parentElement;
+        while (cardBox && cardBox !== document.body && (cardBox.textContent || '').length < 40) {
+            cardBox = cardBox.parentElement;
+        }
+        const cardText = cardBox ? (cardBox.textContent || '') : '';
+        const currentClient = list.slice().sort(function(a, b) {
+            return String(b.name || '').length - String(a.name || '').length;
+        }).find(function(c) {
+            return c && c.name && cardText.indexOf(c.name) !== -1;
         });
-        if (!mergedClient) return;
+
+        if (!currentClient) return;
+        const rec = getRecord(activeTab, currentClient.id, ym);
+        if (!rec || !rec.mergedBackup || !rec.mergedBackup.client) return;
 
         e.preventDefault();
         e.stopImmediatePropagation();
-        unmergeCard(mergedClient.id, activeTab);
+        unmergeCard(currentClient.id, activeTab);
     }, true);
 })();
+
 </script>
   <script>
 
@@ -8988,6 +8996,68 @@ setInterval(function() {
     }
 }, 200);
 </script>
+<script>
+(function() {
+    let lastFilterWord = '';
+    const filterWords = [
+        'لم يصرف اليوم',
+        'صرف اليوم',
+        'لم يدفع',
+        'دفع',
+        'شهري',
+        'يومي',
+        'دعم',
+        'حر',
+        'الكل'
+    ];
 
+    function matchFilterWord(rawText) {
+        const txt = String(rawText || '').trim();
+        if (!txt || txt.length > 35) return '';
+        for (let i = 0; i < filterWords.length; i++) {
+            const w = filterWords[i];
+            if (txt === w || txt.indexOf(w + ' (') !== -1 || txt.indexOf(w + '(') !== -1) {
+                return w;
+            }
+        }
+        return '';
+    }
+
+    document.addEventListener('click', function(e) {
+        const el = e.target.closest('button, span, div');
+        if (!el || el.children.length > 2) return;
+        const found = matchFilterWord(el.textContent);
+        if (found) lastFilterWord = found;
+    }, true);
+
+    function restoreFilterAfterClose() {
+        if (!lastFilterWord || lastFilterWord === 'الكل') return;
+        setTimeout(function() {
+            const target = Array.from(document.querySelectorAll('button, span, div')).find(function(el) {
+                if (el.children.length > 2 || el.offsetParent === null) return false;
+                return matchFilterWord(el.textContent) === lastFilterWord;
+            });
+            if (target) target.click();
+        }, 90);
+    }
+
+    if (typeof window.closeCustomerCard === 'function') {
+        const origClose = window.closeCustomerCard;
+        window.closeCustomerCard = function() {
+            const res = origClose.apply(this, arguments);
+            restoreFilterAfterClose();
+            return res;
+        };
+    }
+
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if ((btn.textContent || '').indexOf('رجوع لقائمة الأسماء') !== -1) {
+            restoreFilterAfterClose();
+        }
+    }, true);
+})();
+</script>
 </body>
 </html>
