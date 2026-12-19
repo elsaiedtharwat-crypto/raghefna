@@ -8534,7 +8534,90 @@ window.printSingleClient58 = function(root) {
         applyMask();
     }
 })();
+<script>
+(function() {
+    const origExecuteMerge = window.executeMergeCards;
+    if (typeof origExecuteMerge === 'function') {
+        window.executeMergeCards = function(primary, secondary, list, sectionTab) {
+            origExecuteMerge.apply(this, arguments);
+            if (sectionTab === 'flour' && primary) {
+                const rec1 = getRecord('flour', primary.id, getMonthKey());
+                if (rec1 && rec1.stoppedSu !== undefined) {
+                    rec1.stoppedSubQuota = rec1.stoppedSu;
+                    delete rec1.stoppedSu;
+                    saveAll(true);
+                    render();
+                }
+            }
+        };
+    }
 
+    window.unmergeCard = function(primaryId, sectionTab) {
+        const ym = getMonthKey();
+        const list = appData.clients[sectionTab] || [];
+        const primary = list.find(function(c) { return c.id === primaryId; });
+        if (!primary) return;
+        const rec1 = getRecord(sectionTab, primaryId, ym);
+        const backup = rec1.mergedBackup;
+        if (!backup || !backup.client) {
+            return alert('⚠️ لا توجد بيانات دمج محفوظة لفكها في هذه البطاقة.');
+        }
+        if (!confirm('🔓 هل تريد فك الدمج وإعادة بطاقة (' + backup.client.name + ') كبطاقة مستقلة؟')) return;
+
+        const secClient = backup.client;
+        const secRec = backup.record || {};
+        appData.clients[sectionTab].push(secClient);
+        appData.records[sectionTab + '_' + secClient.id + '_' + ym] = secRec;
+        primary.name = backup.originalPrimaryName || primary.name.replace(' + ' + secClient.name, '');
+        primary.members = backup.originalPrimaryMembers !== undefined
+            ? backup.originalPrimaryMembers
+            : Math.max(0, (parseFloat(primary.members) || 0) - (parseFloat(secClient.members) || 0));
+
+        if (sectionTab === 'flour') {
+            const q2 = secRec.flourQuota !== undefined ? parseFloat(secRec.flourQuota) : (parseFloat(secClient.members) || 0);
+            rec1.flourQuota = Math.max(0, Number(((parseFloat(rec1.flourQuota) || 0) - q2).toFixed(2)));
+            rec1.flourDispensed = Math.max(0, Number(((parseFloat(rec1.flourDispensed) || 0) - (parseFloat(secRec.flourDispensed) || 0)).toFixed(2)));
+            rec1.flourPaid = Math.max(0, Number(((parseFloat(rec1.flourPaid) || 0) - (parseFloat(secRec.flourPaid) || 0)).toFixed(2)));
+            rec1.flourExtraKg = Math.max(0, Number(((parseFloat(rec1.flourExtraKg) || 0) - (parseFloat(secRec.flourExtraKg) || 0)).toFixed(2)));
+            rec1.flourSoldKg = Math.max(0, Number(((parseFloat(rec1.flourSoldKg) || 0) - (parseFloat(secRec.flourSoldKg) || 0)).toFixed(2)));
+            rec1.flourConvertedToBread = Math.max(0, Number(((parseFloat(rec1.flourConvertedToBread) || 0) - (parseFloat(secRec.flourConvertedToBread) || 0)).toFixed(2)));
+            if (!rec1.allStopped) {
+                rec1.flourStopped = false;
+                rec1.flourStopDays = 0;
+                rec1.flourStopStart = '';
+            }
+            delete rec1.stoppedSubQuota;
+            delete rec1.allStopped;
+        }
+        delete rec1.mergedBackup;
+        saveAll(true);
+        render();
+        alert('✅ تم فك الدمج وإعادة بطاقة (' + secClient.name + ') بنجاح!');
+    };
+})();
 </script>
+</script>
+  <script>
+(function() {
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('button');
+        if (!btn || btn.textContent.trim().indexOf('دمج') === -1) return;
+
+        const ym = getMonthKey();
+        const list = appData.clients[activeTab] || [];
+        const mergedClient = list.find(function(c) {
+            const r = getRecord(activeTab, c.id, ym);
+            return r && r.mergedBackup && r.mergedBackup.client &&
+                   (window.openCardIds && window.openCardIds[c.id] || c.name.indexOf('+') !== -1);
+        });
+        if (!mergedClient) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        unmergeCard(mergedClient.id, activeTab);
+    }, true);
+})();
+</script>
+
 </body>
 </html>
