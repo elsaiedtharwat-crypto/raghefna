@@ -1323,43 +1323,46 @@ function rollbackConversionLog(bRec, log) {
     }
 }
 
-function deleteLog(clientId, logId, dateStr) {
+function deletePayLog(clientId, logId) {
     const targetId = String(logId);
-    const ym = (dateStr && String(dateStr).length >= 7)
-        ? String(dateStr).slice(0, 7)
-        : getMonthKey();
+    const activeYm = getMonthKey();
+    let rec = getRecord(activeTab, clientId, activeYm);
+    let targetLog = (rec && Array.isArray(rec.paymentLogs))
+        ? rec.paymentLogs.find(function(x) { return x && x.id !== undefined && String(x.id) === targetId; })
+        : null;
 
-    let rec = getRecord(activeTab, clientId, ym);
-    let idx = (rec && Array.isArray(rec.logs))
-        ? rec.logs.findIndex(function(x) { return x && x.id !== undefined && String(x.id) === targetId; })
-        : -1;
-
-    if (idx === -1 && appData && appData.records) {
+    if (!targetLog && appData && appData.records) {
         const prefix = activeTab + '_' + clientId + '_';
         const keys = Object.keys(appData.records);
         for (let i = 0; i < keys.length; i++) {
             if (!keys[i].startsWith(prefix)) continue;
             const candidate = appData.records[keys[i]];
-            if (!candidate || !Array.isArray(candidate.logs)) continue;
-            const found = candidate.logs.findIndex(function(x) {
+            if (!candidate || !Array.isArray(candidate.paymentLogs)) continue;
+            const found = candidate.paymentLogs.find(function(x) {
                 return x && x.id !== undefined && String(x.id) === targetId;
             });
-            if (found !== -1) {
+            if (found) {
                 rec = candidate;
-                idx = found;
+                targetLog = found;
                 break;
             }
         }
     }
 
-    if (idx === -1) return;
+    const deletedAmt = targetLog ? (parseFloat(targetLog.amount) || 0) : 0;
 
-    const removed = rec.logs[idx];
-    rollbackConversionLog(rec, removed);
-    rec.logs.splice(idx, 1);
-    markDeleted(removed && removed.id !== undefined ? removed.id : targetId);
+    if (rec && Array.isArray(rec.paymentLogs)) {
+        rec.paymentLogs = rec.paymentLogs.filter(function(x) { return String(x.id) !== targetId; });
+    }
+    markDeleted(targetLog && targetLog.id !== undefined ? targetLog.id : targetId);
 
-    rec.updatedAt = Date.now();
+    if (deletedAmt > 0 && typeof logDailyCash === 'function') {
+        const clientObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+        const cName = clientObj ? clientObj.name : 'عميل خبز';
+        logDailyCash('خبز', clientId, cName, -deletedAmt, 'إلغاء سداد خبز');
+    }
+
+    if (rec) rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
     saveAll(true);
     render();
@@ -1489,13 +1492,13 @@ function addDirectFreeBread(clientId, btnEl) {
     saveAll(true);
     render();
 }
-
 function deleteDirectFreeLog(clientId, logId) {
     if (!confirm('حذف سجل الخبز الحر هذا؟')) return;
     const rec = getRecord(activeTab, clientId, getMonthKey());
     if (rec.freeLogs) {
-        rec.freeLogs = rec.freeLogs.filter(function(l) { return l.id !== logId; });
+        rec.freeLogs = rec.freeLogs.filter(function(l) { return String(l.id) !== String(logId); });
     }
+    markDeleted(logId);
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
     window.focusedClientId = clientId;
@@ -1503,6 +1506,7 @@ function deleteDirectFreeLog(clientId, logId) {
     saveAll(true);
     render();
 }
+
 function addPayLog(clientId, btnEl) {
     const trigger = btnEl || (typeof event !== 'undefined' ? event.target : null);
     const cardScope = trigger && trigger.closest ? trigger.closest('.person-card, #fullScreenCardOverlay') : null;
@@ -1591,11 +1595,34 @@ function editPayLogDate(clientId, logId, newDate) {
 }
 
 function deletePayLog(clientId, logId) {
-    const rec = getRecord(activeTab, clientId, getMonthKey());
-    const targetLog = rec.paymentLogs.find(function(x) { return String(x.id) === String(logId); });
+    const targetId = String(logId);
+    const activeYm = getMonthKey();
+    let rec = getRecord(activeTab, clientId, activeYm);
+    let targetLog = (rec && Array.isArray(rec.paymentLogs))
+        ? rec.paymentLogs.find(function(x) { return String(x.id) === targetId; })
+        : null;
+
+    if (!targetLog && appData.records && appData.records[activeTab]) {
+        const monthKeys = Object.keys(appData.records[activeTab]);
+        for (let i = 0; i < monthKeys.length; i++) {
+            const ym = monthKeys[i];
+            if (ym === activeYm) continue;
+            const candidate = getRecord(activeTab, clientId, ym);
+            if (!candidate || !Array.isArray(candidate.paymentLogs)) continue;
+            const found = candidate.paymentLogs.find(function(x) { return String(x.id) === targetId; });
+            if (found) {
+                rec = candidate;
+                targetLog = found;
+                break;
+            }
+        }
+    }
+
     const deletedAmt = targetLog ? (parseFloat(targetLog.amount) || 0) : 0;
 
-    rec.paymentLogs = rec.paymentLogs.filter(function(x) { return String(x.id) !== String(logId); });
+    if (rec && Array.isArray(rec.paymentLogs)) {
+        rec.paymentLogs = rec.paymentLogs.filter(function(x) { return String(x.id) !== targetId; });
+    }
     markDeleted(logId);
 
     if (deletedAmt > 0 && typeof logDailyCash === 'function') {
@@ -1604,7 +1631,7 @@ function deletePayLog(clientId, logId) {
         logDailyCash('خبز', clientId, cName, -deletedAmt, 'إلغاء سداد خبز');
     }
 
-    rec.updatedAt = Date.now();
+    if (rec) rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
     saveAll(true);
     render();
@@ -3184,10 +3211,14 @@ function mergeData(local, remote) {
     });
 
     // دمج بيانات الجرد اليومي للمعجن (الطوايل والتالف)
-    out.dailyDough = Object.assign({}, remote.dailyDough || {}, local.dailyDough || {});
+    const mergedDough = Object.assign({}, remote.dailyDough || {}, local.dailyDough || {});
     if (!isLocalNewer && remote.dailyDough) {
-        out.dailyDough = Object.assign({}, local.dailyDough || {}, remote.dailyDough || {});
+        Object.assign(mergedDough, remote.dailyDough || {});
     }
+    Object.keys(mergedDough).forEach(function(dKey) {
+        if (delSet.has('dough_' + dKey)) delete mergedDough[dKey];
+    });
+    out.dailyDough = mergedDough;
 
     // ✅ دمج ذكي لنظام الدفع الشهري: يعتمد الأحدث زمنياً ولا يسمح للقديم بالكتابة فوق الجديد
     const localPM = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), local.payModes || {});
@@ -3282,8 +3313,9 @@ function getTodayCashLogs() {
 }
 function deleteDailyCashLog(logId) {
     if (!confirm('هل تريد حذف هذا السجل من تحصيل اليوم؟')) return;
-    appData.dailyCashLog = (appData.dailyCashLog || []).filter(function(x) { return x.id !== logId; });
-    if (typeof markDeleted === 'function') markDeleted(logId);
+    appData.dailyCashLog = (appData.dailyCashLog || []).filter(function(x) { return String(x.id) !== String(logId); });
+    markDeleted(logId);
+    appData.updatedAt = Date.now();
     saveAll(true);
 }
 
@@ -3660,6 +3692,8 @@ const MASTER_PIN = '998877';
                 const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
                 window.scrollTo(0, Math.min(y, maxY));
             });
+markDeleted(targetId);
+appData.updatedAt = Date.now();
 
             saveAll(true);
         }
@@ -3966,7 +4000,7 @@ function addFlourTrade() {
     saveAll();
 }
 function removeFlourItemById(bucketName, targetId) {
-    if (!appData[bucketName]) return;
+    if (!appData[bucketName]) return false;
     const target = String(targetId);
     const activeYm = getMonthKey();
     const keys = [activeYm].concat(Object.keys(appData[bucketName]).filter(function(k) { return k !== activeYm; }));
@@ -3976,18 +4010,19 @@ function removeFlourItemById(bucketName, targetId) {
         const list = appData[bucketName][k];
         if (!Array.isArray(list)) return;
         const next = list.filter(function(item) {
-            return String(item && item.id) !== target;
+            const match = String(item && item.id) === target;
+            if (match) removed = true;
+            return !match;
         });
-        if (next.length !== list.length) {
-            appData[bucketName][k] = next;
-            removed = true;
-        }
+        appData[bucketName][k] = next;
     });
 
     if (removed) {
+        markDeleted(target);
         appData.updatedAt = Date.now();
         saveAll(true);
     }
+    return removed;
 }
 
 function removeMatchingFlourDailyCash(trade) {
@@ -4002,12 +4037,14 @@ function removeMatchingFlourDailyCash(trade) {
         for (let i = arr.length - 1; i >= 0; i--) {
             const x = arr[i];
             if (!x || typeof x !== 'object') continue;
+            const sameTradeId = trade.id && x.tradeId && String(x.tradeId) === String(trade.id);
             const sameSection = x.section === 'دقيق';
             const sameAmount = Number(x.amount) === tAmount;
             const sameDate = !x.date || String(x.date) === tDate;
             const textBlob = JSON.stringify(x);
             const sameLabel = !tName || textBlob.indexOf(tName) !== -1 || textBlob.indexOf('بيع دقيق حر') !== -1;
-            if (sameSection && sameAmount && sameDate && sameLabel) {
+            if (sameTradeId || (sameSection && sameAmount && sameDate && sameLabel)) {
+                if (x.id !== undefined) markDeleted(x.id);
                 arr.splice(i, 1);
                 removedOne = true;
                 break;
@@ -4016,7 +4053,6 @@ function removeMatchingFlourDailyCash(trade) {
         return removedOne;
     }
 
-    // يبحث تلقائياً في مصفوفات/كائنات سجل النقدية داخل appData (سواء مصفوفة مباشرة أو مقسّمة بالتاريخ/الشهر)
     Object.keys(appData).forEach(function(key) {
         if (key === 'flourTrades' || key === 'flourInLogs' || key === 'clients' || key === 'records') return;
         const val = appData[key];
@@ -4044,18 +4080,22 @@ function deleteFlourTrade(tradeId) {
         });
     }
 
+    markDeleted(tradeId);
     removeFlourItemById('flourTrades', tradeId);
     if (removedTrade) {
         removeMatchingFlourDailyCash(removedTrade);
-        appData.updatedAt = Date.now();
-        saveAll(true);
     }
+    appData.updatedAt = Date.now();
+    saveAll(true);
     if (typeof renderFlour === 'function') renderFlour();
 }
 
 function deleteFlourInLog(logId) {
+    markDeleted(logId);
     removeFlourItemById('flourInLogs', logId);
+    if (typeof renderFlour === 'function') renderFlour();
 }
+  
 function getMachineStats() {
     if (!appData.machineState) {
         appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0 };
@@ -5401,14 +5441,17 @@ function deleteDailyInventory() {
     if (!confirm('هل تريد حذف جرد يوم (' + dateStr + ') بالكامل؟')) return;
     if (appData.dailyDough && appData.dailyDough[dateStr]) {
         delete appData.dailyDough[dateStr];
-        if (typeof saveAll === 'function') saveAll(true);
     }
+    markDeleted('dough_' + dateStr);
+    appData.updatedAt = Date.now();
+    saveAll(true);
     document.getElementById('dr_trays').value = '';
     document.getElementById('dr_damaged').value = '';
     document.getElementById('dr_note').value = '';
     calcDoughReportUI(dateStr);
     alert('🗑️ تم حذف جرد هذا اليوم بنجاح.');
 }
+  
 function getTodayDeliveredTotal(dateStr) {
     const ym = dateStr ? dateStr.slice(0, 7) : getMonthKey();
     let total = 0;
@@ -5736,7 +5779,9 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
     appData.deletedIds = appData.deletedIds || [];
     if (!appData.deletedIds.includes(secondary.id)) appData.deletedIds.push(secondary.id);
     appData.clients[sectionTab] = list.filter(c => c.id !== secondary.id);
-    saveAll();
+markDeleted(secondary.id);
+appData.updatedAt = Date.now();
+saveAll(true);
     alert('✅ تم دمج البطاقتين بنجاح!');
 }
 function unmergeCard(primaryId, sectionTab) {
@@ -7097,28 +7142,29 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bulkDispenseFloatBtn, #bu
     };
 
     // دالة حذف سطر من سجل الدقيق
-    window._deleteFlourHistoryItem = function(clientId, logId) {
-        if (!confirm('هل تريد حذف هذا السطر من سجل التواريخ؟')) return;
-        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
-        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
-        const rec = getRecord('flour', clientId, ym);
-        if (!rec || !Array.isArray(rec.flourHistoryLogs)) return;
+window._deleteFlourHistoryItem = function(clientId, logId) {
+    if (!confirm('هل تريد حذف هذا السطر من سجل التواريخ؟')) return;
+    const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+    const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+    const rec = getRecord('flour', clientId, ym);
+    if (!rec || !Array.isArray(rec.flourHistoryLogs)) return;
 
-        rec.flourHistoryLogs = rec.flourHistoryLogs.filter(function(item) {
-            return String(item.id) !== String(logId);
-        });
-        rec.updatedAt = Date.now();
-        appData.updatedAt = Date.now();
+    rec.flourHistoryLogs = rec.flourHistoryLogs.filter(function(item) {
+        return String(item.id) !== String(logId);
+    });
+    markDeleted(logId);
+    rec.updatedAt = Date.now();
+    appData.updatedAt = Date.now();
 
-        const cardBody = document.getElementById('card_body_' + clientId);
-        if (cardBody) {
-            const oldBox = cardBody.querySelector('.flour-dates-box');
-            if (oldBox) oldBox.remove();
-        }
+    const cardBody = document.getElementById('card_body_' + clientId);
+    if (cardBody) {
+        const oldBox = cardBody.querySelector('.flour-dates-box');
+        if (oldBox) oldBox.remove();
+    }
 
-        if (typeof saveAll === 'function') saveAll(false);
-        injectFlourLogsToCards();
-    };
+    saveAll(true);
+    injectFlourLogsToCards();
+};
 
     function injectFlourLogsToCards() {
         hookFlourUpdates();
