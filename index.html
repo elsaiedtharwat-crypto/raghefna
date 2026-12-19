@@ -8663,17 +8663,19 @@ clone.querySelectorAll('table, tr, td, th, div, p, h1, h2, h3').forEach(function
                   'h1, h2, h3, p { display: block; margin: 4px 0; text-align: center; }' +
         '</style></head>' +
         '<body dir="rtl" style="direction:rtl; unicode-bidi:embed; text-align:right;"><div class="WordSection1" dir="rtl" style="direction:rtl; unicode-bidi:embed; text-align:right;">' + clone.innerHTML + '</div></body></html>';
+    const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/vnd.ms-word;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const datePart = new Date().toISOString().slice(0, 10);
+    const fileName = 'bakery-report-' + datePart + '.doc';
+    a.href = url;
+    a.download = fileName;
+    a.setAttribute('download', fileName);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 3000);
 
-        const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const datePart = new Date().toISOString().slice(0, 10);
-        a.href = url;
-        a.download = 'كشف-حساب-' + datePart + '.doc';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
     };
 
     function injectWordButton() {
