@@ -4854,22 +4854,24 @@ window.addEventListener('popstate', function() {
         closeCustomerCard(true);
     }
 });
-
-  function applyFullScreenCardMode() {
+function applyFullScreenCardMode() {
     const cid = window.focusedClientId;
     const oldOverlay = document.getElementById('fullScreenCardOverlay');
+    const prevOverlayScroll = (oldOverlay && oldOverlay.dataset.cid === String(cid))
+        ? oldOverlay.scrollTop
+        : 0;
     if (oldOverlay) oldOverlay.remove();
 
     if (!cid) return;
 
     const targetBody = document.getElementById('card_body_' + cid);
     if (!targetBody) {
-    if (currentFilter !== 'all') {
-        currentFilter = 'all';
-        render();
+        if (currentFilter !== 'all') {
+            currentFilter = 'all';
+            render();
+        }
+        return;
     }
-    return;
-}
 
     const card = targetBody.closest('.person-card');
     if (!card) return;
@@ -4893,10 +4895,11 @@ window.addEventListener('popstate', function() {
 
     const overlay = document.createElement('div');
     overlay.id = 'fullScreenCardOverlay';
-overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:900; overflow-y:auto; overflow-anchor:none; overscroll-behavior:contain; padding:5px 8px 65px 8px; box-sizing:border-box;';
+    overlay.dataset.cid = String(cid);
+    overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:900; overflow-y:auto; overflow-anchor:none; overscroll-behavior:contain; padding:5px 8px 65px 8px; box-sizing:border-box;';
 
     const bar = document.createElement('div');
-bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
+    bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
 
     targetBody.style.display = 'block';
     const arrow = card.querySelector('#card_arrow_' + cid);
@@ -4906,12 +4909,20 @@ bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style=
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 
-    // نقل كل النوافذ المنبثقة فوق طبقة البطاقة المستقلة لتعمل جميع الأزرار فوراً
+    if (prevOverlayScroll > 0) {
+        overlay.scrollTop = prevOverlayScroll;
+        requestAnimationFrame(function() {
+            overlay.scrollTop = prevOverlayScroll;
+        });
+    }
+
     document.querySelectorAll('.modal, [id$="Modal"]').forEach(function(m) {
+        if (m.id === 'inAppPrintModal') return;
         document.body.appendChild(m);
         m.style.zIndex = '99999';
     });
 }
+
 // === دالة فحص مساحة الذاكرة وأرشفة السجلات الأقدم من 6 شهور ===
 function getStorageUsagePercent() {
     let totalBytes = 0;
@@ -8110,6 +8121,7 @@ window.syncPdfColumns = syncPdfColumns;
         window.location.href = 'rawbt:base64,' + btoa(s);
     }
     function mountSingleClientPrinter() {
+          if (document.getElementById('inAppPrintModal')) return;
         if (document.getElementById('scThermalPrint58')) return;
         const buttons = document.querySelectorAll('button');
         let refBtn = null;
@@ -8263,22 +8275,7 @@ window.printSingleClient58 = function(root) {
             '<div><b>إجمالي المسدد:</b> ' + moneyPaid + ' ج.م</div>' +
             '<div><b>' + (moneyRem <= 0 ? 'الحساب خالص' : 'المتبقي سداد: ' + moneyRem + ' ج.م') + '</b></div>' +
         '</div>';
-
-    const old = document.getElementById('inAppPrintModal');
-    if (old) old.remove();
-    const modal = document.createElement('div');
-    modal.id = 'inAppPrintModal';
-    modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:#f1f5f9; overflow-y:auto; padding:12px;';
-    modal.innerHTML =
-        '<div class="no-print-bar" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; margin-bottom:14px; max-width:650px; margin-left:auto; margin-right:auto;">' +
-            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'\'; window.print();" style="padding:9px 6px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🖨️ طباعة A4 / PDF</button>' +
-            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'thermal-80\'; window.print();" style="padding:9px 6px; background:#0284c7; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🧾 بون عريض (80mm)</button>' +
-            '<button type="button" onclick="var c=document.getElementById(\'inAppPrintContent\'); c.className=\'thermal-58\'; window.print();" style="padding:9px 6px; background:#0369a1; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">🧾 بون صغير (58mm)</button>' +
-            '<button type="button" onclick="document.getElementById(\'inAppPrintModal\').remove()" style="padding:9px 6px; background:#dc2626; color:#fff; border:none; border-radius:8px; font-size:0.82rem; font-weight:bold; cursor:pointer;">✕ إغلاق ورجوع</button>' +
-            '<button type="button" onclick="if(typeof printSingleClient58===\'function\'){printSingleClient58(document.getElementById(\'inAppPrintContent\'));}else{alert(\'دالة الطباعة الحرارية غير محمّلة\');}" style="grid-column:1 / -1; padding:10px; background:#0f766e; color:#fff; border:none; border-radius:8px; font-size:0.86rem; font-weight:bold; cursor:pointer;">🖨️ طباعة بلوتوث 58mm</button>' +
-        '</div>' +
-        '<div id="inAppPrintContent" style="max-width:650px; margin:auto;">' + bodyHtml + '</div>';
-    document.body.appendChild(modal);
+    showInAppPrintPreview('كشف حساب عميل (دقيق)', bodyHtml);
 }
 </script>
   <script>
@@ -8318,7 +8315,226 @@ window.printSingleClient58 = function(root) {
 
   setInterval(cleanFree, 250);
 })();
-</script>
+    (function trimDeletedIdsSafely() {
+    const MAX_DELETED_IDS = 300;
+    function runTrim() {
+        if (typeof appData === 'undefined' || !appData || !Array.isArray(appData.deletedIds)) return;
+        const unique = Array.from(new Set(appData.deletedIds.map(function(x) { return String(x); })));
+        if (unique.length > MAX_DELETED_IDS) {
+            appData.deletedIds = unique.slice(unique.length - MAX_DELETED_IDS);
+            if (typeof saveAll === 'function') saveAll(true);
+        } else if (unique.length !== appData.deletedIds.length) {
+            appData.deletedIds = unique;
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() { setTimeout(runTrim, 3000); });
+    } else {
+        setTimeout(runTrim, 3000);
+    }
+})();
+(function enableInAppWordExport() {
+    window.exportInAppPreviewToWord = function() {
+        const contentEl = document.getElementById('inAppPrintContent');
+        if (!contentEl) return;
 
+        const clone = contentEl.cloneNode(true);
+        clone.querySelectorAll('.no-print, button, input, select, textarea').forEach(function(el) {
+            el.remove();
+        });
+
+        const uiWords = ['اطبعها', 'إخفاء الإجماليات', 'بالتفاصيل', 'نسخ المحدد', 'تحديد الكل', 'إلغاء التحديد'];
+        clone.querySelectorAll('label, span, div').forEach(function(el) {
+            if (el.children.length > 0) return;
+            const txt = (el.textContent || '').trim();
+            if (uiWords.indexOf(txt) !== -1) el.remove();
+        });
+
+        // تحويل صناديق flex / grid (الإجماليات وبيانات العميل) إلى جداول Word أفقية
+        Array.from(clone.querySelectorAll('div')).reverse().forEach(function(div) {
+            const st = (div.getAttribute('style') || '').toLowerCase();
+            if (st.indexOf('display:flex') === -1 && st.indexOf('display: flex') === -1 &&
+                st.indexOf('display:grid') === -1 && st.indexOf('display: grid') === -1) {
+                return;
+            }
+            const items = Array.from(div.children).filter(function(ch) {
+                return (ch.textContent || '').trim().length > 0;
+            });
+            if (items.length < 2) return;
+
+            const tbl = document.createElement('table');
+            tbl.setAttribute('dir', 'rtl');
+            tbl.setAttribute('border', '1');
+            tbl.setAttribute('cellpadding', '6');
+            tbl.setAttribute('cellspacing', '0');
+            tbl.setAttribute('width', '100%');
+            const tr = document.createElement('tr');
+            const colW = Math.floor(100 / items.length) + '%';
+
+            items.forEach(function(item) {
+                const td = document.createElement('td');
+                td.setAttribute('width', colW);
+                td.setAttribute('align', 'center');
+                td.setAttribute('bgcolor', '#f8fafc');
+                td.style.cssText = 'border:1px solid #94a3b8; padding:6px; text-align:center; background-color:#f8fafc; font-size:11pt;';
+                td.innerHTML = item.innerHTML.trim();
+                tr.appendChild(td);
+            });
+            tbl.appendChild(tr);
+            if (div.parentNode) div.parentNode.replaceChild(tbl, div);
+        });
+
+        // فك thead وتحويل كل th إلى td عريض بدون <p> داخلي حتى تبقى الرؤوس أفقية في عارض الهاتف
+        clone.querySelectorAll('table').forEach(function(tbl) {
+            tbl.setAttribute('dir', 'rtl');
+            tbl.setAttribute('border', '1');
+            tbl.setAttribute('cellpadding', '6');
+            tbl.setAttribute('cellspacing', '0');
+            tbl.setAttribute('width', '100%');
+            tbl.style.cssText = 'width:100%; border-collapse:collapse; margin:8px 0; font-family:Arial,Tahoma,sans-serif;';
+
+            let tbody = tbl.querySelector('tbody');
+            if (!tbody) {
+                tbody = document.createElement('tbody');
+                tbl.appendChild(tbody);
+            }
+            tbl.querySelectorAll('thead > tr, tfoot > tr').forEach(function(r) {
+                tbody.insertBefore(r, tbody.firstChild);
+            });
+            tbl.querySelectorAll('thead, tfoot').forEach(function(sec) {
+                sec.remove();
+            });
+
+            tbl.querySelectorAll('tr').forEach(function(tr) {
+                const cells = Array.from(tr.children);
+                const hasColspan = cells.some(function(c) { return c.hasAttribute('colspan'); });
+                const colW = (!hasColspan && cells.length > 0) ? Math.floor(100 / cells.length) + '%' : '';
+
+                cells.forEach(function(cell) {
+                    const isTh = cell.tagName === 'TH';
+                    let target = cell;
+                    if (isTh) {
+                        const td = document.createElement('td');
+                        if (cell.hasAttribute('colspan')) td.setAttribute('colspan', cell.getAttribute('colspan'));
+                        td.innerHTML = '<b>' + cell.textContent.trim() + '</b>';
+                        tr.replaceChild(td, cell);
+                        target = td;
+                    }
+                    if (colW) target.setAttribute('width', colW);
+                    target.setAttribute('align', 'center');
+                    target.setAttribute('valign', 'middle');
+                    if (isTh) target.setAttribute('bgcolor', '#e2e8f0');
+                    target.style.cssText =
+                        'border:1px solid #475569; padding:6px 5px; text-align:center; font-size:11pt;' +
+                        (isTh ? ' background-color:#e2e8f0; font-weight:bold;' : '');
+                });
+            });
+        });
+
+        clone.querySelectorAll('h1, h2, h3, h4').forEach(function(el) {
+            el.setAttribute('dir', 'rtl');
+            el.setAttribute('align', 'center');
+            el.style.cssText = 'display:block; text-align:center; margin:6px 0; font-size:14pt; font-weight:bold;';
+        });
+
+        const htmlDoc =
+            '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+            'xmlns:w="urn:schemas-microsoft-com:office:word" ' +
+            'xmlns="http://w3.org" dir="rtl" lang="ar">' +
+            '<head><meta charset="utf-8"><title>كشف حساب</title>' +
+            '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->' +
+            '<style>' +
+            '@page WordSection1 { size: 21cm 29.7cm; margin: 1.2cm; mso-page-orientation: portrait; }' +
+            'div.WordSection1 { page: WordSection1; width: 100%; direction: rtl; }' +
+            'body { direction: rtl; font-family: Arial, Tahoma, sans-serif; color: #0f172a; }' +
+            '</style></head>' +
+            '<body dir="rtl"><div class="WordSection1" dir="rtl">' + clone.innerHTML + '</div></body></html>';
+
+        const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const datePart = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = 'كشف-حساب-' + datePart + '.doc';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+    };
+
+    function injectWordButton() {
+        const modal = document.getElementById('inAppPrintModal');
+        if (!modal || document.getElementById('btnExportPreviewWord')) return;
+
+        const btn = document.createElement('button');
+        btn.id = 'btnExportPreviewWord';
+        btn.type = 'button';
+        btn.innerText = '📄 حفظ Word';
+        btn.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:10px 12px; font-weight:bold; cursor:pointer; width:100%; margin-top:6px; grid-column: 1 / -1;';
+        btn.onclick = window.exportInAppPreviewToWord;
+
+        const btBtn = Array.from(modal.querySelectorAll('button')).find(function(b) {
+            return (b.textContent || '').indexOf('طباعة بلوتوث') !== -1;
+        });
+
+        if (btBtn && btBtn.parentNode) {
+            btBtn.parentNode.insertBefore(btn, btBtn.nextSibling);
+            return;
+        }
+
+        const contentEl = document.getElementById('inAppPrintContent');
+        if (contentEl && contentEl.parentNode) {
+            contentEl.parentNode.insertBefore(btn, contentEl);
+        }
+    }
+
+    setInterval(injectWordButton, 300);
+    injectWordButton();
+})();
+(function maskSyncRoomCodeVisually() {
+    function getSavedCode() {
+        try {
+            const direct = localStorage.getItem('roomCode') || localStorage.getItem('syncRoomCode') || '';
+            if (direct && direct.trim()) return direct.trim();
+            if (typeof roomCode === 'string' && roomCode.trim()) return roomCode.trim();
+            if (typeof appData !== 'undefined' && appData && typeof appData.roomCode === 'string' && appData.roomCode.trim()) {
+                return appData.roomCode.trim();
+            }
+        } catch (e) {}
+        return '';
+    }
+
+    function applyMask() {
+        document.querySelectorAll('input').forEach(function(inp) {
+            const marker = ((inp.id || '') + ' ' + (inp.name || '') + ' ' + (inp.placeholder || '')).toLowerCase();
+          if (marker.indexOf('room') !== -1 || marker.indexOf('غرفة') !== -1) {
+                if (inp.type !== 'password') inp.type = 'password';
+                inp.setAttribute('autocomplete', 'off');
+            }
+        });
+
+        const code = getSavedCode();
+        if (!code || code.length < 3) return;
+
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+            const parentTag = node.parentNode && node.parentNode.tagName;
+            if (parentTag === 'SCRIPT' || parentTag === 'STYLE' || parentTag === 'INPUT' || parentTag === 'TEXTAREA') continue;
+            if (node.nodeValue && node.nodeValue.indexOf(code) !== -1) {
+                node.nodeValue = node.nodeValue.split(code).join('••••••');
+            }
+        }
+    }
+
+    setInterval(applyMask, 400);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyMask);
+    } else {
+        applyMask();
+    }
+})();
+
+</script>
 </body>
 </html>
