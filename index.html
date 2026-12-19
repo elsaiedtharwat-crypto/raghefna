@@ -8618,6 +8618,375 @@ window.printSingleClient58 = function(root) {
     }, true);
 })();
 </script>
+  <script>
+
+(function() {
+    function syncMembersFieldVisibility() {
+        const selects = Array.from(document.querySelectorAll('select')).filter(function(sel) {
+            return Array.from(sel.options || []).some(function(opt) {
+                return opt.value === 'free' || (opt.textContent || '').trim() === 'حر';
+            });
+        });
+        selects.forEach(function(sel) {
+            const selectedOpt = sel.options[sel.selectedIndex];
+            const isFree = sel.value === 'free' || (selectedOpt && (selectedOpt.textContent || '').trim() === 'حر');
+            const scope = sel.closest('form, .modal, .modal-content, [role="dialog"]') || (sel.parentElement && sel.parentElement.parentElement);
+            if (!scope) return;
+            Array.from(scope.querySelectorAll('input')).forEach(function(inp) {
+                const key = ((inp.id || '') + ' ' + (inp.name || '') + ' ' + (inp.placeholder || '')).toLowerCase();
+                if (key.indexOf('member') === -1 && key.indexOf('أفراد') === -1 && key.indexOf('افراد') === -1) return;
+                const row = (inp.parentElement && inp.parentElement !== scope) ? inp.parentElement : inp;
+                if (isFree) {
+                    inp.value = '0';
+                    row.style.display = 'none';
+                } else {
+                    row.style.display = '';
+                }
+            });
+        });
+    }
+    document.addEventListener('change', syncMembersFieldVisibility, true);
+    document.addEventListener('click', function() { setTimeout(syncMembersFieldVisibility, 50); }, true);
+    syncMembersFieldVisibility();
+})();
+
+window._sfReadLogQty = function(l) {
+    if (!l || typeof l !== 'object') return 0;
+    const raw = l.count !== undefined ? l.count
+        : (l.qty !== undefined ? l.qty
+        : (l.loaves !== undefined ? l.loaves
+        : (l.amount !== undefined ? l.amount : l.val)));
+    return parseFloat(raw) || 0;
+};
+
+window._sfFindOpenedClient = function() {
+    if (typeof activeTab === 'undefined' || activeTab === 'flour' || typeof appData === 'undefined' || !appData.clients) return null;
+    const list = appData.clients[activeTab] || [];
+    if (typeof focusedClientId !== 'undefined' && focusedClientId !== null && focusedClientId !== '') {
+        const byFocus = list.find(function(c) { return String(c.id) === String(focusedClientId); });
+        if (byFocus) return byFocus;
+    }
+    if (typeof openCardIds !== 'undefined' && openCardIds) {
+        const openKey = Object.keys(openCardIds).find(function(k) { return openCardIds[k]; });
+        if (openKey) {
+            const byOpen = list.find(function(c) { return String(c.id) === String(openKey); });
+            if (byOpen) return byOpen;
+        }
+    }
+    const pageText = document.body.innerText || '';
+    return list.slice().sort(function(a, b) {
+        return String(b.name || '').length - String(a.name || '').length;
+    }).find(function(c) {
+        return c && c.name && pageText.indexOf(c.name) !== -1;
+    }) || null;
+};
+
+window._sfEl = function(tag, css, text) {
+    const el = document.createElement(tag);
+    if (css) el.style.cssText = css;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+};
+window._sfDrawFreeCard = function(client) {
+    try {
+        const el = window._sfEl;
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+        const rec = getRecord(activeTab, client.id, ym);
+        const globalFreePrice = parseFloat((appData.prices && appData.prices.free) || 1.25) || 1.25;
+        const customPrice = parseFloat(rec.customFreePrice);
+        const unitPrice = (!isNaN(customPrice) && customPrice > 0) ? customPrice : globalFreePrice;
+        const logs = Array.isArray(rec.logs) ? rec.logs : [];
+        const totalLoaves = logs.reduce(function(s, l) { return s + window._sfReadLogQty(l); }, 0);
+        const monthCost = Number((totalLoaves * unitPrice).toFixed(2));
+        const prevDebt = Number((parseFloat(rec.prevDebt) || 0).toFixed(2));
+        const payLogs = Array.isArray(rec.paymentLogs) ? rec.paymentLogs : [];
+        const totalPaid = Number(payLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
+        const netDue = Number((monthCost + prevDebt - totalPaid).toFixed(2));
+
+        let box = document.getElementById('standaloneFreeCard');
+        if (!box) {
+            box = el('div', 'position:fixed;inset:0;z-index:99999;background:#f4fbf7;overflow-y:auto;padding:12px 12px 80px;direction:rtl;font-family:inherit;');
+            box.id = 'standaloneFreeCard';
+            document.body.appendChild(box);
+        }
+        box.setAttribute('data-client-id', String(client.id));
+        box.textContent = '';
+
+        const backBtn = el('button', 'width:100%;background:#1e293b;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:bold;margin-bottom:10px;', '➡️ رجوع لقائمة الأسماء');
+        backBtn.type = 'button';
+        backBtn.id = 'sfBackBtn';
+        box.appendChild(backBtn);
+
+        const actions = el('div', 'display:flex;gap:6px;margin-bottom:10px;');
+        const editBtn = el('button', 'flex:1;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:bold;', '✏️ تعديل الاسم');
+        editBtn.type = 'button';
+        editBtn.id = 'sfEditNameBtn';
+        const waBtn = el('button', 'flex:1;background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:bold;', '📲 واتساب');
+        waBtn.type = 'button';
+        waBtn.id = 'sfWaBtn';
+        const delBtn = el('button', 'flex:1;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:bold;', '🗑️ حذف');
+        delBtn.type = 'button';
+        delBtn.id = 'sfDeleteClientBtn';
+        actions.appendChild(editBtn);
+        actions.appendChild(waBtn);
+        actions.appendChild(delBtn);
+        box.appendChild(actions);
+
+        const header = el('div', 'background:#15803d;color:#fff;border-radius:12px;padding:12px;margin-bottom:10px;');
+        header.appendChild(el('div', 'font-size:12px;opacity:0.9;', '🟢 بطاقة بيع حر'));
+        header.appendChild(el('div', 'font-size:19px;font-weight:bold;', client.name || ''));
+        box.appendChild(header);
+
+        const priceRow = el('div', 'display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #a7f3d0;border-radius:10px;padding:9px;margin-bottom:8px;');
+        priceRow.appendChild(el('span', 'font-size:12px;font-weight:bold;color:#065f46;', 'سعر الرغيف للبطاقة:'));
+        const priceInp = el('input', 'width:80px;padding:6px;border:1px solid #9ca3af;border-radius:8px;text-align:center;font-weight:bold;');
+        priceInp.id = 'sfPriceInput';
+        priceInp.type = 'number';
+        priceInp.step = '0.05';
+        priceInp.min = '0.05';
+        priceInp.value = unitPrice.toFixed(2);
+        const savePriceBtn = el('button', 'background:#047857;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:bold;', 'حفظ السعر');
+        savePriceBtn.type = 'button';
+        savePriceBtn.id = 'sfSavePriceBtn';
+        priceRow.appendChild(priceInp);
+        priceRow.appendChild(savePriceBtn);
+        box.appendChild(priceRow);
+
+        const debtRow = el('div', 'display:flex;gap:6px;align-items:center;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:9px;margin-bottom:10px;');
+        debtRow.appendChild(el('span', 'font-size:12px;font-weight:bold;color:#92400e;', 'متأخرات سابقة (ج.م):'));
+        const debtInp = el('input', 'width:85px;padding:6px;border:1px solid #f59e0b;border-radius:8px;text-align:center;font-weight:bold;');
+        debtInp.id = 'sfPrevDebtInput';
+        debtInp.type = 'number';
+        debtInp.step = '0.5';
+        debtInp.min = '0';
+        debtInp.value = prevDebt.toFixed(2);
+        const saveDebtBtn = el('button', 'background:#b45309;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:bold;', 'حفظ');
+        saveDebtBtn.type = 'button';
+        saveDebtBtn.id = 'sfSaveDebtBtn';
+        debtRow.appendChild(debtInp);
+        debtRow.appendChild(saveDebtBtn);
+        box.appendChild(debtRow);
+
+        const grid = el('div', 'display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px;');
+        function makeStat(label, val, border, color, size) {
+            const c = el('div', 'background:#fff;border:1px solid ' + border + ';border-radius:10px;padding:10px;text-align:center;');
+            c.appendChild(el('div', 'font-size:12px;color:#4b5563;', label));
+            c.appendChild(el('div', 'font-size:' + size + ';font-weight:bold;color:' + color + ';', val));
+            return c;
+        }
+        grid.appendChild(makeStat('المنصرف (' + ym + ')', totalLoaves + ' رغيف', '#d1fae5', '#065f46', '17px'));
+        grid.appendChild(makeStat('قيمة خبز الشهر', monthCost.toFixed(2) + ' ج', '#d1fae5', '#065f46', '17px'));
+        grid.appendChild(makeStat('المسدد', totalPaid.toFixed(2) + ' ج', '#d1fae5', '#047857', '15px'));
+        grid.appendChild(makeStat('المتبقي المطلوب', netDue.toFixed(2) + ' ج', '#bfdbfe', '#1d4ed8', '17px'));
+        box.appendChild(grid);
+
+        if (typeof window._sfAppendFormsAndLogs === 'function') {
+            window._sfAppendFormsAndLogs(box, client, rec, ym, unitPrice, logs, payLogs);
+        }
+    } catch (err) {
+        const old = document.getElementById('standaloneFreeCard');
+        if (old) old.remove();
+    }
+};
+window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, payLogs) {
+    const el = window._sfEl;
+
+    function refreshAll() {
+        rec.updatedAt = Date.now();
+        appData.updatedAt = Date.now();
+        saveAll(true);
+        if (typeof render === 'function') render();
+        window._sfDrawFreeCard(client);
+    }
+
+    const dispRow = el('div', 'display:flex;gap:6px;margin-bottom:8px;');
+    const qtyInp = el('input', 'flex:1;padding:10px;border:1px solid #9ca3af;border-radius:10px;text-align:center;font-weight:bold;');
+      qtyInp.type = 'text';
+    qtyInp.inputMode = 'numeric';
+    qtyInp.style.userSelect = 'text';
+    qtyInp.onfocus = null;
+
+    qtyInp.min = '1';
+    qtyInp.value = '5';
+    const dispBtn = el('button', 'flex:1;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:bold;', '✓ تسجيل صرف حر');
+    dispBtn.type = 'button';
+    dispRow.appendChild(qtyInp);
+    dispRow.appendChild(dispBtn);
+    box.appendChild(dispRow);
+
+    const payRow = el('div', 'display:flex;gap:6px;margin-bottom:10px;');
+    const payInp = el('input', 'flex:1;padding:10px;border:1px solid #9ca3af;border-radius:10px;text-align:center;');
+      payInp.type = 'text';
+    payInp.inputMode = 'decimal';
+    payInp.style.userSelect = 'text';
+    payInp.onfocus = null;
+
+    payInp.placeholder = 'مبلغ السداد (ج.م)';
+    const payBtn = el('button', 'flex:1;background:#0f766e;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:bold;', '+ تسجيل سداد');
+    payBtn.type = 'button';
+    payRow.appendChild(payInp);
+    payRow.appendChild(payBtn);
+    box.appendChild(payRow);
+
+    const logsDet = el('details', 'background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px 10px;margin-bottom:8px;');
+    logsDet.appendChild(el('summary', 'font-weight:bold;font-size:13px;color:#065f46;cursor:pointer;list-style-position:inside;', '📋 سجل الصرف (' + logs.length + ' حركة)'));
+    const logsWrap = el('div', 'margin-top:8px;');
+    if (!logs.length) {
+        logsWrap.appendChild(el('div', 'text-align:center;color:#6b7280;font-size:13px;padding:10px;background:#fff;border-radius:8px;', 'لا توجد حركات صرف هذا الشهر'));
+    } else {
+        logs.slice().reverse().forEach(function(l) {
+            const q = window._sfReadLogQty(l);
+            const row = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #d1fae5;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;');
+            const info = el('div', 'display:flex;flex-direction:column;gap:2px;');
+            info.appendChild(el('span', 'color:#374151;font-size:12px;', '📅 ' + (l.date || ym)));
+            info.appendChild(el('span', 'color:#065f46;font-weight:bold;white-space:nowrap;', q + ' رغيف • ' + (q * unitPrice).toFixed(2) + ' ج.م'));
+            const rm = el('button', 'background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;white-space:nowrap;', 'حذف');
+            rm.type = 'button';
+            rm.onclick = function() {
+                if (!confirm('حذف حركة الصرف؟')) return;
+                rec.logs = (rec.logs || []).filter(function(x) { return String(x.id) !== String(l.id); });
+                refreshAll();
+            };
+            row.appendChild(info);
+            row.appendChild(rm);
+            logsWrap.appendChild(row);
+        });
+    }
+    logsDet.appendChild(logsWrap);
+    box.appendChild(logsDet);
+
+    const payDet = el('details', 'background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:8px 10px;');
+    payDet.appendChild(el('summary', 'font-weight:bold;font-size:13px;color:#0f766e;cursor:pointer;list-style-position:inside;', '💵 سجل الدفعات (' + payLogs.length + ' دفعة)'));
+    const payWrap = el('div', 'margin-top:8px;');
+    if (!payLogs.length) {
+        payWrap.appendChild(el('div', 'text-align:center;color:#6b7280;font-size:13px;padding:10px;background:#fff;border-radius:8px;', 'لا توجد دفعات مسجلة هذا الشهر'));
+    } else {
+        payLogs.slice().reverse().forEach(function(p) {
+            const amt = Number((parseFloat(p.amount) || 0).toFixed(2));
+            const row = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #99f6e4;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;');
+            const info = el('div', 'display:flex;flex-direction:column;gap:2px;');
+            info.appendChild(el('span', 'color:#374151;font-size:12px;', '📅 ' + (p.date || ym)));
+            info.appendChild(el('span', 'color:#0f766e;font-weight:bold;white-space:nowrap;', amt.toFixed(2) + ' ج.م'));
+            const rm = el('button', 'background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;white-space:nowrap;', 'حذف');
+            rm.type = 'button';
+            rm.onclick = function() {
+                if (!confirm('حذف هذه الدفعة؟')) return;
+                rec.paymentLogs = (rec.paymentLogs || []).filter(function(x) { return String(x.id) !== String(p.id); });
+                if (amt > 0 && typeof logDailyCash === 'function') {
+                    logDailyCash('خبز', client.id, client.name || 'عميل حر', -amt, 'إلغاء سداد خبز حر');
+                }
+                refreshAll();
+            };
+            row.appendChild(info);
+            row.appendChild(rm);
+            payWrap.appendChild(row);
+        });
+    }
+    payDet.appendChild(payWrap);
+    box.appendChild(payDet);
+
+    document.getElementById('sfBackBtn').onclick = function() {
+        box.remove();
+        if (typeof closeCustomerCard === 'function') closeCustomerCard(false);
+        if (typeof render === 'function') render();
+    };
+    document.getElementById('sfEditNameBtn').onclick = function() {
+        const nextName = prompt('أدخل الاسم الجديد للعميل:', client.name || '');
+        if (nextName === null || !nextName.trim()) return;
+        client.name = nextName.trim();
+        refreshAll();
+    };
+    document.getElementById('sfWaBtn').onclick = function() {
+        const totalLoaves = logs.reduce(function(s, l) { return s + window._sfReadLogQty(l); }, 0);
+        const monthCost = Number((totalLoaves * unitPrice).toFixed(2));
+        const prevDebt = Number((parseFloat(rec.prevDebt) || 0).toFixed(2));
+        const totalPaid = Number(payLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
+        const netDue = Number((monthCost + prevDebt - totalPaid).toFixed(2));
+        const msg =
+            'السلام عليكم أ/ ' + (client.name || '') + '\n' +
+            'كشف حساب الخبز الحر لشهر (' + ym + '):\n' +
+            '• سعر الرغيف: ' + unitPrice.toFixed(2) + ' ج.م\n' +
+            '• المنصرف: ' + totalLoaves + ' رغيف\n' +
+            '• قيمة خبز الشهر: ' + monthCost.toFixed(2) + ' ج.م\n' +
+            '• متأخرات سابقة: ' + prevDebt.toFixed(2) + ' ج.م\n' +
+            '• المسدد: ' + totalPaid.toFixed(2) + ' ج.م\n' +
+            '• المتبقي المطلوب: ' + netDue.toFixed(2) + ' ج.م';
+        let phone = String(client.phone || '').replace(/\D/g, '');
+        if (phone.startsWith('01')) phone = '2' + phone;
+        const waHost = 'wa' + '.me';
+        const url = phone
+            ? ('https://' + waHost + '/' + phone + '?text=' + encodeURIComponent(msg))
+            : ('https://' + waHost + '/?text=' + encodeURIComponent(msg));
+        window.open(url, '_blank');
+    };
+    document.getElementById('sfDeleteClientBtn').onclick = function() {
+        if (!confirm('هل تريد حذف العميل (' + (client.name || '') + ') وسجلاته نهائياً؟')) return;
+        const cid = String(client.id);
+        appData.clients[activeTab] = (appData.clients[activeTab] || []).filter(function(c) { return String(c.id) !== cid; });
+        if (appData.records) {
+            const prefix = activeTab + '_' + cid + '_';
+            Object.keys(appData.records).forEach(function(k) {
+                if (k.startsWith(prefix)) delete appData.records[k];
+            });
+        }
+        if (typeof markDeleted === 'function') markDeleted(cid);
+        appData.updatedAt = Date.now();
+        saveAll(true);
+        box.remove();
+        if (typeof closeCustomerCard === 'function') closeCustomerCard(false);
+        if (typeof render === 'function') render();
+    };
+    document.getElementById('sfSavePriceBtn').onclick = function() {
+        const v = parseFloat(document.getElementById('sfPriceInput').value);
+        if (!isNaN(v) && v > 0) rec.customFreePrice = Number(v.toFixed(2));
+        else delete rec.customFreePrice;
+        refreshAll();
+    };
+    document.getElementById('sfSaveDebtBtn').onclick = function() {
+        const dVal = parseFloat(document.getElementById('sfPrevDebtInput').value);
+        rec.prevDebt = (!isNaN(dVal) && dVal >= 0) ? Number(dVal.toFixed(2)) : 0;
+        refreshAll();
+    };
+    dispBtn.onclick = function() {
+        const q = parseFloat(qtyInp.value) || 0;
+        if (q <= 0) return;
+        const d = (document.getElementById('workDate') && document.getElementById('workDate').value) || new Date().toISOString().slice(0, 10);
+        rec.logs = rec.logs || [];
+        rec.logs.push({ id: 'pf_' + Date.now(), date: d, count: q, qty: q, loaves: q, amount: q, val: q, type: 'free' });
+        refreshAll();
+    };
+    payBtn.onclick = function() {
+        const a = parseFloat(payInp.value) || 0;
+        if (a <= 0) return;
+        const d = (document.getElementById('workDate') && document.getElementById('workDate').value) || new Date().toISOString().slice(0, 10);
+        rec.paymentLogs = rec.paymentLogs || [];
+        rec.paymentLogs.push({ id: 'pfp_' + Date.now(), date: d, amount: a });
+        if (typeof logDailyCash === 'function') {
+            logDailyCash('خبز', client.id, client.name || 'عميل حر', a, 'سداد خبز حر');
+        }
+        refreshAll();
+    };
+};
+
+setInterval(function() {
+    const backBtn = Array.from(document.querySelectorAll('button')).find(function(b) {
+        return (b.getAttribute('onclick') || '').indexOf('closeCustomerCard') !== -1 && b.offsetParent !== null;
+    });
+    const existing = document.getElementById('standaloneFreeCard');
+    if (!backBtn) {
+        if (existing) existing.remove();
+        return;
+    }
+    const client = window._sfFindOpenedClient();
+    if (!client || client.type !== 'free') {
+        if (existing) existing.remove();
+        return;
+    }
+    if (!existing || existing.getAttribute('data-client-id') !== String(client.id)) {
+        window._sfDrawFreeCard(client);
+    }
+}, 200);
+</script>
 
 </body>
 </html>
