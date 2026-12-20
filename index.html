@@ -873,11 +873,13 @@ function calcFinancials(client, rec, ymOverride, depth) {
     const directFreeLogs = Array.isArray(rec.freeLogs) ? rec.freeLogs : [];
     const directFreeLoaves = directFreeLogs.reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
     const directFreeCost = Number((directFreeLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2));
+    const supportPrice = parseFloat(appData.prices.support) || 0;
+    const freePrice = parseFloat(appData.prices.free) || 0;
 
-    const supportCost = Number((supportLoaves * (parseFloat(appData.prices.support) || 0)).toFixed(2));
+    const supportCost = Number((supportLoaves * supportPrice).toFixed(2));
     const extraCost = chargeExtraAsFree
-        ? Number((extraLoaves * (parseFloat(appData.prices.free) || 0)).toFixed(2))
-        : 0;
+        ? Number((extraLoaves * freePrice).toFixed(2))
+        : Number((extraLoaves * supportPrice).toFixed(2));
 
     const splitFlourCost = 0;
     const monthCost = Number((supportCost + extraCost + directFreeCost).toFixed(2));
@@ -4140,40 +4142,57 @@ function addMachineBalance() {
     inp.value = '';
     saveAll(false);
 }
-
 function recordMachinePunched(autoVal) {
     const inp = document.getElementById('machinePunchInput');
-    const val = autoVal !== undefined ? autoVal : (parseFloat(inp ? inp.value : 0) || 0);
-    if (val <= 0) return alert('اكتب الرصيد المضروب على الماكينة');
+    const raw = autoVal !== undefined ? autoVal : (inp ? inp.value : 0);
+    const val = Math.round(Number(raw) || 0);
+    if (!Number.isFinite(val) || val <= 0) {
+        return alert('اكتب الرصيد المضروب على الماكينة');
+    }
+
     const st = getMachineStats();
-    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) - val);
-    st.todayPunched = Math.round((parseFloat(st.todayPunched) || 0) + val);
+    st.currentBalance = Math.round(Number(st.currentBalance) || 0) - val;
+    st.todayPunched = Math.round(Number(st.todayPunched) || 0) + val;
+    st.updatedAt = Date.now();
     if (inp) inp.value = '';
     saveAll(false);
 }
+
 function editMachinePunched() {
     const st = getMachineStats();
-    const oldVal = parseFloat(st.todayPunched) || 0;
+    const oldVal = Math.round(Number(st.todayPunched) || 0);
     const input = prompt('تعديل إجمالي الرصيد المضروب اليوم على الماكينة (الحالي: ' + oldVal + ' رغيف):', oldVal);
     if (input === null) return;
-    const newVal = parseFloat(input);
-    if (isNaN(newVal) || newVal < 0) return alert('يرجى إدخال رقم صحيح.');
 
+    const parsed = Number(input);
+    if (input.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
+        return alert('يرجى إدخال رقم صحيح.');
+    }
+
+    const newVal = Math.round(parsed);
     const diff = newVal - oldVal;
-    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) - diff);
-    st.todayPunched = Math.round(newVal);
+    st.currentBalance = Math.round(Number(st.currentBalance) || 0) - diff;
+    st.todayPunched = newVal;
+    st.updatedAt = Date.now();
     saveAll(false);
 }
+
 function changeMachineTargetSacks() {
     const st = getMachineStats();
-    const curSacks = parseFloat(st.targetSacks) || 6;
+    const curSacks = Number(st.targetSacks) || 6;
     const input = prompt('أدخل عدد الشكائر المستهدفة للضرب اليوم (مثلاً 5 أو 6 أو 7):', curSacks);
     if (input === null) return;
-    const val = parseFloat(input);
-    if (isNaN(val) || val <= 0) return alert('يرجى إدخال عدد صحيح أكبر من صفر.');
+
+    const val = Number(input);
+    if (input.trim() === '' || !Number.isFinite(val) || val <= 0) {
+        return alert('يرجى إدخال عدد صحيح أكبر من صفر.');
+    }
+
     st.targetSacks = val;
+    st.updatedAt = Date.now();
     saveAll(false);
 }
+
 function settleMachineCycle() {
     const st = getMachineStats();
     const toRestore = parseFloat(st.lastPunched) || 0;
@@ -4592,8 +4611,12 @@ function renderFlour() {
     const freeAvailableKg = Number((actualStockRem - machineReservedKg).toFixed(2));
     const remSacks = (freeAvailableKg / 50).toFixed(2);
     const remLoavesEq = Math.round((freeAvailableKg / 50) * 725);
-    const pureFlourDueKg = (appData.clients.flour || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0)), 0);
-    const todayFlourCashList = getTodayCashLogs().filter(function(x) { return x.section === 'دقيق'; });
+const pureFlourDueKg = ((appData && appData.clients && appData.clients.flour) || []).reduce(
+    (s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0)),
+    0
+);
+
+  const todayFlourCashList = getTodayCashLogs().filter(function(x) { return x.section === 'دقيق'; });
     const todayFlourPaidTotal = Number(todayFlourCashList.reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
 
     document.getElementById('statsArea').innerHTML =
@@ -4652,12 +4675,60 @@ function renderFlour() {
                         '<span>🏪 المخزن: <b style="color:' + (stockSacks >= 0 ? '#15803d' : '#dc2626') + ';">' + stockSacks + ' ش</b> <small style="color:#64748b;">(' + actualStockRem + ' كجم)</small></span>' +
                         '<span style="font-weight:bold; color:' + (diffSacks >= 0 ? '#0369a1' : '#b45309') + ';">' + (diffSacks >= 0 ? 'فائض: +' + diffSacks : 'فرق: ' + diffSacks) + ' ش</span>' +
                     '</div>';
+const _rate = 725;
+const _curLoaves = Math.max(0, Math.round(Number(mStats.currentBalance) || 0));
+const _punchedNow = Math.max(0, Math.round(Number(mStats.todayPunched) || 0));
+const _startBal = _curLoaves + _punchedNow;
+const _approxSacks = Math.max(1, Number(mStats.targetSacks) || 6);
+const _goalWholeSack = Math.max(0, Math.round((_startBal - _approxSacks * _rate) / _rate));
+const _goalLoaves = _goalWholeSack * _rate;
+const _requiredTodayPunch = Math.max(0, _startBal - _goalLoaves);
+const _remainingToGoal = _requiredTodayPunch - _punchedNow;
 
-                const targetBanner = diffFromTarget > 0
-                    ? '<div style="background:#fef3c7; border:1px solid #fcd34d; color:#b45309; padding:4px 7px; border-radius:6px; font-size:0.69rem; font-weight:bold; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;"><span>⚠️ ينقصك لإكمال ' + targetSacks + ' ش: <b>' + diffFromTarget + ' رغيف</b></span>' + editTargetBtn + '</div>'
-                    : '<div style="background:#dcfce7; border:1px solid #86efac; color:#15803d; padding:4px 7px; border-radius:6px; font-size:0.69rem; font-weight:bold; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;"><span>✅ اكتمل مستهدف ' + targetSacks + ' ش' + (diffFromTarget < 0 ? ' (+' + Math.abs(diffFromTarget) + ')' : '') + '</span>' + editTargetBtn + '</div>';
+let _bannerText = '';
+let _bannerStyle = '';
 
-                return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; border:1px solid #bae6fd; margin-bottom:6px;">' +
+if (_remainingToGoal === 0) {
+    _bannerText = '✅ السيستم صافي الآن على <b>' + _goalWholeSack + ' ش</b> (' + _goalLoaves + ' رغيف)';
+    _bannerStyle = 'background:#dcfce7; border:1px solid #86efac; color:#166534;';
+} else if (_remainingToGoal > 0) {
+    _bannerText = '⚠️ اضرب <b>' + _remainingToGoal + ' رغيف</b> ليقف السيستم على <b>' + _goalWholeSack + ' ش</b> صافي';
+    _bannerStyle = 'background:#fef9c3; border:1px solid #fde047; color:#854d0e;';
+} else {
+    _bannerText = '↩️ زاد الضرب بـ <b>' + Math.abs(_remainingToGoal) + ' رغيف</b> عن صافي <b>' + _goalWholeSack + ' ش</b>';
+    _bannerStyle = 'background:#fee2e2; border:1px solid #fca5a5; color:#991b1b;';
+}
+
+const _exactSacks = _curLoaves / _rate;
+const _isExact = Math.abs(_exactSacks - Math.round(_exactSacks)) < 1e-9;
+const _upperSack = _isExact ? Math.round(_exactSacks) : Math.ceil(_exactSacks);
+const _lowerSack = _isExact ? Math.max(0, _upperSack - 1) : Math.floor(_exactSacks);
+const _reducePunchBy = Math.max(0, _upperSack * _rate - _curLoaves);
+const _adjustedToday = _punchedNow - _reducePunchBy;
+const _addPunchBy = Math.max(0, _curLoaves - _lowerSack * _rate);
+
+const _nearLine = _curLoaves === 0
+    ? ''
+    : '<div style="margin-top:4px; padding-top:4px; border-top:1px dashed rgba(15,23,42,0.16); font-size:0.65rem; font-weight:normal; color:#075985; line-height:1.4;">' +
+        (_isExact
+            ? '🎯 الرصيد صافي: <b>' + _upperSack + ' ش</b> | للنزول إلى <b>' + _lowerSack + ' ش</b>: اضرب <b>' + _addPunchBy + '</b> رغيف'
+            : '🎯 لـ <b>' + _upperSack + ' ش</b> صافي: قلّل الضرب <b>' + _reducePunchBy + '</b> رغيف' +
+              (_adjustedToday >= 0 ? ' (اجعل اليوم <b>' + _adjustedToday + '</b>)' : '') +
+              ' | ولـ <b>' + _lowerSack + ' ش</b>: اضرب <b>' + _addPunchBy + '</b> رغيف') +
+      '</div>';
+
+const targetBanner =
+    '<div style="' + _bannerStyle + ' border-radius:7px; padding:5px 8px; margin-bottom:6px; font-size:0.7rem; font-weight:bold;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
+            '<span>' + _bannerText + '</span>' +
+  '<button type="button" onclick="if(typeof changeMachineTargetSacks===\'function\'){changeMachineTargetSacks();}else{var st=getMachineStats();var r=prompt(\'أدخل عدد الشكائر المستهدفة للضرب اليوم (مثلاً 5 أو 6 أو 7):\',Number(st.targetSacks)||6);if(r!==null){var v=Number(r);if(r.trim()!==\'\'&&Number.isFinite(v)&&v>0){st.targetSacks=v;st.updatedAt=Date.now();saveAll(false);}else{alert(\'يرجى إدخال عدد صحيح أكبر من صفر.\');}}}" title="تعديل المستهدف" style="background:#fff; border:1px solid #cbd5e1; color:#0f172a; border-radius:5px; padding:2px 7px; font-size:0.68rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + _approxSacks + ' ش</button>' +
+
+        '</div>' +
+        _nearLine +
+    '</div>';
+
+
+return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; border:1px solid #bae6fd; margin-bottom:6px;">' +
                     '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">' +
                         '<div>' +
                             '<div style="font-size:0.78rem; color:#0369a1; font-weight:bold;">📠 رصيد ماكينة الخبز (السيستم)</div>' +
@@ -4684,6 +4755,7 @@ function renderFlour() {
                             '<button type="button" onclick="recordMachinePunched()" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:4px 7px; font-size:0.7rem; font-weight:bold; cursor:pointer; white-space:nowrap;">✓ خصم</button>' +
                         '</div>' +
                     '</div>' +
+
                     '<div style="margin-top:5px;">' +
                         '<button type="button" onclick="settleMachineCycle()" style="width:100%; background:#0369a1; color:#fff; border:none; border-radius:5px; padding:5px; font-size:0.71rem; font-weight:bold; cursor:pointer;">🔄 تقفيل اليوم وتنزيل حصة الأمس (' + mStats.lastPunched + ')</button>' +
                     '</div>' +
@@ -4731,101 +4803,115 @@ function renderFlour() {
 
     applyFullScreenCardMode();
 }
-  function closeAndCarryOverMonth() {
+function closeAndCarryOverMonth() {
     const ym = getMonthKey();
     const parts = ym.split('-');
-    let nextY = parseInt(parts[0]);
-    let nextM = parseInt(parts[1]) + 1;
+    const curY = parseInt(parts[0], 10);
+    const curM = parseInt(parts[1], 10);
+    let nextY = curY;
+    let nextM = curM + 1;
     if (nextM === 13) { nextM = 1; nextY += 1; }
     const nextYm = nextY + '-' + String(nextM).padStart(2, '0');
 
-    const curMonthName = MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0];
+    const curMonthName = MONTHS_AR[curM - 1] + ' ' + curY;
     const nextMonthName = MONTHS_AR[nextM - 1] + ' ' + nextY;
 
     if (!confirm('هل تريد إغلاق شهر (' + curMonthName + ') وترحيل الأرغفة والدقيق والديون المتبقية إلى شهر (' + nextMonthName + ')؟')) {
         return;
     }
 
-    // تثبيت التاريخ مؤقتاً على آخر يوم في الشهر لضمان حساب الحصة الكاملة عند التصفية
     const workDateEl = document.getElementById('workDate');
     const origDate = workDateEl ? workDateEl.value : todayStr;
     const monthEndDays = typeof getDaysInMonth === 'function' ? getDaysInMonth(ym) : 30;
-    if (workDateEl) workDateEl.value = ym + '-' + String(monthEndDays).padStart(2, '0');
+    let succeeded = false;
 
-    ['daily', 'monthly'].forEach(function(tab) {
-        (appData.clients[tab] || []).forEach(function(c) {
-            const curRec = getRecord(tab, c.id, ym);
-            if (curRec.settled) return;
+    try {
+        if (workDateEl) workDateEl.value = ym + '-' + String(monthEndDays).padStart(2, '0');
 
-            const f = calcFinancials(c, curRec, ym, 0);
-            const hasActivity = (curRec.logs && curRec.logs.length > 0) ||
-                (parseFloat(curRec.splitFlourKg) || 0) > 0 ||
-                (parseFloat(curRec.prevCarryManual) || 0) !== 0 ||
-                (curRec.paymentLogs && curRec.paymentLogs.length > 0) ||
-                Math.abs(f.balance) > 0.01;
+        ['daily', 'monthly'].forEach(function(tab) {
+            ((appData.clients && appData.clients[tab]) || []).forEach(function(c) {
+                const curRec = getRecord(tab, c.id, ym);
+                if (curRec.settled) return;
 
-            if (!hasActivity) {
-                curRec.settled = true;
-                return;
-            }
+                const f = calcFinancials(c, curRec, ym, 0);
+                const hasActivity = (curRec.logs && curRec.logs.length > 0) ||
+                    (parseFloat(curRec.splitFlourKg) || 0) > 0 ||
+                    (parseFloat(curRec.prevCarryManual) || 0) !== 0 ||
+                    (curRec.paymentLogs && curRec.paymentLogs.length > 0) ||
+                    Math.abs(f.balance) > 0.01 ||
+                    (c.type === 'support' && (Number(f.remaining) || 0) !== 0);
 
-            const nextRec = getRecord(tab, c.id, nextYm);
-
-            if (c.type === 'support') {
-                if (!curRec.chargeExtraAsFree && f.extraLoaves > 0) {
-                    // ترحيل الأرغفة الزائدة كرصيد سالب ليُخصم من حصته في الشهر الجديد
-                    nextRec.prevCarryManual = -f.extraLoaves;
-                } else {
-                    nextRec.prevCarryManual = f.remaining;
+                if (!hasActivity) {
+                    curRec.settled = true;
+                    curRec.updatedAt = Date.now();
+                    return;
                 }
-            }
 
-            if (f.balance > 0.01) {
-                nextRec.prevDebt = Number(f.balance.toFixed(2));
-                nextRec.prevCredit = 0;
-            } else if (f.balance < -0.01) {
-                nextRec.prevCredit = Number(Math.abs(f.balance).toFixed(2));
-                nextRec.prevDebt = 0;
-            } else {
-                nextRec.prevDebt = 0;
-                nextRec.prevCredit = 0;
-            }
-            nextRec.updatedAt = Date.now();
-            curRec.settled = true;
-            curRec.updatedAt = Date.now();
+                const nextRec = getRecord(tab, c.id, nextYm);
+
+                if (c.type === 'support') {
+                    if (!curRec.chargeExtraAsFree && f.extraLoaves > 0) {
+                        nextRec.prevCarryManual = -f.extraLoaves;
+                    } else {
+                        nextRec.prevCarryManual = f.remaining;
+                    }
+                }
+
+                if (f.balance > 0.01) {
+                    nextRec.prevDebt = Number(f.balance.toFixed(2));
+                    nextRec.prevCredit = 0;
+                } else if (f.balance < -0.01) {
+                    nextRec.prevCredit = Number(Math.abs(f.balance).toFixed(2));
+                    nextRec.prevDebt = 0;
+                } else {
+                    nextRec.prevDebt = 0;
+                    nextRec.prevCredit = 0;
+                }
+                nextRec.updatedAt = Date.now();
+                curRec.settled = true;
+                curRec.updatedAt = Date.now();
+            });
         });
-    });
 
-    const flourPricePerKg = parseFloat(appData.prices.flour) || 2.50;
-    (appData.clients.flour || []).forEach(function(fc) {
-        const curFRec = getRecord('flour', fc.id, ym);
-        const quota = curFRec.flourQuota !== undefined ? parseFloat(curFRec.flourQuota) : (parseFloat(fc.members) || 0);
-        const carry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fc.id, ym, 0) : 0;
-        const disp = parseFloat(curFRec.flourDispensed) || 0;
-        const extraKg = parseFloat(curFRec.flourExtraKg) || 0;
-        const soldKg = parseFloat(curFRec.flourSoldKg) || 0;
-        const freePrice = parseFloat(curFRec.flourFreePrice) || 0;
-        const totalDisp = disp + (parseFloat(curFRec.flourConvertedToBread) || 0) + soldKg;
+        const flourPricePerKg = parseFloat(appData.prices && appData.prices.flour) || 2.50;
+        ((appData.clients && appData.clients.flour) || []).forEach(function(fc) {
+            const curFRec = getRecord('flour', fc.id, ym);
+            if (curFRec.settled) return;
 
-        // ترحيل الكيلوجرامات (موجب أو سالب عند الصرف المقدم)
-        const remKg = Number(((quota + carry + extraKg) - totalDisp).toFixed(2));
+            const isFree = fc.type === 'free';
+            const quota = isFree
+                ? 0
+                : (curFRec.flourQuota !== undefined ? (parseFloat(curFRec.flourQuota) || 0) : (parseFloat(fc.members) || 0));
+            const carry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fc.id, ym, 0) : 0;
+            const disp = parseFloat(curFRec.flourDispensed) || 0;
+            const extraKg = parseFloat(curFRec.flourExtraKg) || 0;
+            const soldKg = parseFloat(curFRec.flourSoldKg) || 0;
+            const freePrice = parseFloat(curFRec.flourFreePrice) || 0;
+            const totalDisp = disp + (parseFloat(curFRec.flourConvertedToBread) || 0) + soldKg;
 
-        // ترحيل الرصيد المالي المتبقي (عليه موجب / له سالب)
-        const prevMoneyCarry = parseFloat(curFRec.flourPrevMoneyCarry) || 0;
-        const calcMoney = Number(((disp * flourPricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
-        const moneyReq = curFRec.flourAmount !== undefined ? parseFloat(curFRec.flourAmount) : calcMoney;
-        const moneyPaid = parseFloat(curFRec.flourPaid) || 0;
-        const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
+            const remKg = isFree ? 0 : Number(((quota + carry + extraKg) - totalDisp).toFixed(2));
 
-        const nextFRec = getRecord('flour', fc.id, nextYm);
-        nextFRec.flourCarryManual = remKg;
-        nextFRec.flourPrevMoneyCarry = Math.abs(moneyRem) > 0.01 ? moneyRem : 0;
-        nextFRec.updatedAt = Date.now();
-        curFRec.settled = true;
-        curFRec.updatedAt = Date.now();
-    });
+            const prevMoneyCarry = parseFloat(curFRec.flourPrevMoneyCarry) || 0;
+            const calcMoney = Number(((disp * flourPricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
+            const moneyReq = curFRec.flourAmount !== undefined ? (parseFloat(curFRec.flourAmount) || 0) : calcMoney;
+            const moneyPaid = parseFloat(curFRec.flourPaid) || 0;
+            const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
 
-    if (workDateEl) workDateEl.value = nextYm + '-01';
+            const nextFRec = getRecord('flour', fc.id, nextYm);
+            nextFRec.flourCarryManual = remKg;
+            nextFRec.flourPrevMoneyCarry = Math.abs(moneyRem) > 0.01 ? moneyRem : 0;
+            nextFRec.updatedAt = Date.now();
+            curFRec.settled = true;
+            curFRec.updatedAt = Date.now();
+        });
+
+        succeeded = true;
+    } finally {
+        if (workDateEl) {
+            workDateEl.value = succeeded ? (nextYm + '-01') : origDate;
+        }
+    }
+
     saveAll(true);
     alert('✅ تم إغلاق شهر ' + curMonthName + ' وترحيل المتبقي إلى ' + nextMonthName + ' بنجاح!');
 }
@@ -8961,53 +9047,73 @@ window._sfDrawFreeCard = function(client) {
         actions.appendChild(waBtn);
         actions.appendChild(delBtn);
         box.appendChild(actions);
+        const topWrap = el('div', 'background:linear-gradient(135deg,#15803d,#166534);color:#fff;border-radius:10px;padding:8px 10px;margin-bottom:7px;');
+        const header = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;');
+        header.appendChild(el('div', 'font-size:16px;font-weight:bold;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', '🟢 ' + (client.name || 'بيع حر')));
 
-        const header = el('div', 'background:#15803d;color:#fff;border-radius:12px;padding:12px;margin-bottom:10px;');
-        header.appendChild(el('div', 'font-size:12px;opacity:0.9;', '🟢 بطاقة بيع حر'));
-        header.appendChild(el('div', 'font-size:19px;font-weight:bold;', client.name || ''));
-        box.appendChild(header);
+        const settingsToggleBtn = el(
+            'button',
+            'background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:99px;padding:3px 8px;font-size:10.5px;font-weight:bold;white-space:nowrap;cursor:pointer;',
+            '⚙️ ' + unitPrice.toFixed(2) + ' ج' + (prevDebt > 0 ? ' | متأخر: ' + prevDebt.toFixed(0) : '')
+        );
+        settingsToggleBtn.type = 'button';
+        header.appendChild(settingsToggleBtn);
+        topWrap.appendChild(header);
 
-        const priceRow = el('div', 'display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #a7f3d0;border-radius:10px;padding:9px;margin-bottom:8px;');
-        priceRow.appendChild(el('span', 'font-size:12px;font-weight:bold;color:#065f46;', 'سعر الرغيف للبطاقة:'));
-        const priceInp = el('input', 'width:80px;padding:6px;border:1px solid #9ca3af;border-radius:8px;text-align:center;font-weight:bold;');
+        const settingsRow = el('div', 'display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.3);');
+        settingsToggleBtn.onclick = function() {
+            settingsRow.style.display = settingsRow.style.display === 'none' ? 'grid' : 'none';
+        };
+
+        const priceRow = el('div', 'background:#f0fdf4;color:#065f46;border-radius:8px;padding:6px;');
+        priceRow.appendChild(el('div', 'font-size:10px;font-weight:bold;margin-bottom:4px;', 'سعر الرغيف (' + ym + ')'));
+        const priceControls = el('div', 'display:flex;gap:4px;align-items:center;');
+        const priceInp = el('input', 'width:100%;min-width:0;padding:5px 3px;border:1px solid #9ca3af;border-radius:7px;text-align:center;font-size:12px;font-weight:bold;background:#fff;color:#0f172a;');
         priceInp.id = 'sfPriceInput';
         priceInp.type = 'number';
         priceInp.step = '0.05';
         priceInp.min = '0.05';
         priceInp.value = unitPrice.toFixed(2);
-        const savePriceBtn = el('button', 'background:#047857;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:bold;', 'حفظ السعر');
+        const savePriceBtn = el('button', 'background:#047857;color:#fff;border:none;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:bold;white-space:nowrap;cursor:pointer;', 'حفظ');
         savePriceBtn.type = 'button';
         savePriceBtn.id = 'sfSavePriceBtn';
-        priceRow.appendChild(priceInp);
-        priceRow.appendChild(savePriceBtn);
-        box.appendChild(priceRow);
+        priceControls.appendChild(priceInp);
+        priceControls.appendChild(savePriceBtn);
+        priceRow.appendChild(priceControls);
 
-        const debtRow = el('div', 'display:flex;gap:6px;align-items:center;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:9px;margin-bottom:10px;');
-        debtRow.appendChild(el('span', 'font-size:12px;font-weight:bold;color:#92400e;', 'متأخرات سابقة (ج.م):'));
-        const debtInp = el('input', 'width:85px;padding:6px;border:1px solid #f59e0b;border-radius:8px;text-align:center;font-weight:bold;');
+        const debtRow = el('div', 'background:#fffbeb;color:#92400e;border-radius:8px;padding:6px;');
+        debtRow.appendChild(el('div', 'font-size:10px;font-weight:bold;margin-bottom:4px;', 'متأخرات سابقة (ج.م)'));
+        const debtControls = el('div', 'display:flex;gap:4px;align-items:center;');
+        const debtInp = el('input', 'width:100%;min-width:0;padding:5px 3px;border:1px solid #f59e0b;border-radius:7px;text-align:center;font-size:12px;font-weight:bold;background:#fff;color:#0f172a;');
         debtInp.id = 'sfPrevDebtInput';
         debtInp.type = 'number';
         debtInp.step = '0.5';
         debtInp.min = '0';
         debtInp.value = prevDebt.toFixed(2);
-        const saveDebtBtn = el('button', 'background:#b45309;color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:bold;', 'حفظ');
+        const saveDebtBtn = el('button', 'background:#b45309;color:#fff;border:none;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:bold;white-space:nowrap;cursor:pointer;', 'حفظ');
         saveDebtBtn.type = 'button';
         saveDebtBtn.id = 'sfSaveDebtBtn';
-        debtRow.appendChild(debtInp);
-        debtRow.appendChild(saveDebtBtn);
-        box.appendChild(debtRow);
+        debtControls.appendChild(debtInp);
+        debtControls.appendChild(saveDebtBtn);
+        debtRow.appendChild(debtControls);
 
-        const grid = el('div', 'display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px;');
-        function makeStat(label, val, border, color, size) {
-            const c = el('div', 'background:#fff;border:1px solid ' + border + ';border-radius:10px;padding:10px;text-align:center;');
-            c.appendChild(el('div', 'font-size:12px;color:#4b5563;', label));
-            c.appendChild(el('div', 'font-size:' + size + ';font-weight:bold;color:' + color + ';', val));
+        settingsRow.appendChild(priceRow);
+        settingsRow.appendChild(debtRow);
+        topWrap.appendChild(settingsRow);
+        box.appendChild(topWrap);
+
+        const grid = el('div', 'display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;');
+        function makeStat(label, val, border, color) {
+            const c = el('div', 'background:#fff;border:1px solid ' + border + ';border-radius:8px;padding:6px 2px;text-align:center;min-width:0;');
+            c.appendChild(el('div', 'font-size:10px;color:#4b5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', label));
+            c.appendChild(el('div', 'font-size:12px;font-weight:bold;color:' + color + ';white-space:nowrap;margin-top:2px;', val));
             return c;
         }
-        grid.appendChild(makeStat('المنصرف (' + ym + ')', totalLoaves + ' رغيف', '#d1fae5', '#065f46', '17px'));
+        grid.appendChild(makeStat('المنصرف', totalLoaves + ' ر', '#d1fae5', '#065f46'));
+
         grid.appendChild(makeStat('قيمة خبز الشهر', monthCost.toFixed(2) + ' ج', '#d1fae5', '#065f46', '17px'));
         grid.appendChild(makeStat('المسدد', totalPaid.toFixed(2) + ' ج', '#d1fae5', '#047857', '15px'));
-        grid.appendChild(makeStat('المتبقي المطلوب', netDue.toFixed(2) + ' ج', '#bfdbfe', '#1d4ed8', '17px'));
+        grid.appendChild(makeStat('المتبقي ', netDue.toFixed(2) + ' ج', '#bfdbfe', '#1d4ed8', '17px'));
         box.appendChild(grid);
 
         if (typeof window._sfAppendFormsAndLogs === 'function') {
