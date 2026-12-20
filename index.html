@@ -6103,6 +6103,40 @@ window.addEventListener('popstate', function () {
  .b-daily{background:#dbeafe;color:#1e40af}
 .b-monthly{background:#f3e8ff;color:#6b21a8}
 .b-partial{background:#fef3c7;color:#92400e}
+  #filterPills {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 3px !important;
+  overflow: visible !important;
+  padding: 4px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  margin-bottom: 6px !important;
+}
+
+#filterPills > .pill {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 3px 4px !important;
+  margin: 0 !important;
+  font-size: 0.56rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.2px !important;
+  border-radius: 999px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+#filterPills > .pill[onclick*="'paid'"],
+#filterPills > .pill[onclick*="'support'"] {
+  display: none !important;
+}
+
 </style>
 <script>
 (function(){
