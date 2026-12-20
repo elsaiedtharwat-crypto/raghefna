@@ -1293,6 +1293,22 @@ function confirmDupDispense() {
             render();
         }
     }
+      function deleteLog(clientId, logId, logDate) {
+        if (!confirm('حذف عملية الصرف' + (logDate ? ' بتاريخ ' + logDate : '') + '؟')) return;
+        const rec = getRecord(activeTab, clientId, getMonthKey());
+        if (!rec || !Array.isArray(rec.logs)) return;
+        const before = rec.logs.length;
+        rec.logs = rec.logs.filter(function(x) {
+            return String(x.id) !== String(logId);
+        });
+        if (rec.logs.length === before) return;
+        rec.updatedAt = Date.now();
+        saveAll(true);
+        render();
+        const box = document.getElementById('lg_' + clientId);
+        if (box) box.style.display = 'block';
+    }
+
 function makeUid(prefix) {
     return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
 }
