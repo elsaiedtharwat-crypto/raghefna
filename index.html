@@ -2944,7 +2944,7 @@ return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8p
     var activePause = getActivePause(c, getCardDate(c.id), rec, ym);
 
     return '<div style="background:' + (activePause ? '#fef2f2' : '#f8fafc') + '; border:1px solid ' + (activePause ? '#fca5a5' : '#e2e8f0') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
-        '<span style="font-weight:bold; color:' + (activePause ? '#dc2626' : '#334155') + ';">' + (activePause ? '⏸️ البطاقة متوقفة منذ ' + formatDateDMY(activePause.from) : '▶️ حالة البطاقة: نشطة وتعمل') + '</span>' +
+        '<span style="font-weight:bold; color:' + (activePause ? '#dc2626' : '#334155') + ';">' + (activePause ? '⏸️ البطاقة متوقفة منذ ' + formatDateDMY(activePause.from) : '▶️ وضع البطاقة: نشطة وتعمل') + '</span>' +
         '<button type="button" class="btn-mini" style="background:' + (activePause ? '#16a34a' : '#ef4444') + '; color:#fff; border:none; font-weight:bold; padding:5px 10px;" onclick="togglePauseCard(\'' + c.id + '\')">' + (activePause ? '▶️ إعادة تشغيل' : '⏸️ إيقاف مؤقت') + '</button>' +
     '</div>';
 })() +
