@@ -5382,27 +5382,100 @@ function archiveOldMonths() {
             }
         }, 500);
     }
+    function isPaidPlanData(licData) {
+        if (!licData) return false;
+        if (licData.isTrial === true || licData.tier === 'trial') return false;
+        if (licData.isPaid === true || licData.tier === 'monthly' || licData.tier === 'yearly' || licData.tier === 'permanent') return true;
+
+        const planText = String(licData.plan || '');
+        if (planText.includes('تجريب')) return false;
+        if (planText.includes('شهري') || planText.includes('سنوي') || planText.includes('دائم')) return true;
+
+        const phoneText = String(licData.phone || '').trim();
+        if (phoneText && phoneText !== 'غير مسجل' && phoneText !== 'عميل سابق') return true;
+
+        return false;
+    }
+
+    function showActivationOverlay(customWaMessage, screenNotice) {
+        window.isReadOnlyExpired = false;
+        const oldBanner = document.getElementById('readOnlyBanner');
+        if (oldBanner) oldBanner.remove();
+        const oldStyle = document.getElementById('readOnlyStyle');
+        if (oldStyle) oldStyle.remove();
+
+        const overlay = document.getElementById('licenseOverlay');
+        let noticeEl = document.getElementById('trialWatchNotice');
+
+        if (screenNotice) {
+            if (!noticeEl) {
+                noticeEl = document.createElement('div');
+                noticeEl.id = 'trialWatchNotice';
+                noticeEl.style.cssText =
+                    'background:#fef2f2; border:2px solid #ef4444; color:#991b1b; ' +
+                    'padding:10px 12px; border-radius:8px; margin:0 auto 12px; ' +
+                    'max-width:360px; width:92%; text-align:center; ' +
+                    'font-size:0.86rem; font-weight:bold; line-height:1.6;';
+                overlay.insertBefore(noticeEl, overlay.firstChild);
+            }
+            noticeEl.innerText = screenNotice;
+            noticeEl.style.display = 'block';
+        } else if (noticeEl) {
+            noticeEl.style.display = 'none';
+        }
+
+        document.getElementById('deviceCodeDisplay').innerText = devId;
+        const waMsg = encodeURIComponent(
+            customWaMessage || ("السلام عليكم، أريد تفعيل تطبيق إدارة الخبز والدقيق.\nكود جهازي هو: " + devId)
+        );
+        document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WHATSAPP + "&text=" + waMsg;
+        overlay.style.display = 'flex';
+    }
+
+    function showTrialEndedLock() {
+        showActivationOverlay(
+            "السلام عليكم، انتهت الفترة التجريبية وأرغب في الاشتراك الشهري أو السنوي للاستفادة من ميزة المشاهدة.\nكود جهازي هو: " + devId,
+            "⚠️ انتهت الفترة التجريبية. ميزة المشاهدة متاحة للمشتركين شهريًا أو سنويًا فقط — اشترك الآن لتفعيلها."
+        );
+    }
+
     function checkAccess() {
         const savedKey = localStorage.getItem('raghefna_lic_key');
+        const savedTier = localStorage.getItem('raghefna_lic_tier');
+
         if (savedKey && validateKey(savedKey)) {
             window.isReadOnlyExpired = false;
             document.getElementById('licenseOverlay').style.display = 'none';
 
-            // فحص حالة الإيقاف وتسجيل المشتركين القدامى تلقائياً في لوحة الإدارة
             if (typeof DB_URL !== 'undefined') {
                 fetch(DB_URL + '/licenses/' + devId + '.json')
                     .then(function(r) { return r.json(); })
                     .then(function(licData) {
                         if (licData && licData.status === 'blocked') {
+                            const wasPaid = isPaidPlanData(licData) || savedTier === 'monthly' || savedTier === 'yearly' || savedTier === 'permanent';
                             localStorage.removeItem('raghefna_lic_key');
-                            enableReadOnlyBanner();
-                        } else if (!licData) {
+                            if (wasPaid) {
+                                localStorage.setItem('raghefna_lic_tier', 'monthly');
+                                enableReadOnlyBanner();
+                            } else {
+                                localStorage.setItem('raghefna_lic_tier', 'trial');
+                                showTrialEndedLock();
+                            }
+                        } else if (licData) {
+                            const detectedTier = isPaidPlanData(licData) ? (savedKey.startsWith('FULL') ? 'permanent' : 'monthly') : 'trial';
+                            localStorage.setItem('raghefna_lic_tier', detectedTier);
+                        } else {
+                            const defaultTier = savedKey.startsWith('FULL') ? 'permanent' : (savedTier || 'trial');
+                            localStorage.setItem('raghefna_lic_tier', defaultTier);
                             fetch(DB_URL + '/licenses/' + devId + '.json', {
                                 method: 'PUT',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     devId: devId,
-                                    phone: 'عميل سابق',
+                                    phone: 'غير مسجل',
+                                    tier: defaultTier,
+                                    isTrial: defaultTier === 'trial',
+                                    isPaid: defaultTier !== 'trial',
                                     plan: savedKey.startsWith('FULL') ? 'تفعيل دائم (سابق)' : ('صالح حتى: ' + savedKey.slice(0,4) + '/' + savedKey.slice(4,6) + '/' + savedKey.slice(6,8)),
                                     key: savedKey,
                                     status: 'active',
@@ -5415,17 +5488,39 @@ function archiveOldMonths() {
             return;
         }
 
-        // إذا انتهى اشتراك العميل السابق: يفتح التطبيق في وضع القراءة فقط
+        // عند انتهاء الكود: وضع المشاهدة يُفتح فقط لمن سبق له الاشتراك الشهري أو السنوي أو الدائم
         if (savedKey && isExpiredValidKey(savedKey)) {
-            document.getElementById('licenseOverlay').style.display = 'none';
-            enableReadOnlyBanner();
+            if (savedTier === 'monthly' || savedTier === 'yearly' || savedTier === 'permanent') {
+                document.getElementById('licenseOverlay').style.display = 'none';
+                enableReadOnlyBanner();
+                return;
+            }
+
+            if (typeof DB_URL !== 'undefined') {
+                fetch(DB_URL + '/licenses/' + devId + '.json')
+                    .then(function(r) { return r.json(); })
+                    .then(function(licData) {
+                        if (isPaidPlanData(licData)) {
+                            localStorage.setItem('raghefna_lic_tier', 'monthly');
+                            document.getElementById('licenseOverlay').style.display = 'none';
+                            enableReadOnlyBanner();
+                        } else {
+                            localStorage.setItem('raghefna_lic_tier', 'trial');
+                            showTrialEndedLock();
+                        }
+                    })
+                    .catch(function() {
+                        showTrialEndedLock();
+                    });
+                return;
+            }
+
+            showTrialEndedLock();
             return;
         }
-        // مستخدم جديد تماماً لم يشترك من قبل: تظهر شاشة التفعيل
-        document.getElementById('deviceCodeDisplay').innerText = devId;
-        const waMsg = encodeURIComponent("السلام عليكم، أريد تفعيل تطبيق إدارة الخبز والدقيق.\nكود جهازي هو: " + devId);
-        document.getElementById('waSupportLink').href = "whatsapp://send?phone=" + MY_WHATSAPP + "&text=" + waMsg;
-        document.getElementById('licenseOverlay').style.display = 'flex';
+
+        // مستخدم جديد لم يشترك من قبل
+        showActivationOverlay();
     }
 
     // صيغة الكود الدائم: FULL-XXXXXX
