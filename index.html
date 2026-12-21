@@ -2766,8 +2766,11 @@ if (c.type === 'support') {
 
             if (!c.name.toLowerCase().includes(search)) return;
             // استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
+// استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
 if (!isCardOpen) {
+    if (currentFilter === 'served' && !servedToday) return;
     if (currentFilter === 'unserved' && servedToday) return;
+    if (currentFilter === 'unpaid' && !(f.balance > 0.01)) return;
     if (currentFilter === 'support' && c.type !== 'support') return;
     if (currentFilter === 'free' && c.type !== 'free') return;
     if (currentFilter === 'monthly' && cPayMode !== 'monthly') return;
@@ -4887,15 +4890,58 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
         fpFlour.style.display = '';
         if (fpFlour.parentElement) fpFlour.parentElement.style.display = '';
     }
+    // تحديد حالة الاستلام والدفع في الدقيق من محتوى البطاقة الكامل (حتى وهي مطوية)
+    const flourCards = Array.from(document.querySelectorAll('.person-card'));
+    let cntFlourServed = 0;
+    let cntFlourUnserved = 0;
+    let cntFlourServedUnpaid = 0;
 
-      document.getElementById('filterPills').innerHTML =
+    flourCards.forEach(function(cardEl) {
+        cardEl.style.display = '';
+        const fullText = cardEl.textContent || cardEl.innerHTML || '';
+        const hasCancelBtn = fullText.indexOf('إلغاء الصرف') !== -1;
+
+        let dispensedVal = 0;
+        const cells = cardEl.querySelectorAll('.info-cell');
+        cells.forEach(function(cell) {
+            if ((cell.textContent || '').indexOf('المنصرف') !== -1) {
+                const inp = cell.querySelector('input');
+                const strong = cell.querySelector('strong');
+                const raw = inp ? inp.value : (strong ? strong.textContent : '0');
+                dispensedVal = parseFloat(String(raw).replace(/[^\d.]/g, '')) || 0;
+            }
+        });
+
+        const debtMatch = fullText.match(/عليه للمخبز:\s*([\d.]+)/);
+        const hasDebt = debtMatch
+            ? (parseFloat(debtMatch[1]) > 0.01)
+            : (fullText.indexOf('🔴') !== -1);
+
+        const isServed = hasCancelBtn || dispensedVal > 0;
+        const isServedUnpaid = isServed && hasDebt;
+
+        cardEl.dataset.flourServed = isServed ? '1' : '0';
+
+        if (isServed) cntFlourServed++;
+        else cntFlourUnserved++;
+        if (isServedUnpaid) cntFlourServedUnpaid++;
+
+        if (currentFilter === 'served' && !isServed) cardEl.style.display = 'none';
+        if (currentFilter === 'unserved' && isServed) cardEl.style.display = 'none';
+        if (currentFilter === 'served_unpaid' && !isServedUnpaid) cardEl.style.display = 'none';
+    });
+
+    document.getElementById('filterPills').innerHTML =
         '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
-        '<div class="pill ' + (currentFilter === 'unpaid' ? 'active' : '') + '" onclick="setFilter(\'unpaid\')">❌ لم يدفع (' + cntUnpaid + ')</div>' +
+        '<div class="pill ' + (currentFilter === 'served' ? 'active' : '') + '" onclick="setFilter(\'served\')">✅ استلم (' + cntFlourServed + ')</div>' +
+        '<div class="pill ' + (currentFilter === 'unserved' ? 'active' : '') + '" onclick="setFilter(\'unserved\')">⏳ لم يستلم (' + cntFlourUnserved + ')</div>' +
+        '<div class="pill ' + (currentFilter === 'served_unpaid' ? 'active' : '') + '" onclick="setFilter(\'served_unpaid\')">⚠️ استلم ولم يدفع (' + cntFlourServedUnpaid + ')</div>' +
         '<div class="pill ' + (currentFilter === 'paid' ? 'active' : '') + '" onclick="setFilter(\'paid\')">✅ دفع (' + cntPaid + ')</div>' +
         '<div class="pill" style="background:#1e293b; color:#fff; border-color:#0f172a; font-weight:bold;" onclick="closeAndCarryOverMonth()">🔒 إغلاق الشهر وترحيل</div>' +
         '<div class="pill" style="background:#475569; color:#fff; border-color:#334155; font-weight:bold;" onclick="archiveOldMonths()">🧹 أرشفة وتفريغ الذاكرة (' + getStorageUsagePercent() + '%)</div>';
 
     applyFullScreenCardMode();
+
 }
 function closeAndCarryOverMonth() {
     const ym = getMonthKey();
