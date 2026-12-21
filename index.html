@@ -4730,14 +4730,17 @@ const pureFlourDueKg = ((appData && appData.clients && appData.clients.flour) ||
                 const editTargetBtn = '<button type="button" onclick="changeMachineTargetSacks()" style="background:#fff; border:1px solid currentColor; color:inherit; border-radius:4px; padding:1px 5px; font-size:0.65rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + targetSacks + ' ش</button>';
 
                 const stockSacks = Number((actualStockRem / 50).toFixed(2));
-                const machineSacks = Number((mStats.currentBalance / 725).toFixed(2));
-                const diffSacks = Number((stockSacks - machineSacks).toFixed(2));
+              const machineSacks = Number((mStats.currentBalance / 725).toFixed(2));
+const totalStockSacks = Number((actualStockRem / 50).toFixed(2));
+const surplusSacks = Number((totalStockSacks - machineSacks).toFixed(2));
+const surplusKg = Number((surplusSacks * 50).toFixed(2));
 
-                const stockCompareBar =
-                    '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 7px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center; font-size:0.69rem; white-space:nowrap;">' +
-                        '<span>🏪 المخزن: <b style="color:' + (stockSacks >= 0 ? '#15803d' : '#dc2626') + ';">' + stockSacks + ' ش</b> <small style="color:#64748b;">(' + actualStockRem + ' كجم)</small></span>' +
-                        '<span style="font-weight:bold; color:' + (diffSacks >= 0 ? '#0369a1' : '#b45309') + ';">' + (diffSacks >= 0 ? 'فائض: +' + diffSacks : 'فرق: ' + diffSacks) + ' ش</span>' +
-                    '</div>';
+const stockCompareBar =
+    '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 7px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center; font-size:0.69rem; white-space:nowrap;">' +
+        '<span>🏪 المخزن: <b style="color:' + (surplusSacks >= 0 ? '#15803d' : '#dc2626') + ';">' + surplusSacks + ' ش</b> <small style="color:#64748b;">(' + surplusKg + ' كجم)</small></span>' +
+        '<span style="font-weight:bold; color:' + (surplusSacks >= 0 ? '#0369a1' : '#b45309') + ';">' + (surplusSacks >= 0 ? 'فائض: ' + surplusSacks : 'عجز: ' + surplusSacks) + ' ش</span>' +
+    '</div>';
+
 const _rate = 725;
 const _curLoaves = Math.max(0, Math.round(Number(mStats.currentBalance) || 0));
 const _punchedNow = Math.max(0, Math.round(Number(mStats.todayPunched) || 0));
