@@ -5056,10 +5056,12 @@ function applyFullScreenCardMode() {
 // === دالة فحص مساحة الذاكرة وأرشفة السجلات الأقدم من 6 شهور ===
 function getStorageUsagePercent() {
     let totalBytes = 0;
-    for (let k in localStorage) {
-        if (localStorage.hasOwnProperty(k)) {
-            totalBytes += (localStorage[k].length + k.length) * 2;
-        }
+    const encoder = (typeof TextEncoder !== 'undefined') ? new TextEncoder() : null;
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const v = localStorage.getItem(k) || '';
+        const text = k + v;
+        totalBytes += encoder ? encoder.encode(text).length : text.length;
     }
     const maxBytes = 5 * 1024 * 1024; // 5MB
     const pct = Math.min(100, Math.round((totalBytes / maxBytes) * 100));
@@ -5068,15 +5070,16 @@ function getStorageUsagePercent() {
     if (btn) {
         btn.innerText = 'أرشفة الذاكرة (' + pct + '%)';
         if (pct >= 80) {
-            btn.style.background = '#dc2626'; // أحمر للتحذير عند امتلاء الذاكرة
+            btn.style.background = '#dc2626';
         } else if (pct >= 50) {
-            btn.style.background = '#d97706'; // برتقالي للتنبيه المتوسط
+            btn.style.background = '#d97706';
         } else {
-            btn.style.background = '#475569'; // اللون الرمادي الطبيعي
+            btn.style.background = '#475569';
         }
     }
     return pct;
 }
+
 window.addEventListener('load', function() { setTimeout(getStorageUsagePercent, 300); });
 
 function archiveOldMonths() {
