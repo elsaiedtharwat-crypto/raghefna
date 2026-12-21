@@ -5966,7 +5966,41 @@ function calcDoughReportUI(dateStr) {
     const perTray = parseFloat(document.getElementById('dr_per_tray').value) || 0;
     const produced = Math.round(trays * perTray);
     const damaged = parseFloat(document.getElementById('dr_damaged').value) || 0;
-    const cashSold = parseFloat(document.getElementById('dr_cash_sold')?.value) || 0;
+    const ymKey = typeof getMonthKey === 'function' ? getMonthKey(dateStr) : dateStr.slice(0, 7);
+    const toEnDigits = function(s) {
+        return String(s || '').replace(/[٠-٩]/g, function(d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
+    };
+    const [yy, mm, dd] = dateStr.split('-');
+    const shortAr1 = Number(dd) + '/' + Number(mm);
+    const shortAr2 = dd + '/' + mm;
+    let freeCardLoaves = 0;
+    Object.keys(appData.clients || {}).forEach(function(tab) {
+        (appData.clients[tab] || []).forEach(function(c) {
+            if (!c || (c.name || '').trim() !== 'بيع حر') return;
+            const rec = getRecord(tab, c.id, ymKey);
+            if (rec && Array.isArray(rec.logs)) {
+                rec.logs.forEach(function(l) {
+                    if ((l.date || '').slice(0, 10) === dateStr && !String(l.id).startsWith('conv_')) {
+                        freeCardLoaves += (parseFloat(l.amount) || parseFloat(l.qty) || 0);
+                    }
+                });
+            }
+        });
+    });
+    freeCardLoaves = Math.round(freeCardLoaves);
+
+    const cashSoldEl = document.getElementById('dr_cash_sold');
+    let manualCashSold = parseFloat(cashSoldEl?.value) || 0;
+    const prevAutoCash = Number(cashSoldEl?.dataset.autoFree || 0);
+    if (cashSoldEl && manualCashSold === prevAutoCash) {
+        manualCashSold = 0;
+    }
+    if (cashSoldEl) {
+        cashSoldEl.value = manualCashSold + freeCardLoaves;
+        cashSoldEl.dataset.autoFree = String(freeCardLoaves);
+    }
+
+    const cashSold = manualCashSold + freeCardLoaves;
     const actualLeft = parseFloat(document.getElementById('dr_actual_left')?.value) || 0;
     const breadPrice = parseFloat(priceEl?.value) || 0;
     const expenses = parseFloat(document.getElementById('dr_expenses')?.value) || 0;
@@ -5994,7 +6028,8 @@ function calcDoughReportUI(dateStr) {
     const todayBreadCash = Number(todayCashLogs.filter(function(x) { return x.section === 'خبز'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
     const todayFlourCash = Number(todayCashLogs.filter(function(x) { return x.section === 'دقيق'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
 
-    const cashSalesAmount = Number((cashSold * breadPrice).toFixed(2));
+    const cashSalesAmount = Number((manualCashSold * breadPrice).toFixed(2));
+
     const drawerNet = Number(((cashSalesAmount + todayTotalCash) - expenses).toFixed(2));
     const drawerEl = document.getElementById('dr_drawer_net');
     if (drawerEl) {
@@ -9419,11 +9454,32 @@ window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, p
     qtyInp.style.userSelect = 'text';
     qtyInp.onfocus = null;
 
-    qtyInp.min = '1';
-    qtyInp.value = '5';
-    const dispBtn = el('button', 'flex:1;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:bold;', '✓ تسجيل صرف حر');
+    qtyInp.min = '0';
+    qtyInp.value = '0';
+    qtyInp.inputMode = 'numeric';
+    qtyInp.style.cssText = 'width:52px;height:40px;border:1.5px solid #64748b;border-radius:10px;text-align:center;font-weight:bold;font-size:16px;background:#fff;user-select:text;';
+    qtyInp.onfocus = function() { if (this.value === '0') this.value = ''; };
+    qtyInp.onblur = function() { if (!this.value.trim()) this.value = '0'; };
+
+    const dispBtn = el('button', 'flex:1;height:40px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-weight:bold;font-size:14px;', '✓ صرف');
     dispBtn.type = 'button';
+
+    function makeStepBtn(label, delta, isMinus) {
+        const b = el('button', 'min-width:38px;height:40px;background:#fff;border-radius:10px;font-weight:bold;font-size:13px;border:1.5px solid ' + (isMinus ? '#fca5a5;color:#dc2626;' : '#86efac;color:#16a34a;'), label);
+        b.type = 'button';
+        b.onclick = function() {
+            const cur = Math.max(0, parseInt(qtyInp.value, 10) || 0);
+            qtyInp.value = String(Math.max(0, cur + delta));
+        };
+        return b;
+    }
+
+    dispRow.style.cssText = 'display:flex;align-items:center;gap:5px;margin-bottom:10px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:8px;';
+    dispRow.appendChild(makeStepBtn('5-', -5, true));
+    dispRow.appendChild(makeStepBtn('1-', -1, true));
     dispRow.appendChild(qtyInp);
+    dispRow.appendChild(makeStepBtn('1+', 1, false));
+    dispRow.appendChild(makeStepBtn('5+', 5, false));
     dispRow.appendChild(dispBtn);
     box.appendChild(dispRow);
 
@@ -9440,10 +9496,53 @@ window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, p
     payRow.appendChild(payInp);
     payRow.appendChild(payBtn);
     box.appendChild(payRow);
+      const autoDue = Math.max(0, Number((logs.reduce(function(s, l) { return s + window._sfReadLogQty(l); }, 0) * unitPrice - payLogs.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0)).toFixed(2)));
+    if (autoDue > 0) payInp.value = autoDue.toFixed(2);
+
+    const workDate = (typeof getActiveWorkDate === 'function' ? getActiveWorkDate() : new Date().toLocaleDateString('en-CA'));
+    const todayLogs = logs.filter(function(l) { return (l.date || '').slice(0, 10) === workDate; });
+    const todayLoaves = todayLogs.reduce(function(s, l) { return s + window._sfReadLogQty(l); }, 0);
+    const todayMoney = Number((todayLoaves * unitPrice).toFixed(2));
+    const todayPaid = Number(payLogs.filter(function(p) { return (p.date || '').slice(0, 10) === workDate; })
+        .reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0).toFixed(2));
+    const todayUnsettled = Number(Math.max(0, todayMoney - todayPaid).toFixed(2));
+    const settleBox = el('div', 'background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;');
+    const settleInfo = el('div', 'font-size:12.5px;color:#1e3a8a;font-weight:bold;', '📅 اليوم (' + workDate + '): ' + todayLoaves + ' رغيف = ' + todayMoney.toFixed(2) + ' ج');
+    const settleBtn = el('button', 'background:#2563eb;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;font-size:12.5px;white-space:nowrap;', todayUnsettled > 0 ? '✓ تسوية (' + todayUnsettled.toFixed(2) + ' ج)' : '✓ مسوّى اليوم');
+    settleBtn.type = 'button';
+    if (todayUnsettled <= 0) settleBtn.style.background = '#64748b';
+      settleBtn.onclick = function() {
+        if (todayUnsettled <= 0) return alert('تمت تسوية مبيعات اليوم بالكامل بالفعل (' + todayLoaves + ' رغيف).');
+        if (!confirm('تسوية مبيعات اليوم (' + todayLoaves + ' رغيف بقيمة ' + todayUnsettled.toFixed(2) + ' ج.م) ودمج حركات اليوم في سطر واحد؟')) return;
+        rec.paymentLogs = rec.paymentLogs || [];
+        rec.paymentLogs.push({ id: Date.now(), date: workDate, amount: todayUnsettled, note: 'تسوية بيع حر يومي (' + todayLoaves + ' رغيف)' });
+        if (typeof logDailyCash === 'function') {
+            logDailyCash('خبز', client.id, client.name || 'بيع حر', todayUnsettled, 'تسوية بيع حر يومي');
+        }
+        const otherLogs = (rec.logs || []).filter(function(l) { return (l.date || '').slice(0, 10) !== workDate; });
+        otherLogs.push({ id: Date.now() + 1, date: workDate, qty: todayLoaves, count: todayLoaves, loaves: todayLoaves, note: 'إجمالي تسوية اليوم' });
+        rec.logs = otherLogs;
+        refreshAll();
+    };
+
+    settleBox.appendChild(settleInfo);
+    settleBox.appendChild(settleBtn);
+    box.appendChild(settleBox);
 
     const logsDet = el('details', 'background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px 10px;margin-bottom:8px;');
     logsDet.appendChild(el('summary', 'font-weight:bold;font-size:13px;color:#065f46;cursor:pointer;list-style-position:inside;', '📋 سجل الصرف (' + logs.length + ' حركة)'));
     const logsWrap = el('div', 'margin-top:8px;');
+      if (todayLogs.length) {
+        const clearDayBtn = el('button', 'width:100%;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:8px;padding:7px;font-weight:bold;font-size:12.5px;margin-bottom:8px;', '🗑️ مسح كل حركات اليوم (' + todayLogs.length + ' حركة)');
+        clearDayBtn.type = 'button';
+        clearDayBtn.onclick = function() {
+            if (!confirm('هل تريد حذف جميع حركات اليوم (' + todayLoaves + ' رغيف) دفعة واحدة؟')) return;
+            rec.logs = (rec.logs || []).filter(function(l) { return (l.date || '').slice(0, 10) !== workDate; });
+            refreshAll();
+        };
+        logsWrap.appendChild(clearDayBtn);
+    }
+
     if (!logs.length) {
         logsWrap.appendChild(el('div', 'text-align:center;color:#6b7280;font-size:13px;padding:10px;background:#fff;border-radius:8px;', 'لا توجد حركات صرف هذا الشهر'));
     } else {
