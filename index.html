@@ -3290,6 +3290,20 @@ function mergeData(local, remote) {
     } else if (remoteMs) {
         out.machineState = remoteMs;
     }
+    const localLock = local.statsLock || null;
+    const remoteLock = remote.statsLock || null;
+    if (localLock && remoteLock) {
+        out.statsLock = ((remoteLock.updatedAt || 0) > (localLock.updatedAt || 0))
+            ? remoteLock
+            : localLock;
+    } else if (remoteLock || localLock) {
+        out.statsLock = remoteLock || localLock;
+    }
+    if (out.statsLock && out.statsLock.pinHash) {
+        try { localStorage.setItem(LOCAL_LOCK_KEY, JSON.stringify(out.statsLock)); } catch (e) {}
+    } else if (out.statsLock && out.statsLock.removed) {
+        try { localStorage.removeItem(LOCAL_LOCK_KEY); } catch (e) {}
+    }
 
     out.deletedIds = Array.from(delSet);
     return out;
@@ -7676,36 +7690,41 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
     }
 
     function readLockConfig() {
-        if (typeof appData !== 'undefined' && appData && appData.statsLock && appData.statsLock.pinHash) {
-            return appData.statsLock;
+        if (typeof appData !== 'undefined' && appData && appData.statsLock) {
+            if (appData.statsLock.removed) return null;
+            if (appData.statsLock.pinHash) return appData.statsLock;
         }
         try {
             const raw = localStorage.getItem(LOCAL_LOCK_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (parsed && parsed.pinHash) return parsed;
+                if (parsed && parsed.pinHash && !parsed.removed) return parsed;
             }
         } catch (e) {}
         return null;
     }
 
     function writeLockConfig(cfg) {
+        const now = Date.now();
         if (cfg) {
-            try { localStorage.setItem(LOCAL_LOCK_KEY, JSON.stringify(cfg)); } catch (e) {}
+            const nextCfg = Object.assign({}, cfg, { updatedAt: now, removed: false });
+            try { localStorage.setItem(LOCAL_LOCK_KEY, JSON.stringify(nextCfg)); } catch (e) {}
             if (typeof appData !== 'undefined' && appData) {
-                appData.statsLock = cfg;
-                appData.updatedAt = Date.now();
+                appData.statsLock = nextCfg;
+                appData.updatedAt = now;
                 if (typeof saveAll === 'function') saveAll(true);
             }
         } else {
+            const tombstone = { removed: true, updatedAt: now };
             try { localStorage.removeItem(LOCAL_LOCK_KEY); } catch (e) {}
             if (typeof appData !== 'undefined' && appData) {
-                delete appData.statsLock;
-                appData.updatedAt = Date.now();
+                appData.statsLock = tombstone;
+                appData.updatedAt = now;
                 if (typeof saveAll === 'function') saveAll(true);
             }
         }
     }
+
 
     function isUnlocked() {
         return !readLockConfig() || sessionStorage.getItem(UNLOCK_KEY) === '1';
