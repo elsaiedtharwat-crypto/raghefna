@@ -4653,15 +4653,39 @@ function renderFlour() {
     let totalFlourDispUntilToday = 0;
     let todayFlourDispKg = 0;
     const flourCusts = (appData.clients && appData.clients.flour) ? appData.clients.flour : [];
+    const normDate = function(d) {
+        return String(d || '').trim().replace(/\//g, '-').slice(0, 10);
+    };
+    const startNorm = normDate(stockStartDate);
+    const curNorm = normDate(curDate);
+
     flourCusts.forEach(function(fc) {
-        const fr = typeof getRecord === 'function' ? getRecord('flour', fc.id, ym) : (appData.records && appData.records['flour_' + fc.id + '_' + ym]);
-        if (fr && Array.isArray(fr.logs)) {
-            fr.logs.forEach(function(lg) {
-                const qty = parseFloat(lg.amount ?? lg.qty) || 0;
-                if ((lg.date || '') >= stockStartDate && (lg.date || '') <= curDate) totalFlourDispUntilToday += qty;
-                if (lg.date === curDate) todayFlourDispKg += qty;
-            });
-        }
+        const fr = typeof getRecord === 'function'
+            ? getRecord('flour', fc.id, ym)
+            : (appData.records && appData.records['flour_' + fc.id + '_' + ym]);
+        if (!fr) return;
+
+        const allFlourLogs = []
+            .concat(Array.isArray(fr.logs) ? fr.logs : [])
+            .concat(Array.isArray(fr.flourHistoryLogs) ? fr.flourHistoryLogs : [])
+            .concat(Array.isArray(fr.freeLogs) ? fr.freeLogs : []);
+
+        let fromLogs = 0;
+        const seenIds = new Set();
+        allFlourLogs.forEach(function(lg) {
+            if (!lg) return;
+            const key = lg.id !== undefined ? String(lg.id) : (normDate(lg.date) + '_' + (lg.amount ?? lg.qty ?? lg.kg));
+            if (seenIds.has(key)) return;
+            seenIds.add(key);
+
+            const qty = parseFloat(lg.amount ?? lg.qty ?? lg.kg) || 0;
+            const d = normDate(lg.date);
+            if (!d || (d >= startNorm && d <= curNorm)) fromLogs += qty;
+            if (d === curNorm) todayFlourDispKg += qty;
+        });
+
+        const directDisp = parseFloat(fr.flourDispensed) || 0;
+        totalFlourDispUntilToday += Math.max(fromLogs, directDisp);
     });
 
     // الرصيد الفعلي المتاح للعمل (الوارد التراكمي - المنصرف التراكمي)
