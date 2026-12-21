@@ -1302,6 +1302,7 @@ function confirmDupDispense() {
             return String(x.id) !== String(logId);
         });
         if (rec.logs.length === before) return;
+                if (typeof markDeleted === 'function') markDeleted(logId);
         rec.updatedAt = Date.now();
         saveAll(true);
         render();
@@ -3164,14 +3165,21 @@ function mergeData(local, remote) {
 
     const isLocalNewer = (local.updatedAt || 0) >= (remote.updatedAt || 0);
 
+    function getLogKey(item) {
+        if (item.id !== undefined && item.id !== null && String(item.id) !== '') {
+            return String(item.id);
+        }
+        return 'fb_' + (item.date || '') + '_' + (item.amount || item.kg || '') + '_' + (item.note || '');
+    }
+
     function filterAndMergeLogs(a, b) {
         const merged = mergeLogsById(a || [], b || []);
         const seen = new Set();
         return merged.filter(function(item) {
             if (!item) return false;
-            const id = item.id !== undefined ? String(item.id) : '';
-            if (id && (delSet.has(id) || seen.has(id))) return false;
-            if (id) seen.add(id);
+            const id = getLogKey(item);
+            if (delSet.has(id) || seen.has(id)) return false;
+            seen.add(id);
             return true;
         });
     }
@@ -3186,7 +3194,6 @@ function mergeData(local, remote) {
                 if (!map[c.id]) {
                     map[c.id] = c;
                 } else {
-                    // ✅ مقارنة توقيت هذا العميل تحديداً وليس توقيت التطبيق العام
                     const localTime = map[c.id].updatedAt || 0;
                     const remoteTime = c.updatedAt || 0;
                     if (remoteTime > localTime) {
@@ -3203,7 +3210,6 @@ function mergeData(local, remote) {
     allKeys.forEach(function(k) {
         let isDeletedClient = false;
         delSet.forEach(function(delId) {
-            // ✅ مطابقة المعرّف سواء كان في وسط المفتاح أو نهايته
             if (k.indexOf('_' + delId + '_') !== -1 || k.endsWith('_' + delId)) {
                 isDeletedClient = true;
             }
@@ -3226,7 +3232,7 @@ function mergeData(local, remote) {
         const useRemote = (rr.updatedAt || 0) > (lr.updatedAt || 0);
         const mergedRec = JSON.parse(JSON.stringify(useRemote ? rr : lr));
         mergedRec.logs = filterAndMergeLogs(lr.logs, rr.logs);
-        mergedRec.freeLogs = filterAndMergeLogs(lr.freeLogs, rr.freeLogs); // ✅ إصلاح اختفاء مبيعات الحر المباشر
+        mergedRec.freeLogs = filterAndMergeLogs(lr.freeLogs, rr.freeLogs);
         mergedRec.paymentLogs = filterAndMergeLogs(lr.paymentLogs, rr.paymentLogs);
         mergedRec.refundLogs = filterAndMergeLogs(lr.refundLogs, rr.refundLogs);
         mergedRec.flourHistoryLogs = filterAndMergeLogs(lr.flourHistoryLogs, rr.flourHistoryLogs);
@@ -3238,10 +3244,8 @@ function mergeData(local, remote) {
         out.prices = remote.prices;
     }
 
-    // دمج سجل التحصيل النقدي اليومي (خبز + دقيق) بين جميع الأجهزة
     out.dailyCashLog = filterAndMergeLogs(local.dailyCashLog, remote.dailyCashLog);
 
-    // دمج سجلات البيع والشراء الحر ووارد المخزن الشهري
     ['flourTrades', 'flourInLogs'].forEach(function(prop) {
         out[prop] = {};
         const mKeys = new Set([].concat(
@@ -3256,7 +3260,6 @@ function mergeData(local, remote) {
         });
     });
 
-    // دمج بيانات الجرد اليومي للمعجن (الطوايل والتالف)
     const mergedDough = Object.assign({}, remote.dailyDough || {}, local.dailyDough || {});
     if (!isLocalNewer && remote.dailyDough) {
         Object.assign(mergedDough, remote.dailyDough || {});
@@ -3266,7 +3269,6 @@ function mergeData(local, remote) {
     });
     out.dailyDough = mergedDough;
 
-    // ✅ دمج ذكي لنظام الدفع الشهري: يعتمد الأحدث زمنياً ولا يسمح للقديم بالكتابة فوق الجديد
     const localPM = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), local.payModes || {});
     const remotePM = remote.payModes || {};
     const mergedPM = Object.assign({}, remotePM, localPM);
@@ -3278,14 +3280,22 @@ function mergeData(local, remote) {
     });
     out.payModes = mergedPM;
     localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(mergedPM));
-if (remote.machineState && !isLocalNewer) {
-    out.machineState = remote.machineState;
+
+    const localMs = local.machineState || null;
+    const remoteMs = remote.machineState || null;
+    if (localMs && remoteMs) {
+        out.machineState = ((remoteMs.updatedAt || 0) > (localMs.updatedAt || 0))
+            ? remoteMs
+            : localMs;
+    } else if (remoteMs) {
+        out.machineState = remoteMs;
+    }
+
+    out.deletedIds = Array.from(delSet);
+    return out;
 }
 
-  return out;
-}
-
-  const BACKUP_LIST_KEY = 'raghefna_daily_snapshots_v1';
+const BACKUP_LIST_KEY = 'raghefna_daily_snapshots_v1';
 const BACKUP_EXPORTED_DAY_KEY = 'raghefna_last_exported_day_v1';
 
 function getTodayIso() {
@@ -4192,6 +4202,29 @@ function editMachinePunched() {
     st.updatedAt = Date.now();
     saveAll(false);
 }
+window.editMachineCurrentBalance = function(shownBalance) {
+    try {
+              const st = (typeof getMachineStats === 'function')
+            ? getMachineStats()
+            : (appData.machineState = appData.machineState || {});
+
+        const cur = Math.round(Number(st.currentBalance) || Number(shownBalance) || 0);
+        const input = prompt('أدخل رصيد السيستم الجديد (بالرغيف):', String(cur));
+        if (input === null) return;
+        const parsed = Number(String(input).trim());
+        if (String(input).trim() === '' || isNaN(parsed)) {
+            alert('أدخل رقمًا صحيحًا.');
+            return;
+        }
+        st.currentBalance = Math.round(parsed);
+        st.updatedAt = Date.now();
+        appData.updatedAt = Date.now();
+        saveAll(true);
+        render();
+    } catch (e) {
+        alert('خطأ: ' + (e.message || e));
+    }
+};
 
 function changeMachineTargetSacks() {
     const st = getMachineStats();
@@ -4755,7 +4788,11 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
                             '</div>' +
                         '</div>' +
                         '<div style="text-align:left;">' +
-                            '<div style="font-size:0.95rem; font-weight:bold; color:' + (mStats.currentBalance >= 0 ? '#0284c7' : '#dc2626') + '; white-space:nowrap;">' + mStats.currentBalance + ' رغيف <button type="button" onclick="resetMachineState()" title="تصفير العدادات" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.72rem; padding:0;">↺</button></div>' +
+  '<div style="font-size:0.95rem; font-weight:bold; color:' + (mStats.currentBalance >= 0 ? '#0284c7' : '#dc2626') + '; white-space:nowrap;">' +
+    '<span onclick="editMachineCurrentBalance(' + mStats.currentBalance + ')" style="cursor:pointer; text-decoration:underline dotted;" title="تعديل رصيد السيستم">' + mStats.currentBalance + ' رغيف</span> ' +
+    '<button type="button" onclick="editMachineCurrentBalance(' + mStats.currentBalance + ')" title="تعديل رصيد السيستم" style="background:#fff; border:1px solid #cbd5e1; color:#0369a1; border-radius:4px; cursor:pointer; font-size:0.62rem; padding:0 4px;">✏️</button> ' +
+    '<button type="button" onclick="resetMachineState()" title="تصفير العدادات" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.72rem; padding:0;">↺</button>' +
+'</div>' +
                             '<div style="font-size:0.68rem; color:#0369a1; font-weight:bold;">= ' + (mStats.currentBalance / 725).toFixed(2) + ' شيكارة</div>' +
                         '</div>' +
                     '</div>' +
