@@ -1853,7 +1853,22 @@ modal.innerHTML =
             '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المسدد</span><strong>' + f.paidThisMonth.toFixed(2) + ' ج.م</strong></div>' +
             '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">متأخرات سابقة</span><strong>' + f.prevDebt.toFixed(2) + ' ج.م</strong></div>' +
         '</div>' +
-        '<div style="text-align:center; font-size:1.05rem; font-weight:bold; padding:9px; border:2px solid #0f172a; border-radius:8px; background:#f1f5f9; margin-bottom:12px;">' + balLabel + '</div>' +
+              '<div style="text-align:center; font-size:1.05rem; font-weight:bold; padding:9px; border:2px solid #0f172a; border-radius:8px; background:#f1f5f9; margin-bottom:12px;">' + balLabel + '</div>' +
+        ((client.type === 'support' && (f.extraLoaves || 0) > 0) ? (function() {
+            const freeP = parseFloat(appData.prices.free) || 1.25;
+            const supP = parseFloat(appData.prices.support) || 0.20;
+            const isFreeMode = (rec.chargeExtraAsFree !== false);
+            const diffCost = f.extraLoaves * (freeP - supP);
+            const totalIfFree = isFreeMode ? f.netRequired : (f.netRequired + diffCost);
+            const totalIfSup = isFreeMode ? (f.netRequired - diffCost) : f.netRequired;
+
+            return '<div style="border:1.5px solid #0f172a; background:#fffbeb; border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:0.84rem; line-height:1.55;">' +
+                '<div style="font-weight:bold; color:#b91c1c; margin-bottom:3px;">⚠️ زيادة إضافية: ' + f.extraLoaves + ' رغيف (' + (isFreeMode ? 'محسوب حر حالياً' : 'مخصوم من الحصة حالياً') + ')</div>' +
+                '<div>• إذا حُسبت حر: الإجمالي يصبح <b>' + totalIfFree.toFixed(2) + ' ج.م</b></div>' +
+                '<div>• إذا خُصمت من الحصة القادمة: الإجمالي يصبح <b>' + totalIfSup.toFixed(2) + ' ج.م</b></div>' +
+            '</div>';
+        })() : '') +
+
         (rec.notes ? '<div style="margin-bottom:10px; font-size:0.85rem;"><b>ملاحظات:</b> ' + rec.notes + '</div>' : '') +
         '<h4 style="margin:8px 0 5px;">📋 تفصيل حركات الصرف:</h4>' +
         '<table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.85rem;"><thead><tr><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">التاريخ واليوم</th><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">الكمية المنصرفة</th></tr></thead><tbody>' + logsRows.replace(/<td>/g, '<td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">') + '</tbody></table>' +
@@ -2444,17 +2459,20 @@ function sendClientWhatsApp(clientId) {
         if (c.type === 'support') {
             lines.push({ text: "الحصة: " + f.quota + " رغيف  |  ترحيل: " + f.prevCarry + " رغيف" });
             lines.push({ text: "المنصرف: " + f.dispensed + " رغيف  |  المتبقي: " + f.remaining + " رغيف" });
-            
-            if ((f.extraLoaves || 0) > 0) {
+                  if ((f.extraLoaves || 0) > 0) {
                 const freeP = parseFloat(appData.prices.free) || 1.25;
                 const supP = parseFloat(appData.prices.support) || 0.20;
-                const costFree = (f.extraLoaves * freeP).toFixed(2);
-                const costSup = (f.extraLoaves * supP).toFixed(2);
                 const isFreeMode = (rec.chargeExtraAsFree !== false);
 
-                lines.push({ text: "⚠️ زيادة إضافية: " + f.extraLoaves + " رغيف (" + (isFreeMode ? "محسوب حر" : "مخصوم من الحصة") + ")", bold: true });
-                lines.push({ text: "خيارات التسوية: حر (" + costFree + " ج) أو خصم من الشهر القادم (" + costSup + " ج)" });
+                const diffCost = f.extraLoaves * (freeP - supP);
+                const totalIfFree = isFreeMode ? f.netRequired : (f.netRequired + diffCost);
+                const totalIfSup = isFreeMode ? (f.netRequired - diffCost) : f.netRequired;
+
+                lines.push({ text: "⚠️ زيادة إضافية: " + f.extraLoaves + " رغيف (" + (isFreeMode ? "محسوب حر حالياً" : "مخصوم من الحصة حالياً") + ")", bold: true });
+                lines.push({ text: "• إذا حُسبت حر: الإجمالي يصبح " + totalIfFree.toFixed(2) + " ج.م" });
+                lines.push({ text: "• إذا خُصمت من الحصة القادمة: الإجمالي يصبح " + totalIfSup.toFixed(2) + " ج.م" });
             }
+      
         } else {
             lines.push({ text: "المنصرف الحر: " + f.dispensed + " رغيف" });
         }
