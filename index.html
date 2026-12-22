@@ -856,8 +856,8 @@ function calcFinancials(client, rec, ymOverride, depth) {
     const effectiveDay = countActiveDaysInMonth(client, ym, dayNum, rec);
     const fullMonthActiveDays = countActiveDaysInMonth(client, ym, curMonthDays, rec);
     const actualMonthQuota = client.type === 'support' ? Math.min(quota, members * 5 * fullMonthActiveDays) : 0;
+const chargeExtraAsFree = (rec.chargeExtraAsFree !== false);
 
-    const chargeExtraAsFree = !!rec.chargeExtraAsFree;
     const earnedQuota = (activeTab === 'daily') ? Math.min(actualMonthQuota, members * 5 * effectiveDay) : actualMonthQuota;
 
     const capQuota = actualMonthQuota;
@@ -920,6 +920,18 @@ function calcFinancials(client, rec, ymOverride, depth) {
         clientEntitlementNet: clientEntitlementNet
     };
 }
+window._toggleExtraChargeMode = function(cid) {
+    const ym = typeof getMonthKey === 'function' ? getMonthKey() : '';
+    const rec = getRecord(activeTab, cid, ym);
+    if (!rec) return;
+
+    const currentIsFree = (rec.chargeExtraAsFree !== false);
+    rec.chargeExtraAsFree = !currentIsFree;
+    rec.updatedAt = Date.now();
+
+    if (typeof saveAll === 'function') saveAll();
+    else if (typeof render === 'function') render();
+};
 
       function switchTab(tab) {
         activeTab = tab; 
@@ -2432,6 +2444,17 @@ function sendClientWhatsApp(clientId) {
         if (c.type === 'support') {
             lines.push({ text: "الحصة: " + f.quota + " رغيف  |  ترحيل: " + f.prevCarry + " رغيف" });
             lines.push({ text: "المنصرف: " + f.dispensed + " رغيف  |  المتبقي: " + f.remaining + " رغيف" });
+            
+            if ((f.extraLoaves || 0) > 0) {
+                const freeP = parseFloat(appData.prices.free) || 1.25;
+                const supP = parseFloat(appData.prices.support) || 0.20;
+                const costFree = (f.extraLoaves * freeP).toFixed(2);
+                const costSup = (f.extraLoaves * supP).toFixed(2);
+                const isFreeMode = (rec.chargeExtraAsFree !== false);
+
+                lines.push({ text: "⚠️ زيادة إضافية: " + f.extraLoaves + " رغيف (" + (isFreeMode ? "محسوب حر" : "مخصوم من الحصة") + ")", bold: true });
+                lines.push({ text: "خيارات التسوية: حر (" + costFree + " ج) أو خصم من الشهر القادم (" + costSup + " ج)" });
+            }
         } else {
             lines.push({ text: "المنصرف الحر: " + f.dispensed + " رغيف" });
         }
@@ -2923,10 +2946,8 @@ return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8p
         '<span>صرف <b>' + fDisp + '</b> | متبقي <b style="color:#15803d;">' + fRem + ' كجم</b></span>' +
     '</div>';
 })() +
-(f.extraLoaves > 0 && !(rec && Array.isArray(rec.freeLogs) && rec.freeLogs.length > 0) ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:8px 10px; border-radius:8px; margin:6px 0; font-size:0.86rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
-
+(f.extraLoaves > 0 ? '<div style="background:#fee2e2; border:1px solid #ef4444; color:#b91c1c; padding:6px 10px; border-radius:8px; margin:5px 0; font-size:0.82rem; font-weight:bold; text-align:center;">⚠️ تنبيه: البطاقة صرفت زيادة إضافية (' + f.extraLoaves + ' رغيف)</div>' : '') +
 '<details class="accordion"' + (window.openDetailsIds && window.openDetailsIds[c.id] ? ' open' : '') + ' ontoggle="window.openDetailsIds=window.openDetailsIds||{}; window.openDetailsIds[\'' + c.id + '\']=this.open;"><summary style="padding:6px 4px; cursor:pointer; user-select:none;">📊 التفاصيل والسجلات وحالة البطاقة</summary>' +
-
     '<button type="button" class="log-btn" onclick="var el=this.nextElementSibling; el.style.display=el.style.display===\'block\'?\'none\':\'block\'">📋 سجل الصرف (' + rec.logs.length + ' أيام)</button>' +
     '<div class="logs-box" id="lg_' + c.id + '">' + (logsHtml || '<div style="text-align:center;color:#888;font-size:0.75rem;">لا توجد عمليات صرف مسجلة</div>') + '</div>' +
     supportGridHtml +
@@ -7478,9 +7499,13 @@ window._sendMonthlyWhatsapp = function(clientId) {
             let unpaidCount = 0;
             const lines = [];
 
+            const freePrice = parseFloat(appData.prices.free) || 1.25;
+            const supPrice = parseFloat(appData.prices.support) || 0.20;
+
             monthlyClients.forEach(function(c) {
                 const rec = getRecord(activeTab, c.id, ym);
                 const p = calcFullMonthProjection(c, rec, ym, dateVal);
+                const fin = typeof calcFinancials === 'function' ? calcFinancials(c, rec, ym) : { extraLoaves: 0 };
                 const paid = Number(((rec.paymentLogs || []).reduce(function(s, x) { return s + (parseFloat(x.amount) || 0); }, 0)).toFixed(2));
                 const rem = Number(Math.max(0, p.fullMonthRem || 0).toFixed(2));
                 const fullDue = Number((rem + paid).toFixed(2));
@@ -7494,17 +7519,30 @@ window._sendMonthlyWhatsapp = function(clientId) {
 
                 if (unpaidOnly && !isUnpaid) return;
 
+                let extraNote = '';
+                const extraCnt = fin.extraLoaves || 0;
+                if (extraCnt > 0) {
+                    const asFree = (extraCnt * freePrice).toFixed(2);
+                    const asSup = (extraCnt * supPrice).toFixed(2);
+                    const isFreeMode = (rec.chargeExtraAsFree !== false);
+                    extraNote = '\n   ⚠️ *زيادة إضافية:* ' + extraCnt + ' رغيف' +
+                        '\n      • حر (' + asFree + ' ج) أو خصم من الحصة القادمة (' + asSup + ' ج)' +
+                        '\n      • الوضع الحالي: ' + (isFreeMode ? 'محسوب حر' : 'مخصوم من الحصة');
+                }
+
                 const idxNum = lines.length + 1;
                 if (isUnpaid) {
                     lines.push(
                         '*' + idxNum + '. ' + c.name + '* (' + (c.members || 0) + ' أفراد)\n' +
-                        '   المطلوب: *' + rem.toFixed(2) + ' ج*' + (paid > 0 ? ' (سدد سابقاً ' + paid.toFixed(2) + ' ج)' : '') + '\n' +
+                        '   المطلوب: *' + rem.toFixed(2) + ' ج*' + (paid > 0 ? ' (سدد سابقاً ' + paid.toFixed(2) + ' ج)' : '') +
+                        extraNote + '\n' +
                         '   ✍️ الحالة: ⏳ لم يدفع  |  تاريخ الدفع: ........'
                     );
                 } else {
                     lines.push(
                         '*' + idxNum + '. ' + c.name + '* (' + (c.members || 0) + ' أفراد)\n' +
-                        '   ✅ *سدد بالكامل* (' + fullDue.toFixed(2) + ' ج)'
+                        '   ✅ *سدد بالكامل* (' + fullDue.toFixed(2) + ' ج)' +
+                        extraNote
                     );
                 }
             });
