@@ -402,76 +402,92 @@ details.accordion {
 
     <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
 </div>
-  <div id="doughReportBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px; box-sizing:border-box;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; border-bottom:1px dashed #f59e0b; padding-bottom:6px;">
-                <span style="font-weight:bold; color:#92400e; font-size:0.82rem;">📋 جرد يومي (<span id="dr_date_label"></span>)</span>
-                <div style="display:flex; align-items:center; gap:5px; margin-right:auto;">
-                    <button type="button" onclick="deleteDailyInventory()" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:5px; padding:3px 7px; font-size:0.7rem; font-weight:bold; cursor:pointer;">🗑️ مسح</button>
-                    <button type="button" onclick="changeDailyInvPin()" style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:5px; padding:3px 7px; font-size:0.7rem; font-weight:bold; cursor:pointer;">🔑 الرقم السري</button>
-                    <button type="button" onclick="closeDailyInventoryBox()" style="background:#fff; border:1px solid #fcd34d; color:#92400e; border-radius:5px; padding:2px 7px; font-weight:bold; font-size:0.8rem; cursor:pointer;">✖</button>
-                </div>
-            </div>
-
-  <div style="background:#fff; border:1px solid #86efac; border-radius:6px; padding:6px; margin-bottom:6px;">
-<div id="dr_needed_hint" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:5px; padding:4px 6px; font-size:0.74rem; font-weight:bold; text-align:center; margin-bottom:5px;">🥖 المطلوب عجنه لتغطية الخبز: جاري الحساب...</div>
+ <div id="doughReportBox" style="display:none; margin-top:8px; background:#fdf8f3; border:1px solid #d6b89c; border-radius:10px; padding:8px; box-sizing:border-box; box-shadow:0 2px 6px rgba(109,59,22,0.06);">
     
-                <div style="font-size:0.75rem; color:#15803d; font-weight:bold; text-align:center; margin-bottom:4px;">🔥 إنتاج المعجن اليوم (طوايل × أرغفة)</div>
-    <div style="display:flex; align-items:center; gap:4px; margin-bottom:6px;">
-    <input type="number" id="dr_trays" oninput="saveDoughReport()" placeholder="الطوايل" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
-    <span style="font-weight:bold; color:#15803d; font-size:0.9rem;">×</span>
-    <input type="number" id="dr_per_tray" oninput="saveDoughReport()" placeholder="أرغفة الطاولة" style="flex:1; width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:5px 2px; font-weight:bold; font-size:0.85rem; box-sizing:border-box;">
-    <span style="font-weight:bold; color:#15803d; font-size:0.9rem;">=</span>
-    <div id="dr_produced_total" style="flex:1.1; background:#dcfce7; color:#15803d; border-radius:5px; padding:5px 4px; text-align:center; font-weight:bold; font-size:0.85rem; white-space:nowrap;">0 رغيف</div>
-</div>
-</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
-                <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:5px; text-align:center;">
-                    <div style="font-size:0.72rem; color:#334155; font-weight:bold;">🥖 المسلّم للعملاء اليوم</div>
-                    <div id="dr_delivered" style="font-weight:bold; font-size:0.92rem; color:#0284c7; margin-top:5px;">0</div>
-                </div>
-                <div style="background:#fff; border:1px solid #bbf7d0; border-radius:6px; padding:5px; text-align:center;">
-                    <div style="font-size:0.72rem; color:#15803d; font-weight:bold;">💵 مبيعات كاش (رغيف)</div>
-                    <input type="number" id="dr_cash_sold" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #86efac; border-radius:5px; padding:4px; font-weight:bold; font-size:0.85rem; margin-top:3px; box-sizing:border-box;">
-                </div>
-                <div style="background:#fff; border:1px solid #fecaca; border-radius:6px; padding:5px; text-align:center;">
-                    <div style="font-size:0.72rem; color:#dc2626; font-weight:bold;">🗑️ تالف / هالك (رغيف)</div>
-                    <input type="number" id="dr_damaged" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fca5a5; border-radius:5px; padding:4px; font-weight:bold; font-size:0.85rem; margin-top:3px; box-sizing:border-box;">
-                </div>
-                <div style="background:#fff; border:1px solid #fde68a; border-radius:6px; padding:5px; text-align:center;">
-                    <div style="font-size:0.72rem; color:#b45309; font-weight:bold;">📦 متبقي فعلي (رغيف)</div>
-                    <input type="number" id="dr_actual_left" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fcd34d; border-radius:5px; padding:4px; font-weight:bold; font-size:0.85rem; margin-top:3px; box-sizing:border-box;">
-                </div>
-            </div>
-
-            <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:6px; margin-bottom:6px;">
-                <div style="font-size:0.75rem; color:#166534; font-weight:bold; text-align:center; margin-bottom:4px;">🏦 حساب الدرج النقدي اليومي</div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:5px;">
-                    <div style="background:#fff; border:1px solid #bbf7d0; border-radius:5px; padding:4px; text-align:center;">
-                        <div style="font-size:0.68rem; color:#475569; font-weight:bold;">سعر الرغيف الكاش (ج.م)</div>
-                        <input type="number" id="dr_bread_price" oninput="saveDoughReport()" placeholder="0.20" style="width:100%; text-align:center; border:1px solid #cbd5e1; border-radius:4px; padding:3px; font-weight:bold; font-size:0.82rem; margin-top:2px; box-sizing:border-box;">
-                    </div>
-                    <div style="background:#fff; border:1px solid #fecaca; border-radius:5px; padding:4px; text-align:center;">
-                        <div style="font-size:0.68rem; color:#dc2626; font-weight:bold;">مصروفات اليوم (ج.م)</div>
-                        <input type="number" id="dr_expenses" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fca5a5; border-radius:4px; padding:3px; font-weight:bold; font-size:0.82rem; margin-top:2px; box-sizing:border-box;">
-                    </div>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; border-radius:5px; padding:5px 8px;">
-                    <span style="font-weight:bold; color:#14532d; font-size:0.78rem;">💰 صافي الدرج المفترض:</span>
-                    <span id="dr_drawer_net" style="font-weight:bold; font-size:0.9rem; color:#15803d;">0 ج.م</span>
-                </div>
-            </div>
-
-            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px; margin-bottom:6px;">
-                <input type="text" id="dr_note" oninput="saveDoughReport()" placeholder="ملاحظات الجرد اليومي والمصروفات..." style="width:100%; border:none; font-size:0.78rem; outline:none; box-sizing:border-box;">
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; background:#fef3c7; border:1px solid #f59e0b; border-radius:6px; padding:6px 10px; margin-bottom:8px;">
-                <span style="font-weight:bold; color:#78350f; font-size:0.8rem;">نتيجة مطابقة الخبز:</span>
-                <span id="dr_net_balance" style="font-weight:bold; font-size:0.9rem; color:#15803d;">0 رغيف</span>
-            </div>
-            <button type="button" class="btn-wa" style="width:100%; padding:7px; font-size:0.8rem; border-radius:6px; margin:0;" onclick="sendDailyDoughWA()">📲 إرسال الجرد اليومي (واتساب)</button>
-            <div id="dr_cash_log_box" style="margin-top: 10px;"></div>
-
+    <!-- شريط العنوان والأزرار -->
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:6px; border-bottom:1px dashed #d6b89c; padding-bottom:5px;">
+        <span style="font-weight:bold; color:#6D3B16; font-size:0.75rem; white-space:nowrap;">📋 جرد (<span id="dr_date_label"></span>)</span>
+        <div style="display:flex; align-items:center; gap:4px;">
+            <button type="button" onclick="deleteDailyInventory()" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:5px; padding:2px 6px; font-size:0.65rem; font-weight:bold; cursor:pointer;">🗑️ مسح</button>
+            <button type="button" onclick="changeDailyInvPin()" style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; border-radius:5px; padding:2px 6px; font-size:0.65rem; font-weight:bold; cursor:pointer;">🔑 الرمز</button>
+            <button type="button" onclick="closeDailyInventoryBox()" style="background:#fff; border:1px solid #d6b89c; color:#6D3B16; border-radius:5px; padding:1px 7px; font-weight:bold; font-size:0.75rem; cursor:pointer;">✖</button>
         </div>
+    </div>
+
+    <!-- بطاقة 1: إنتاج المعجن وحركة الخبز -->
+    <div style="background:#ffffff; border:1px solid #e2d2c3; border-radius:8px; padding:7px; margin-bottom:7px;">
+        <div id="dr_needed_hint" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:5px; padding:4px 6px; font-size:0.68rem; font-weight:bold; text-align:center; margin-bottom:6px;">🥖 المطلوب عجنه لتغطية الخبز: جاري الحساب...</div>
+        
+        <div style="font-size:0.7rem; color:#6D3B16; font-weight:bold; margin-bottom:4px;">🔥 إنتاج المعجن اليوم (طوايل × أرغفة)</div>
+        
+        <div style="display:flex; align-items:center; gap:4px; margin-bottom:7px;">
+            <input type="number" id="dr_trays" oninput="saveDoughReport()" placeholder="الطوايل" style="flex:1; width:100%; text-align:center; border:1px solid #cbd5e1; border-radius:6px; padding:4px 2px; font-weight:bold; font-size:0.75rem; box-sizing:border-box;">
+            <span style="font-weight:bold; color:#6D3B16; font-size:0.85rem;">×</span>
+            <input type="number" id="dr_per_tray" oninput="saveDoughReport()" placeholder="أرغفة" style="flex:1; width:100%; text-align:center; border:1px solid #cbd5e1; border-radius:6px; padding:4px 2px; font-weight:bold; font-size:0.75rem; box-sizing:border-box;">
+            <span style="font-weight:bold; color:#6D3B16; font-size:0.85rem;">=</span>
+            <div id="dr_produced_total" style="flex:1.15; background:#dcfce7; border:1px solid #86efac; color:#15803d; border-radius:6px; padding:4px 3px; text-align:center; font-weight:bold; font-size:0.75rem; white-space:nowrap;">0 رغيف</div>
+        </div>
+
+        <!-- شبكة حركة الخبز (2×2) -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:6px;">
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:5px; text-align:center;">
+                <div style="font-size:0.65rem; color:#475569; font-weight:bold; white-space:nowrap;">🥖 المسلّم للعملاء</div>
+                <div id="dr_delivered" style="font-weight:bold; font-size:0.85rem; color:#0284c7; margin-top:3px;">0</div>
+            </div>
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:5px; text-align:center;">
+                <div style="font-size:0.65rem; color:#15803d; font-weight:bold; white-space:nowrap;">💵 مبيعات كاش</div>
+                <input type="number" id="dr_cash_sold" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #86efac; background:#fff; border-radius:5px; padding:3px; font-weight:bold; font-size:0.8rem; margin-top:2px; box-sizing:border-box;">
+            </div>
+            <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:5px; text-align:center;">
+                <div style="font-size:0.65rem; color:#dc2626; font-weight:bold; white-space:nowrap;">🗑️ تالف / هالك</div>
+                <input type="number" id="dr_damaged" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fca5a5; background:#fff; border-radius:5px; padding:3px; font-weight:bold; font-size:0.8rem; margin-top:2px; box-sizing:border-box;">
+            </div>
+            <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:5px; text-align:center;">
+                <div style="font-size:0.65rem; color:#b45309; font-weight:bold; white-space:nowrap;">📦 متبقي فعلي</div>
+                <input type="number" id="dr_actual_left" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fcd34d; background:#fff; border-radius:5px; padding:3px; font-weight:bold; font-size:0.8rem; margin-top:2px; box-sizing:border-box;">
+            </div>
+        </div>
+
+        <!-- شريط نتيجة مطابقة الخبز -->
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#fef3c7; border:1px solid #f59e0b; border-radius:6px; padding:5px 8px;">
+            <span style="font-weight:bold; color:#78350f; font-size:0.72rem; white-space:nowrap;">⚖️ مطابقة الخبز:</span>
+            <span id="dr_net_balance" style="font-weight:bold; font-size:0.78rem; color:#15803d; white-space:nowrap;">0 رغيف</span>
+        </div>
+    </div>
+
+    <!-- بطاقة 2: حساب الدرج النقدي والملاحظات -->
+    <div style="background:#ffffff; border:1px solid #e2d2c3; border-radius:8px; padding:7px; margin-bottom:7px;">
+        <div style="font-size:0.7rem; color:#166534; font-weight:bold; margin-bottom:4px;">🏦 حساب الدرج النقدي اليومي</div>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:6px;">
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:5px; text-align:center;">
+                <div style="font-size:0.65rem; color:#475569; font-weight:bold; white-space:nowrap;">سعر الرغيف الكاش</div>
+                <input type="number" id="dr_bread_price" oninput="saveDoughReport()" placeholder="1.25" style="width:100%; text-align:center; border:1px solid #94a3b8; background:#fff; border-radius:5px; padding:3px; font-weight:bold; font-size:0.8rem; margin-top:2px; box-sizing:border-box;">
+            </div>
+            <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:5px; text-align:center;">
+                <div style="font-size:0.65rem; color:#dc2626; font-weight:bold; white-space:nowrap;">مصروفات اليوم (ج.م)</div>
+                <input type="number" id="dr_expenses" oninput="saveDoughReport()" placeholder="0" style="width:100%; text-align:center; border:1px solid #fca5a5; background:#fff; border-radius:5px; padding:3px; font-weight:bold; font-size:0.8rem; margin-top:2px; box-sizing:border-box;">
+            </div>
+        </div>
+
+        <!-- شريط صافي الدرج -->
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; border:1px solid #22c55e; border-radius:6px; padding:5px 8px; margin-bottom:6px;">
+            <span style="font-weight:bold; color:#14532d; font-size:0.72rem; white-space:nowrap;">💰 صافي الدرج المفترض:</span>
+            <span id="dr_drawer_net" style="font-weight:bold; font-size:0.82rem; color:#15803d; white-space:nowrap;">0 ج.م</span>
+        </div>
+
+        <!-- حقل الملاحظات -->
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:5px 7px;">
+            <input type="text" id="dr_note" oninput="saveDoughReport()" placeholder="📝 ملاحظات الجرد اليومي والمصروفات..." style="width:100%; border:none; background:transparent; font-size:0.72rem; outline:none; box-sizing:border-box;">
+        </div>
+    </div>
+
+    <!-- زر الإرسال وسجل الكاش -->
+    <button type="button" class="btn-wa" style="width:100%; padding:7px; font-size:0.78rem; font-weight:bold; border-radius:7px; margin:0;" onclick="sendDailyDoughWA()">📲 إرسال الجرد اليومي (واتساب)</button>
+    <div id="dr_cash_log_box" style="margin-top: 6px;"></div>
+
+</div>
+   
     <style>#daySummaryBox { display: none !important; }</style>
 <div class="summary-bar" id="daySummaryBox" style="padding:8px 10px; font-size:0.8rem; display:none !important; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
   <span style="font-weight:bold;">📦 جرد اليوم (<span id="dayNameBadge"></span>):</span>
@@ -540,15 +556,15 @@ details.accordion {
     </div>
 </div>
 </div>
-<div id="accordionShortcutsCard" style="background:#fff; border-radius:10px; margin:0 0 6px 0; box-shadow:0 1px 3px rgba(0,0,0,0.05); border:1px solid #e2e8f0; overflow:hidden;">
-  <div onclick="var b=document.getElementById('accShortcutsBody'); var a=document.getElementById('accShortcutsArrow'); if(b.style.display==='none'){b.style.display='flex';a.style.transform='rotate(180deg)';}else{b.style.display='none';a.style.transform='rotate(0deg)';}" style="padding:7px 10px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; background:#fff; user-select:none;">
-    <span style="font-weight:bold; color:#0f172a; font-size:0.78rem; white-space:nowrap;">⚡ اختصارات سريعة (صرف / سداد / شهري)</span>
-    <span id="accShortcutsArrow" style="color:#64748b; font-size:0.75rem; transition:transform 0.2s;">▼</span>
+<div id="accordionShortcutsCard" style="background:#fff; border-radius:10px; margin:0 0 6px 0; box-shadow:0 1px 3px rgba(0,0,0,0.05); border:1px solid #e6d5c3; overflow:hidden;">
+  <div onclick="var b=document.getElementById('accShortcutsBody'); var a=document.getElementById('accShortcutsArrow'); if(b.style.display==='none'){b.style.display='flex';a.style.transform='rotate(180deg)';}else{b.style.display='none';a.style.transform='rotate(0deg)';}" style="padding:6px 10px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; background:#fdf8f3; user-select:none;">
+    <span style="font-weight:bold; color:#78350f; font-size:0.74rem; white-space:nowrap;">⚡ اختصارات سريعة (صرف / سداد / شهري)</span>
+    <span id="accShortcutsArrow" style="color:#78350f; font-size:0.7rem; transition:transform 0.2s;">▼</span>
   </div>
-  <div id="accShortcutsBody" style="display:none; padding:8px; background:#f8fafc; border-top:1px solid #e2e8f0; gap:6px; flex-wrap:wrap; justify-content:space-between;">
-    <button type="button" onclick="document.getElementById('bulkDispenseFloatBtn')?.click()" style="flex:1; background:#b45309; color:#fff; border:none; border-radius:6px; padding:7px; font-weight:bold; font-size:0.78rem; cursor:pointer;">🍞 صرف جماعي</button>
-    <button type="button" onclick="document.getElementById('bulkPayFloatBtn')?.click()" style="flex:1; background:#0f766e; color:#fff; border:none; border-radius:6px; padding:7px; font-weight:bold; font-size:0.78rem; cursor:pointer;">☑️ سداد جماعي</button>
-    <button type="button" onclick="document.getElementById('monthlyStmtFloatBtn')?.click()" style="flex:1; background:#1e3a8a; color:#fff; border:none; border-radius:6px; padding:7px; font-weight:bold; font-size:0.78rem; cursor:pointer;">📅 كشف الشهري</button>
+  <div id="accShortcutsBody" style="display:none; padding:6px; background:#fffbeb; border-top:1px solid #fde68a; gap:5px; justify-content:space-between; align-items:center;">
+    <button type="button" onclick="document.getElementById('bulkDispenseFloatBtn')?.click()" style="flex:1; background:linear-gradient(135deg, #78350f, #451a03); color:#fff; border:none; border-radius:6px; padding:6px 2px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap;">🍞 صرف جماعي</button>
+    <button type="button" onclick="document.getElementById('bulkPayFloatBtn')?.click()" style="flex:1; background:linear-gradient(135deg, #92400e, #78350f); color:#fff; border:none; border-radius:6px; padding:6px 2px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap;">☑️ سداد جماعي</button>
+    <button type="button" onclick="document.getElementById('monthlyStmtFloatBtn')?.click()" style="flex:1; background:linear-gradient(135deg, #b45309, #92400e); color:#fff; border:none; border-radius:6px; padding:6px 2px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap;">📅 كشف الشهري</button>
   </div>
 </div>
 
@@ -5981,8 +5997,9 @@ function loadDoughReport() {
     const trays = parseFloat(document.getElementById('dr_trays').value) || 0;
     const perTray = parseFloat(document.getElementById('dr_per_tray').value) || 0;
     if (perTray > 0) appData.defaultPerTray = perTray;
+const rawPrice = document.getElementById('dr_bread_price')?.value;
+const breadPrice = rawPrice !== '' ? (parseFloat(rawPrice) || 0) : (appData.defaultCashBreadPrice || 1.25);
 
-    const breadPrice = parseFloat(document.getElementById('dr_bread_price')?.value) || 0;
     if (breadPrice > 0) appData.defaultCashBreadPrice = breadPrice;
 
     const produced = Math.round(trays * perTray);
@@ -6692,83 +6709,92 @@ window.importBulkClients = function() {
             isPrepaid: totalBal <= 0
         };
     }
+function openBulkPayModal() {
+    const oldModal = document.getElementById('bulkPayModal');
+    if (oldModal) oldModal.remove();
 
-    function openBulkPayModal() {
-        const oldModal = document.getElementById('bulkPayModal');
-        if (oldModal) oldModal.remove();
+    const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+    const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+    const clients = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
+    const unitLabel = activeTab === 'flour' ? 'كجم' : 'رغيف';
 
-        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
-        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
-        const clients = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
-        const unitLabel = activeTab === 'flour' ? 'كجم' : 'رغيف';
+    const modal = document.createElement('div');
+    modal.id = 'bulkPayModal';
+    modal.style.cssText = 'position:fixed; inset:0; width:100vw; height:100vh; z-index:99999; background:#f1f5f9; padding:0; margin:0; display:flex; flex-direction:column;';
 
-        const modal = document.createElement('div');
-        modal.id = 'bulkPayModal';
-        modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; display:flex; align-items:center; justify-content:center; padding:10px;';
+    let rowsHtml = '';
+    if (clients.length === 0) {
+        rowsHtml = '<div style="text-align:center; padding:30px; color:#64748b; font-size:0.85rem;">لا يوجد عملاء في هذا القسم</div>';
+    } else {
+        rowsHtml = clients.map(function(c, idx) {
+            const rec = getRecord(activeTab, c.id, ym);
+            const info = getClientTodayInfo(c, rec, ym, dateVal);
+            const hasServedToday = info.todayQty > 0 ? '1' : '0';
+            const hasDebt = info.totalBal > 0 ? '1' : '0';
+            const isDaily = (typeof appData !== 'undefined' && appData.payModes && c && (appData.payModes[c.id] === 'monthly' || appData.payModes[String(c.name || '').trim()] === 'monthly')) ? '0' : '1';
 
-        let rowsHtml = '';
-        if (clients.length === 0) {
-            rowsHtml = '<div style="text-align:center; padding:30px; color:#64748b;">لا يوجد عملاء في هذا القسم</div>';
-        } else {
-            rowsHtml = clients.map(function(c, idx) {
-                const rec = getRecord(activeTab, c.id, ym);
-                const info = getClientTodayInfo(c, rec, ym, dateVal);
-                const hasServedToday = info.todayQty > 0 ? '1' : '0';
-                const hasDebt = info.totalBal > 0 ? '1' : '0';
+            const badgeHtml = info.todayQty > 0
+                ? '<span style="background:#dbeafe; color:#1e40af; padding:1px 5px; border-radius:4px; font-size:0.64rem; font-weight:bold; white-space:nowrap;">صرف: ' + info.todayQty + ' ' + unitLabel + ' (' + info.todayCost.toFixed(2) + ' ج)</span>'
+                : '<span style="background:#f1f5f9; color:#64748b; padding:1px 5px; border-radius:4px; font-size:0.64rem; white-space:nowrap;">لم يصرف اليوم</span>';
 
-                const badgeHtml = info.todayQty > 0
-                    ? '<span style="background:#dbeafe; color:#1e40af; padding:2px 7px; border-radius:8px; font-size:0.75rem; font-weight:bold;">صرف اليوم: ' + info.todayQty + ' ' + unitLabel + ' (' + info.todayCost.toFixed(2) + ' ج)</span>'
-                    : '<span style="background:#f1f5f9; color:#64748b; padding:2px 7px; border-radius:8px; font-size:0.75rem;">لم يصرف اليوم</span>';
+            let balHtml = '';
+            if (info.totalBal < 0) {
+                balHtml = '<span style="background:#dcfce7; color:#15803d; padding:1px 5px; border-radius:4px; font-size:0.64rem; font-weight:bold; white-space:nowrap;">✅ مقدم (' + Math.abs(info.totalBal).toFixed(2) + ' ج)</span>';
+            } else if (info.totalBal === 0) {
+                balHtml = '<span style="background:#f1f5f9; color:#475569; padding:1px 5px; border-radius:4px; font-size:0.64rem; white-space:nowrap;">خالص (0 ج)</span>';
+            } else {
+                balHtml = '<span style="background:#fef3c7; color:#b45309; padding:1px 5px; border-radius:4px; font-size:0.64rem; font-weight:bold; white-space:nowrap;">عليه: ' + info.totalBal.toFixed(2) + ' ج</span>';
+            }
 
-                let balHtml = '';
-                if (info.totalBal < 0) {
-                    balHtml = '<span style="background:#dcfce7; color:#15803d; padding:2px 7px; border-radius:8px; font-size:0.75rem; font-weight:bold;">✅ دافع مقدم (' + Math.abs(info.totalBal).toFixed(2) + ' ج)</span>';
-                } else if (info.totalBal === 0) {
-                    balHtml = '<span style="background:#f1f5f9; color:#475569; padding:2px 7px; border-radius:8px; font-size:0.75rem;">خالص (0.00 ج)</span>';
-                } else {
-                    balHtml = '<span style="background:#fef3c7; color:#b45309; padding:2px 7px; border-radius:8px; font-size:0.75rem; font-weight:bold;">عليه: ' + info.totalBal.toFixed(2) + ' ج</span>';
-                }
-              return '<div class="bulk-row-item" data-served="' + hasServedToday + '" data-debt="' + hasDebt + '" data-daily="' + ((typeof appData !== 'undefined' && appData.payModes && typeof c !== 'undefined' && c && (appData.payModes[c.id] === 'monthly' || appData.payModes[String(c.name || '').trim()] === 'monthly')) ? '0' : '1') + '" style="display:flex; align-items:center; justify-content:space-between; padding:10px 8px; border-bottom:1px solid #e2e8f0; gap:8px; background:' + (info.isPrepaid ? '#f8fafc' : '#fff') + ';">' +
-                    '<label style="display:flex; align-items:flex-start; gap:8px; flex:1; cursor:pointer;">' +
-                        '<input type="checkbox" class="bulk-pay-chk" data-cid="' + c.id + '" data-prepaid="' + (info.isPrepaid ? '1' : '0') + '" style="width:20px; height:20px; margin-top:2px; accent-color:#0f766e;" onchange="window._updateBulkPaySummary()">' +
-                        '<div style="display:flex; flex-direction:column; gap:4px;">' +
-                            '<span style="font-weight:bold; color:#0f172a; font-size:0.9rem;">' + (idx + 1) + '. ' + c.name + '</span>' +
-                            '<div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">' + badgeHtml + balHtml + '</div>' +
-                        '</div>' +
-                    '</label>' +
-                    '<div style="display:flex; align-items:center; gap:4px;">' +
-                        '<input type="number" step="0.5" min="0" class="bulk-pay-amt" data-cid="' + c.id + '" value="' + info.suggestedAmt + '" oninput="window._onBulkAmtEdit(this)" style="width:72px; padding:6px; border:1px solid ' + (info.isPrepaid ? '#cbd5e1' : '#0f766e') + '; border-radius:8px; text-align:center; font-weight:bold; font-size:0.9rem; color:' + (info.isPrepaid ? '#94a3b8' : '#0f766e') + ';">' +
-                        '<span style="font-size:0.78rem; color:#475569;">ج.م</span>' +
+            return '<div class="bulk-row-item" data-served="' + hasServedToday + '" data-debt="' + hasDebt + '" data-daily="' + isDaily + '" style="display:flex; align-items:center; justify-content:space-between; padding:6px 8px; margin-bottom:5px; border:1px solid ' + (info.isPrepaid ? '#e2e8f0' : '#cbd5e1') + '; border-radius:8px; gap:6px; background:' + (info.isPrepaid ? '#f8fafc' : '#fff') + '; box-shadow:0 1px 2px rgba(0,0,0,0.03);">' +
+                '<label style="display:flex; align-items:center; gap:7px; flex:1; min-width:0; cursor:pointer;">' +
+                    '<input type="checkbox" class="bulk-pay-chk" data-cid="' + c.id + '" data-prepaid="' + (info.isPrepaid ? '1' : '0') + '" style="width:17px; height:17px; flex-shrink:0; accent-color:#0f766e;" onchange="window._updateBulkPaySummary()">' +
+                    '<div style="display:flex; flex-direction:column; gap:3px; min-width:0;">' +
+                        '<span style="font-weight:bold; color:#0f172a; font-size:0.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (idx + 1) + '. ' + c.name + '</span>' +
+                        '<div style="display:flex; flex-wrap:wrap; gap:3px; align-items:center;">' + badgeHtml + balHtml + '</div>' +
                     '</div>' +
-                '</div>';
-            }).join('');
-        }
-        modal.innerHTML =
-            '<div style="background:#fff; width:100%; max-width:500px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:88vh; box-shadow:0 10px 25px rgba(0,0,0,0.35);">' +
-                '<div style="background:#0f766e; color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">' +
-                    '<h3 style="margin:0; font-size:0.98rem;">☑️ سداد اليوم (' + dateVal + ')</h3>' +
-                    '<button type="button" onclick="document.getElementById(\'bulkPayModal\').remove()" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer;">✕</button>' +
-                '</div>' +
-                '<div style="padding:8px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:8px;">' +
-                    '<input type="text" id="bulkPaySearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkPayList()" style="width:100%; box-sizing:border-box; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">' +
-                              '<div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px;">' +
-                        '<button type="button" id="btnFilterServedOnly" onclick="window._toggleServedOnlyFilter()" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">🍞 صرف اليوم فقط</button>' +
-                        '<button type="button" id="btnFilterDebtOnly" onclick="window._toggleDebtOnlyFilter()" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">💰 غير المسددين فقط</button>' +
-                        '<button type="button" id="btnFilterDailyOnly" onclick="window._toggleDailyOnlyFilter()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">📅 يومي فقط</button>' +
-                        '<button type="button" onclick="window._toggleAllBulkPay()" style="background:#e2e8f0; color:#334155; border:none; padding:8px 6px; border-radius:8px; font-weight:bold; font-size:0.78rem; white-space:nowrap; cursor:pointer;">☑️ تحديد المستحقين</button>' +
-                    '</div>' +
-
-                '</div>' +
-                '<div id="bulkPayListContainer" style="overflow-y:auto; flex:1; padding:4px 8px;">' + rowsHtml + '</div>' +
-                '<div style="padding:12px 14px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                    '<div id="bulkPaySummary" style="font-size:0.85rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الإجمالي: 0.00 ج.م</div>' +
-                              '<button type="button" onclick="window._executeBulkPay()" style="background:#16a34a; color:#fff; border:none; border-radius:10px; padding:10px 14px; font-weight:bold; font-size:0.86rem; white-space:nowrap; flex-shrink:0; cursor:pointer;">✅ تسديد المحدد</button>' +
-
+                '</label>' +
+                '<div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">' +
+                    '<input type="number" step="0.5" min="0" class="bulk-pay-amt" data-cid="' + c.id + '" value="' + info.suggestedAmt + '" oninput="window._onBulkAmtEdit(this)" style="width:58px; padding:4px 2px; border:1.5px solid ' + (info.isPrepaid ? '#cbd5e1' : '#0f766e') + '; border-radius:6px; text-align:center; font-weight:bold; font-size:0.78rem; color:' + (info.isPrepaid ? '#94a3b8' : '#0f766e') + '; background:#fff; box-sizing:border-box;">' +
+                    '<span style="font-size:0.68rem; color:#64748b; font-weight:bold;">ج</span>' +
                 '</div>' +
             '</div>';
-
-        document.body.appendChild(modal);
+        }).join('');
     }
+
+    modal.innerHTML =
+        '<div style="background:#f1f5f9; width:100%; height:100%; display:flex; flex-direction:column; overflow:hidden;">' +
+            // الهيدر العلوي المضغوط
+        '<div style="background:linear-gradient(135deg, #92400e, #78350f); color:#fff; padding:7px 10px; flex-shrink:0; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.15);">' +
+
+                '<button type="button" onclick="document.getElementById(\'bulkPayModal\').remove()" style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.35); color:#fff; border-radius:6px; padding:3px 8px; font-size:0.72rem; font-weight:bold; cursor:pointer; white-space:nowrap;">➔ رجوع</button>' +
+                '<h3 style="margin:0; font-size:0.84rem; white-space:nowrap;">☑️ سداد اليوم (' + dateVal + ')</h3>' +
+                '<span style="width:45px;"></span>' +
+            '</div>' +
+
+            // شريط البحث والفلاتر
+            '<div style="padding:6px 8px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; gap:5px; flex-shrink:0;">' +
+                '<input type="text" id="bulkPaySearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkPayList()" style="width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; outline:none;">' +
+                '<div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:4px;">' +
+                    '<button type="button" id="btnFilterServedOnly" onclick="window._toggleServedOnlyFilter()" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:5px 4px; border-radius:6px; font-weight:bold; font-size:0.7rem; white-space:nowrap; cursor:pointer;">🍞 صرف اليوم فقط</button>' +
+                    '<button type="button" id="btnFilterDebtOnly" onclick="window._toggleDebtOnlyFilter()" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:5px 4px; border-radius:6px; font-weight:bold; font-size:0.7rem; white-space:nowrap; cursor:pointer;">💰 غير المسددين فقط</button>' +
+                    '<button type="button" id="btnFilterDailyOnly" onclick="window._toggleDailyOnlyFilter()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:5px 4px; border-radius:6px; font-weight:bold; font-size:0.7rem; white-space:nowrap; cursor:pointer;">📅 يومي فقط</button>' +
+                    '<button type="button" onclick="window._toggleAllBulkPay()" style="background:#e2e8f0; color:#334155; border:1px solid #cbd5e1; padding:5px 4px; border-radius:6px; font-weight:bold; font-size:0.7rem; white-space:nowrap; cursor:pointer;">☑️ تحديد المستحقين</button>' +
+                '</div>' +
+            '</div>' +
+
+            // حاوية العملاء
+            '<div id="bulkPayListContainer" style="overflow-y:auto; flex:1; padding:6px 8px;">' + rowsHtml + '</div>' +
+
+            // الشريط السفلي للتنفيذ
+            '<div style="padding:7px 10px; background:#fff; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-shrink:0; box-shadow:0 -2px 6px rgba(0,0,0,0.06);">' +
+                '<div id="bulkPaySummary" style="font-size:0.76rem; font-weight:bold; color:#0f172a; white-space:nowrap;">المحدد: 0 | الإجمالي: 0.00 ج.م</div>' +
+                '<button type="button" onclick="window._executeBulkPay()" style="background:#16a34a; color:#fff; border:none; border-radius:7px; padding:7px 12px; font-weight:bold; font-size:0.76rem; white-space:nowrap; flex-shrink:0; cursor:pointer;">✅ تسديد المحدد</button>' +
+            '</div>' +
+        '</div>';
+
+    document.body.appendChild(modal);
+}
 
     window._servedOnlyActive = false;
     window._debtOnlyActive = false;
@@ -7004,35 +7030,41 @@ function openBulkDispenseModal() {
         }).join('');
     }
 
-    modal.innerHTML =
-        '<div style="background:#fff; width:100%; max-width:500px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:92vh; box-shadow:0 12px 30px rgba(0,0,0,0.4);">' +
-            // الهيدر العلوي في سطر واحد أنيق
-            '<div style="background:linear-gradient(135deg, #b45309, #92400e); color:#fff; padding:11px 14px; display:flex; justify-content:space-between; align-items:center;">' +
-                '<h3 style="margin:0; font-size:0.92rem; white-space:nowrap;">🍞 صرف جماعي (' + dateVal + ')</h3>' +
-                '<button type="button" onclick="document.getElementById(\'bulkDispenseModal\').remove()" style="background:rgba(255,255,255,0.18); border:none; color:#fff; width:28px; height:28px; border-radius:8px; font-size:1rem; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>' +
-            '</div>' +
+modal.style.cssText = 'position:fixed; inset:0; width:100vw; height:100vh; z-index:99999; background:#f1f5f9; padding:0; margin:0; display:flex; flex-direction:column;';
 
-            // منطقة البحث والفلاتر المدمجة
-            '<div style="padding:8px 10px; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; flex-direction:column; gap:7px;">' +
-                '<input type="text" id="bulkDispSearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkDispList()" style="width:100%; box-sizing:border-box; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem; background:#fff;">' +
-                
-                // صف الفلاتر الأربعة مقسم بالتساوي في سطر واحد
-                '<div style="display:grid; grid-template-columns:1.35fr 0.85fr 0.85fr 1.05fr; gap:4px; align-items:center;">' +
-                    '<button type="button" id="btnFilterUnservedOnly" onclick="window._toggleBulkFilter(\'unserved\')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">⏳ لم يصرف</button>' +
-                    '<button type="button" id="btnFilterMonthly" onclick="window._toggleBulkFilter(\'monthly\')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">📅 شهري</button>' +
-                    '<button type="button" id="btnFilterDaily" onclick="window._toggleBulkFilter(\'daily\')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">📆 يومي</button>' +
-                    '<button type="button" onclick="window._toggleAllBulkDisp()" style="background:#e2e8f0; color:#1e293b; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">☑️ الكل</button>' +
-                '</div>' +
-            '</div>' +
+modal.innerHTML =
+    '<div style="background:#f1f5f9; width:100%; height:100%; display:flex; flex-direction:column; overflow:hidden;">' +
+        // 1. الهيدر العلوي المضغوط (صفحة كاملة)
+        '<div style="background:linear-gradient(135deg, #78350f, #451a03); color:#fff; padding:7px 10px; flex-shrink:0; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.15);">' +
 
-            // قائمة العملاء
-            '<div id="bulkDispListContainer" style="overflow-y:auto; flex:1; padding:4px 8px;">' + rowsHtml + '</div>' +
-            // الفوتر السفلي
-            '<div style="padding:10px 12px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                '<div id="bulkDispSummary" style="font-size:0.82rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الكمية: 0 ' + unitLabel + '</div>' +
-                '<button type="button" onclick="window._executeBulkDispense()" style="background:#b45309; color:#fff; border:none; border-radius:9px; padding:9px 14px; font-weight:bold; font-size:0.84rem; cursor:pointer; white-space:nowrap;">✅ تنفيذ الصرف</button>' +
+            '<button type="button" onclick="document.getElementById(\'bulkDispenseModal\').remove()" style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.35); color:#fff; border-radius:6px; padding:3px 8px; font-size:0.72rem; font-weight:bold; cursor:pointer; white-space:nowrap;">➔ رجوع</button>' +
+            '<h3 style="margin:0; font-size:0.84rem; white-space:nowrap;">🍞 صرف جماعي (' + dateVal + ')</h3>' +
+            '<span style="width:45px;"></span>' +
+        '</div>' +
+
+        // 2. منطقة البحث والفلاتر المدمجة
+        '<div style="padding:6px 8px; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; flex-direction:column; gap:5px; flex-shrink:0;">' +
+            '<input type="text" id="bulkDispSearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkDispList()" style="width:100%; box-sizing:border-box; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; background:#fff; outline:none;">' +
+            
+            // صف الفلاتر الأربعة في سطر واحد رشيق
+            '<div style="display:grid; grid-template-columns:1.3fr 0.85fr 0.85fr 1fr; gap:4px; align-items:center;">' +
+                '<button type="button" id="btnFilterUnservedOnly" onclick="window._toggleBulkFilter(\'unserved\')" style="background:#fff; color:#475569; border:1px solid #cbd5e1; padding:5px 2px; border-radius:6px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap; text-align:center;">⏳ لم يصرف</button>' +
+                '<button type="button" id="btnFilterMonthly" onclick="window._toggleBulkFilter(\'monthly\')" style="background:#fff; color:#475569; border:1px solid #cbd5e1; padding:5px 2px; border-radius:6px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap; text-align:center;">📅 شهري</button>' +
+                '<button type="button" id="btnFilterDaily" onclick="window._toggleBulkFilter(\'daily\')" style="background:#fff; color:#475569; border:1px solid #cbd5e1; padding:5px 2px; border-radius:6px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap; text-align:center;">📆 يومي</button>' +
+                '<button type="button" onclick="window._toggleAllBulkDisp()" style="background:#e2e8f0; color:#1e293b; border:1px solid #cbd5e1; padding:5px 2px; border-radius:6px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap; text-align:center;">☑️ الكل</button>' +
             '</div>' +
-        '</div>';
+        '</div>' +
+
+        // 3. قائمة العملاء (تأخذ باقي مساحة الشاشة بالكامل)
+        '<div id="bulkDispListContainer" style="overflow-y:auto; flex:1; padding:6px 8px;">' + rowsHtml + '</div>' +
+
+        // 4. الشريط السفلي للتنفيذ
+        '<div style="padding:7px 10px; background:#fff; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-shrink:0; box-shadow:0 -2px 6px rgba(0,0,0,0.06);">' +
+            '<div id="bulkDispSummary" style="font-size:0.76rem; font-weight:bold; color:#0f172a; white-space:nowrap;">المحدد: 0 | الكمية: 0 ' + unitLabel + '</div>' +
+  '<button type="button" onclick="window._executeBulkDispense()" style="background:#78350f; color:#fff; border:none; border-radius:7px; padding:7px 12px; font-weight:bold; font-size:0.76rem; cursor:pointer; white-space:nowrap; flex-shrink:0;">✅ تنفيذ الصرف</button>' +
+
+        '</div>' +
+    '</div>';
 
     document.body.appendChild(modal);
   window._stepBulkDispQty = function(cid, delta) {
@@ -7288,70 +7320,85 @@ window._filterBulkDispList = function() {
                 const p = item.proj;
                 const isSettled = p.fullMonthRem <= 0;
                 const suggestedPay = Math.max(0, p.fullMonthRem);
+const statusTag = isSettled
+    ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:6px; font-size:0.65rem; font-weight:bold; white-space:nowrap;">✅ مسدد</span>'
+    : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:6px; font-size:0.65rem; font-weight:bold; white-space:nowrap;">مطلوب: ' + p.fullMonthRem.toFixed(2) + ' ج</span>';
 
-                const statusTag = isSettled
-                    ? '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:8px; font-size:0.75rem; font-weight:bold;">✅ مسدد لنهاية الشهر</span>'
-                    : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:8px; font-size:0.75rem; font-weight:bold;">مطلوب للشهر: ' + p.fullMonthRem.toFixed(2) + ' ج</span>';
+return '<div class="mstmt-card" data-unpaid="' + (isSettled ? '0' : '1') + '" style="background:' + (isSettled ? '#f8fafc' : '#fff') + '; border:1px solid ' + (isSettled ? '#e2e8f0' : '#cbd5e1') + '; border-radius:9px; padding:7px 8px; margin-bottom:6px; display:flex; flex-direction:column; gap:5px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">' +
+    
+    // الصف 1: اسم العميل + شارة المطلوب في سطر واحد
+    '<div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">' +
+        '<span style="font-weight:bold; color:#0f172a; font-size:0.8rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + item.idx + '. ' + c.name + ' <small style="color:#64748b; font-weight:normal;">(' + (c.members || 0) + ' أفراد)</small></span>' +
+        statusTag +
+    '</div>' +
 
-                return '<div class="mstmt-card" data-unpaid="' + (isSettled ? '0' : '1') + '" style="background:' + (isSettled ? '#f8fafc' : '#fff') + '; border:1px solid ' + (isSettled ? '#e2e8f0' : '#bfdbfe') + '; border-radius:12px; padding:10px; margin-bottom:8px; display:flex; flex-direction:column; gap:6px;">' +
-                    '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
-                        '<span style="font-weight:bold; color:#0f172a; font-size:0.95rem;">' + item.idx + '. ' + c.name + ' <small style="color:#64748b;">(' + (c.members || 0) + ' أفراد)</small></span>' +
-                        statusTag +
-                    '</div>' +
-                    '<div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#f1f5f9; padding:6px 8px; border-radius:8px; font-size:0.78rem; color:#334155;">' +
-                        '<div>🍞 المصروف: <b>' + p.dispensed + '</b> من <b>' + p.totalAvail + '</b></div>' +
-                        '<div>📅 متبقي للشهر: <b>' + p.remLoaves + '</b> رغيف (' + p.remDays + ' يوم)</div>' +
-                        '<div>💰 حساب حتى اليوم: <b style="color:#0369a1;">' + p.tillToday.toFixed(2) + ' ج</b></div>' +
-                        '<div>🧾 المدفوع سابقاً: <b style="color:#15803d;">' + p.paidThisMonth.toFixed(2) + ' ج</b></div>' +
-                    '</div>' +
-                    '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fffbeb; border:1px solid #fde68a; padding:5px 8px; border-radius:8px;">' +
-                        '<span style="font-size:0.78rem; font-weight:bold; color:#92400e;">🛵 إضافي (توصيل):</span>' +
-                        '<div style="display:flex; align-items:center; gap:4px;">' +
-                            '<input type="number" step="0.5" min="0" id="mstmt_extra_' + c.id + '" placeholder="0" oninput="window._onMstmtExtraChange(\'' + c.id + '\')" style="width:68px; padding:4px; border:1px solid #f59e0b; border-radius:6px; text-align:center; font-weight:bold; font-size:0.88rem; color:#92400e; background:#fff;">' +
-                            '<button type="button" onclick="window._addExtraFeeOnly(\'' + c.id + '\')" title="إضافة على الحساب بدون تحصيل الآن" style="background:#f59e0b; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.8rem; cursor:pointer;">+ قيد</button>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:2px;">' +
-                        '<div style="display:flex; align-items:center; gap:4px;">' +
-                            '<span style="font-size:0.75rem; color:#475569; font-weight:bold;">الإجمالي:</span>' +
-                            '<input type="number" step="0.5" min="0" id="mstmt_amt_' + c.id + '" data-base="' + suggestedPay.toFixed(2) + '" value="' + suggestedPay.toFixed(2) + '" style="width:80px; padding:6px; border:1.5px solid #1e3a8a; border-radius:8px; text-align:center; font-weight:bold; font-size:0.9rem; color:#1e3a8a;">' +
-                            '<span style="font-size:0.78rem; color:#475569;">ج.م</span>' +
-                        '</div>' +
-                        '<div style="display:flex; gap:5px;">' +
-                            '<button type="button" onclick="window._sendMonthlyWhatsapp(\'' + c.id + '\')" style="background:#16a34a; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.8rem; font-weight:bold; cursor:pointer;">📱 واتساب</button>' +
-                            '<button type="button" onclick="window._payFullMonthlyClient(\'' + c.id + '\')" style="background:#1e3a8a; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:0.8rem; font-weight:bold; cursor:pointer;">✅ تحصيل</button>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>';
-            }).join('');
+    // الصف 2: ملخص الحصة والحساب في شبكة مدمجة بدون التفاف
+    '<div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 6px; background:#f8fafc; border:1px solid #e2e8f0; padding:4px 6px; border-radius:6px; font-size:0.67rem; color:#334155;">' +
+        '<div style="white-space:nowrap;">🍞 صرف: <b>' + p.dispensed + '</b> / <b>' + p.totalAvail + '</b></div>' +
+        '<div style="white-space:nowrap;">📅 متبقي: <b>' + p.remLoaves + '</b> (' + p.remDays + ' ي)</div>' +
+        '<div style="white-space:nowrap;">💰 لليوم: <b style="color:#0369a1;">' + p.tillToday.toFixed(2) + ' ج</b></div>' +
+        '<div style="white-space:nowrap;">🧾 مدفوع: <b style="color:#15803d;">' + p.paidThisMonth.toFixed(2) + ' ج</b></div>' +
+    '</div>' +
+
+    // الصف 3: شريط الإضافي والتحصيل والواتساب في سطر واحد متكامل
+    '<div style="display:flex; align-items:center; justify-content:space-between; gap:3px; background:#fffbeb; border:1px solid #fde68a; padding:3px 5px; border-radius:6px;">' +
+        // جزء التوصيل الإضافي
+        '<div style="display:flex; align-items:center; gap:2px;">' +
+            '<span style="font-size:0.65rem; font-weight:bold; color:#92400e;">🛵</span>' +
+            '<input type="number" step="0.5" min="0" id="mstmt_extra_' + c.id + '" placeholder="إضافي" oninput="window._onMstmtExtraChange(\'' + c.id + '\')" style="width:44px; padding:3px 2px; border:1px solid #f59e0b; border-radius:4px; text-align:center; font-weight:bold; font-size:0.7rem; color:#92400e; background:#fff; box-sizing:border-box;">' +
+            '<button type="button" onclick="window._addExtraFeeOnly(\'' + c.id + '\')" title="قيد على الحساب" style="background:#f59e0b; color:#fff; border:none; border-radius:4px; padding:3px 5px; font-weight:bold; font-size:0.65rem; cursor:pointer; white-space:nowrap;">+قيد</button>' +
+        '</div>' +
+        // جزء الإجمالي والأزرار
+        '<div style="display:flex; align-items:center; gap:3px;">' +
+            '<input type="number" step="0.5" min="0" id="mstmt_amt_' + c.id + '" data-base="' + suggestedPay.toFixed(2) + '" value="' + suggestedPay.toFixed(2) + '" style="width:56px; padding:3px 2px; border:1.5px solid #1e3a8a; border-radius:4px; text-align:center; font-weight:bold; font-size:0.74rem; color:#1e3a8a; background:#fff; box-sizing:border-box;">' +
+            '<button type="button" onclick="window._sendMonthlyWhatsapp(\'' + c.id + '\')" title="واتساب" style="background:#16a34a; color:#fff; border:none; border-radius:4px; padding:4px 6px; font-size:0.68rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📱</button>' +
+  '<button type="button" onclick="window._payFullMonthlyClient(\'' + c.id + '\')" style="background:#78350f; color:#fff; border:none; border-radius:4px; padding:4px 7px; font-size:0.68rem; font-weight:bold; cursor:pointer; white-space:nowrap;">✅ تحصيل</button>' +
+
+        '</div>' +
+    '</div>' +
+'</div>';
+}).join('');
+
         }
 const unpaidActive = !!window._mstmtUnpaidOnly;
-modal.innerHTML =
-            '<div style="background:#fff; width:100%; max-width:520px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:92vh; box-shadow:0 12px 30px rgba(0,0,0,0.4);">' +
-                '<div style="background:#1e3a8a; color:#fff; padding:10px 14px;">' +
-                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-                        '<h3 style="margin:0; font-size:0.95rem;">📅 كشف حساب الشهريين (' + ym + ')</h3>' +
-                        '<button type="button" onclick="var m=document.getElementById(\'monthlyStmtModal\'); if(m) m.remove();" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer; padding:0 4px;">✕</button>' +
-                    '</div>' +
-                    '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">' +
-                        '<button type="button" onclick="window._shareMonthlyReportWhatsApp(false)" style="background:#16a34a; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">📲 الكل</button>' +
-                        '<button type="button" onclick="window._shareMonthlyReportWhatsApp(true)" style="background:#dc2626; color:#fff; border:none; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">غير المسدد</button>' +
-                        '<button type="button" onclick="window._printMonthlyReport()" style="background:#0f172a; color:#fff; border:1px solid #93c5fd; border-radius:7px; padding:6px 4px; font-size:0.76rem; font-weight:bold; cursor:pointer;">🖨️ طباعة</button>' +
-                    '</div>' +
-                '</div>' +
+modal.style.cssText = 'position:fixed; inset:0; width:100vw; height:100vh; z-index:99999; background:#f1f5f9; padding:0; margin:0; display:flex; flex-direction:column;';
 
-                '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 12px; background:#eff6ff; border-bottom:1px solid #bfdbfe; text-align:center;">' +
-                    '<div style="background:#fff; padding:5px; border-radius:8px; border:1px solid #dbeafe;"><div style="font-size:0.68rem; color:#64748b;">إجمالي الشهر (' + monthlyClients.length + ' عميل)</div><div style="font-weight:bold; color:#1e3a8a; font-size:0.88rem;">' + grandTotalMonth.toFixed(2) + ' ج</div></div>' +
-                    '<div style="background:#fff; padding:5px; border-radius:8px; border:1px solid #bbf7d0;"><div style="font-size:0.68rem; color:#64748b;">المدفوع والمحصل</div><div style="font-weight:bold; color:#15803d; font-size:0.88rem;">' + sumPaidTotal.toFixed(2) + ' ج</div></div>' +
-                    '<div style="background:#fff; padding:5px; border-radius:8px; border:1px solid #bae6fd;"><div style="font-size:0.68rem; color:#64748b;">المتبقي لليوم</div><div style="font-weight:bold; color:#0369a1; font-size:0.88rem;">' + sumTillToday.toFixed(2) + ' ج</div></div>' +
-                    '<div style="background:#fff; padding:5px; border-radius:8px; border:1px solid #fecaca;"><div style="font-size:0.68rem; color:#64748b;">صافي المتبقي لآخر الشهر</div><div style="font-weight:bold; color:#b91c1c; font-size:0.88rem;">' + sumFullMonth.toFixed(2) + ' ج</div></div>' +
-                '</div>' +
-                '<div style="padding:8px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; gap:6px;">' +
-                    '<input type="text" id="mstmtSearchInput" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterMonthlyStmtList()" style="flex:1; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem;">' +
-                    '<button type="button" id="btnMstmtUnpaidOnly" onclick="window._toggleMstmtUnpaidFilter()" style="background:' + (unpaidActive ? '#dc2626' : '#fee2e2') + '; color:' + (unpaidActive ? '#fff' : '#b91c1c') + '; border:1px solid ' + (unpaidActive ? '#b91c1c' : '#fecaca') + '; padding:6px 10px; border-radius:8px; font-weight:bold; font-size:0.78rem; cursor:pointer;">غير المسددين (' + unpaidCount + ')</button>' +
-                '</div>' +
-                '<div id="mstmtCardsContainer" style="overflow-y:auto; flex:1; padding:8px 10px;">' + listHtml + '</div>' +
-            '</div>';
+modal.innerHTML =
+        // 1. الهيدر العلوي المنظم (سطر للعنوان + سطر للأزرار بوضوح)
+          '<div style="background:linear-gradient(135deg, #b45309, #92400e); color:#fff; padding:7px 10px; flex-shrink:0; box-shadow:0 2px 6px rgba(0,0,0,0.15);">' +
+
+            // السطر الأول: زر رجوع صغير + العنوان في سطر واحد
+            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">' +
+                '<button type="button" onclick="var m=document.getElementById(\'monthlyStmtModal\'); if(m) m.remove();" style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.35); color:#fff; border-radius:6px; padding:3px 8px; font-size:0.72rem; font-weight:bold; cursor:pointer; white-space:nowrap;">➔ رجوع</button>' +
+                '<h3 style="margin:0; font-size:0.82rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📅 كشف الشهريين (' + ym + ')</h3>' +
+                '<span style="width:45px;"></span>' + // لموازنة العنوان في المنتصف
+            '</div>' +
+
+            // السطر الثاني: أزرار الإرسال والطباعة بأسماء واضحة في صف واحد
+            '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:6px;">' +
+                '<button type="button" onclick="window._shareMonthlyReportWhatsApp(false)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:5px 4px; font-size:0.7rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📲 واتساب الكل</button>' +
+                '<button type="button" onclick="window._shareMonthlyReportWhatsApp(true)" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 4px; font-size:0.7rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📲 غير المسدد</button>' +
+                '<button type="button" onclick="window._printMonthlyReport()" style="background:#0f172a; color:#fff; border:1px solid #93c5fd; border-radius:6px; padding:5px 4px; font-size:0.7rem; font-weight:bold; cursor:pointer; white-space:nowrap;">🖨️ طباعة الكشف</button>' +
+            '</div>' +
+
+            // 2. شريط الإحصائيات الـ 4 في صف واحد أفقي لتوفير المساحة
+            '<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; text-align:center;">' +
+                '<div style="background:rgba(255,255,255,0.95); padding:4px 2px; border-radius:6px;"><div style="font-size:0.58rem; color:#475569; white-space:nowrap;">الشهر (' + monthlyClients.length + ')</div><div style="font-weight:bold; color:#1e3a8a; font-size:0.72rem;">' + grandTotalMonth.toFixed(0) + ' ج</div></div>' +
+                '<div style="background:rgba(255,255,255,0.95); padding:4px 2px; border-radius:6px;"><div style="font-size:0.58rem; color:#475569; white-space:nowrap;">المحصل</div><div style="font-weight:bold; color:#15803d; font-size:0.72rem;">' + sumPaidTotal.toFixed(0) + ' ج</div></div>' +
+                '<div style="background:rgba(255,255,255,0.95); padding:4px 2px; border-radius:6px;"><div style="font-size:0.58rem; color:#475569; white-space:nowrap;">متبقي اليوم</div><div style="font-weight:bold; color:#0369a1; font-size:0.72rem;">' + sumTillToday.toFixed(0) + ' ج</div></div>' +
+                '<div style="background:rgba(255,255,255,0.95); padding:4px 2px; border-radius:6px;"><div style="font-size:0.58rem; color:#475569; white-space:nowrap;">باقي الشهر</div><div style="font-weight:bold; color:#b91c1c; font-size:0.72rem;">' + sumFullMonth.toFixed(0) + ' ج</div></div>' +
+            '</div>' +
+        '</div>' +
+
+        // 3. شريط البحث والفلترة المضغوط
+        '<div style="padding:6px 8px; background:#fff; border-bottom:1px solid #cbd5e1; display:flex; gap:5px; flex-shrink:0;">' +
+            '<input type="text" id="mstmtSearchInput" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterMonthlyStmtList()" style="flex:1; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem; outline:none;">' +
+            '<button type="button" id="btnMstmtUnpaidOnly" onclick="window._toggleMstmtUnpaidFilter()" style="background:' + (unpaidActive ? '#dc2626' : '#fee2e2') + '; color:' + (unpaidActive ? '#fff' : '#b91c1c') + '; border:1px solid ' + (unpaidActive ? '#b91c1c' : '#fecaca') + '; padding:4px 8px; border-radius:6px; font-weight:bold; font-size:0.7rem; cursor:pointer; white-space:nowrap;">غير المسددين (' + unpaidCount + ')</button>' +
+        '</div>' +
+
+        // 4. حاوية بطاقات العملاء (تأخذ باقي مساحة الشاشة بالكامل)
+        '<div id="mstmtCardsContainer" style="overflow-y:auto; flex:1; padding:6px 8px; padding-bottom:20px;">' + listHtml + '</div>' +
+    '</div>';
 
         document.body.appendChild(modal);
         if (unpaidActive && typeof window._filterMonthlyStmtList === 'function') {
