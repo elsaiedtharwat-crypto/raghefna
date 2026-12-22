@@ -959,6 +959,8 @@ function setFilter(f) {
         appData.prices.flour = parseFloat(document.getElementById('pFlour').value) || 0;
         appData.prices.breadQuota = parseFloat(document.getElementById('pBreadQuota').value) || 150;
         appData.prices.flourQuota = parseFloat(document.getElementById('pFlourQuota').value) || 10;
+      window._allowPricePush = true;
+
         saveAll();
     }
 
@@ -3160,13 +3162,15 @@ if (eodBtn) eodBtn.style.display = needsEndOfDayBackup(21) ? 'block' : 'none';
 function mergeData(local, remote) {
     if (!remote) return local;
     if (!local) return remote;
-    const out = JSON.parse(JSON.stringify(local));
+    // البدء بنسخة السحابة كأصل أساسي لحماية الإعدادات والأسعار والـ PIN
+    const out = JSON.parse(JSON.stringify(remote));
     const delSet = new Set(
         [].concat(local.deletedIds || [], remote.deletedIds || []).map(String)
     );
     out.deletedIds = Array.from(delSet);
 
-    const isLocalNewer = (local.updatedAt || 0) >= (remote.updatedAt || 0);
+    // تحديث وقت التعديل لأحدث وقت بين الجهازين
+    out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
 
     function getLogKey(item) {
         if (item.id !== undefined && item.id !== null && String(item.id) !== '') {
@@ -3243,9 +3247,13 @@ function mergeData(local, remote) {
         out.records[k] = mergedRec;
     });
 
-    if (!isLocalNewer && remote.prices) {
+    if (window._allowPricePush && local.prices) {
+        out.prices = local.prices;
+        window._allowPricePush = false;
+    } else if (remote.prices) {
         out.prices = remote.prices;
     }
+    if (remote.pin) out.pin = remote.pin;
 
     out.dailyCashLog = filterAndMergeLogs(local.dailyCashLog, remote.dailyCashLog);
 
@@ -3262,11 +3270,8 @@ function mergeData(local, remote) {
             );
         });
     });
+    const mergedDough = Object.assign({}, local.dailyDough || {}, remote.dailyDough || {});
 
-    const mergedDough = Object.assign({}, remote.dailyDough || {}, local.dailyDough || {});
-    if (!isLocalNewer && remote.dailyDough) {
-        Object.assign(mergedDough, remote.dailyDough || {});
-    }
     Object.keys(mergedDough).forEach(function(dKey) {
         if (delSet.has('dough_' + dKey)) delete mergedDough[dKey];
     });
@@ -3491,23 +3496,38 @@ async function saveAll(forceOverwrite) {
     if (txt) txt.innerText = '⏳ مزامنة...';
 
     try {
+        // 1. يجب قراءة السحابة بنجاح أولاً قبل أي رفع (حماية من مسح السحابة)
         const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
-        if (res.ok) {
-            const remote = await res.json();
-            if (remote && !forceOverwrite) {
-                appData = mergeData(appData, remote);
-                localStorage.setItem(DB_KEY, JSON.stringify(appData));
-                if (appData.payModes) {
-                    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(appData.payModes));
-                }
-                render();
-                syncActiveScreen();
-            }
+        if (!res.ok) throw new Error('Cannot read cloud before push');
+
+        const remote = await res.json();
+
+        // حماية إضافية: منع هاتف فارغ من مسح بيانات السحابة الممتلئة
+        const localTotalClients = ((appData.clients?.daily?.length || 0) + (appData.clients?.monthly?.length || 0) + (appData.clients?.flour?.length || 0));
+        const remoteTotalClients = ((remote?.clients?.daily?.length || 0) + (remote?.clients?.monthly?.length || 0) + (remote?.clients?.flour?.length || 0));
+
+        if (remote && remoteTotalClients > 0 && localTotalClients === 0 && !forceOverwrite) {
+            // الهاتف المحلي فارغ! اسحب من السحابة ولا ترفع أبداً
+            appData = remote;
+            localStorage.setItem(DB_KEY, JSON.stringify(appData));
+            render();
+            syncActiveScreen();
+            if (txt) txt.innerText = '🟢 ' + roomCode;
+            return;
         }
 
-        // تنظيف البيانات من أي مفاتيح تالفة قبل الرفع لـ Firebase
-        const safePayload = cleanForFirebase(appData);
+        if (remote && !forceOverwrite) {
+            appData = mergeData(appData, remote);
+            localStorage.setItem(DB_KEY, JSON.stringify(appData));
+            if (appData.payModes) {
+                localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(appData.payModes));
+            }
+            render();
+            syncActiveScreen();
+        }
 
+        // 2. الرفع الآمن بعد الدمج
+        const safePayload = cleanForFirebase(appData);
         const putRes = await fetch(DB_URL + '/rooms/' + roomCode + '.json', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -4925,11 +4945,19 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
         if (isServed) cntFlourServed++;
         else cntFlourUnserved++;
         if (isServedUnpaid) cntFlourServedUnpaid++;
+        const cardCid = cardEl.getAttribute('data-cid') || cardEl.getAttribute('data-id') || '';
+        const isFocused = window.focusedClientId && (
+            String(cardCid) === String(window.focusedClientId) ||
+            (cardEl.innerHTML || '').indexOf(String(window.focusedClientId)) !== -1
+        );
 
-        if (currentFilter === 'served' && !isServed) cardEl.style.display = 'none';
-        if (currentFilter === 'unserved' && isServed) cardEl.style.display = 'none';
-        if (currentFilter === 'served_unpaid' && !isServedUnpaid) cardEl.style.display = 'none';
+        if (!isFocused) {
+            if (currentFilter === 'served' && !isServed) cardEl.style.display = 'none';
+            if (currentFilter === 'unserved' && isServed) cardEl.style.display = 'none';
+            if (currentFilter === 'served_unpaid' && !isServedUnpaid) cardEl.style.display = 'none';
+        }
     });
+
 
     document.getElementById('filterPills').innerHTML =
         '<div class="pill ' + (currentFilter === 'all' ? 'active' : '') + '" onclick="setFilter(\'all\')">الكل (' + list.length + ')</div>' +
@@ -6867,108 +6895,152 @@ window.importBulkClients = function() {
         });
         return sum;
     }
+function openBulkDispenseModal() {
+    const oldModal = document.getElementById('bulkDispenseModal');
+    if (oldModal) oldModal.remove();
 
-    function openBulkDispenseModal() {
-        const oldModal = document.getElementById('bulkDispenseModal');
-        if (oldModal) oldModal.remove();
+    const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
+    const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
+    const clients = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
+    const unitLabel = activeTab === 'flour' ? 'كجم' : 'رغيف';
 
-        const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || todayStr;
-        const ym = typeof getMonthKey === 'function' ? getMonthKey() : dateVal.slice(0, 7);
-        const clients = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
-        const unitLabel = activeTab === 'flour' ? 'كجم' : 'رغيف';
+    // جلب سجل نظام الدفع الفعلي الخاص بتطبيقك
+    const payModes = Object.assign({}, JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}'), appData.payModes || {});
 
-        const modal = document.createElement('div');
-        modal.id = 'bulkDispenseModal';
-        modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; display:flex; align-items:center; justify-content:center; padding:8px;';
+    window._bulkFilters = { unserved: false, monthly: false, daily: false };
 
-        let rowsHtml = '';
-        if (clients.length === 0) {
-            rowsHtml = '<div style="text-align:center; padding:30px; color:#64748b;">لا يوجد عملاء في هذا القسم</div>';
-        } else {
-            rowsHtml = clients.map(function(c, idx) {
-                const rec = getRecord(activeTab, c.id, ym);
-                const todayDisp = getClientTodayDispensed(rec, dateVal);
-                const defaultQty = getClientDailyQuota(c);
-                const isUnserved = todayDisp === 0 ? '1' : '0';
+    const modal = document.createElement('div');
+    modal.id = 'bulkDispenseModal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; display:flex; align-items:center; justify-content:center; padding:8px;';
 
-                const statusBadge = todayDisp > 0
-                    ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:6px; font-size:0.72rem; font-weight:bold;">✅ صرف: ' + todayDisp + ' ' + unitLabel + '</span>'
-                    : '<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:6px; font-size:0.72rem; font-weight:bold;">⏳ المستحق: ' + defaultQty + '</span>';
+    let rowsHtml = '';
+    if (clients.length === 0) {
+        rowsHtml = '<div style="text-align:center; padding:30px; color:#64748b;">لا يوجد عملاء في هذا القسم</div>';
+    } else {
+        rowsHtml = clients.map(function(c, idx) {
+            const rec = getRecord(activeTab, c.id, ym);
+            const todayDisp = getClientTodayDispensed(rec, dateVal);
+            const defaultQty = getClientDailyQuota(c);
+            const isUnserved = todayDisp === 0 ? '1' : '0';
 
-                return '<div class="disp-row-item" data-unserved="' + isUnserved + '" style="display:flex; flex-direction:column; padding:10px 8px; border-bottom:1px solid #e2e8f0; gap:8px; background:' + (todayDisp > 0 ? '#f8fafc' : '#fff') + ';">' +
-                    '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">' +
-                        '<label style="display:flex; align-items:center; gap:8px; flex:1; cursor:pointer;">' +
-                            '<input type="checkbox" class="bulk-disp-chk" data-cid="' + c.id + '" style="width:20px; height:20px; accent-color:#b45309;" onchange="window._updateBulkDispSummary()">' +
-                            '<span style="font-weight:bold; color:#0f172a; font-size:0.92rem;">' + (idx + 1) + '. ' + c.name + '</span>' +
-                        '</label>' +
-                        statusBadge +
-                    '</div>' +
-                    '<div style="display:flex; align-items:center; justify-content:center; gap:5px; padding-right:26px;">' +
-                        '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', 5)" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">5+</button>' +
-                        '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', 1)" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">1+</button>' +
-                        '<input type="number" step="1" min="0" class="bulk-disp-qty" data-cid="' + c.id + '" value="' + defaultQty + '" oninput="window._onBulkDispQtyEdit(this)" style="width:64px; padding:5px; border:1.5px solid #b45309; border-radius:8px; text-align:center; font-weight:bold; font-size:0.95rem; color:#0f172a; background:#fff;">' +
-                        '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', -1)" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">1-</button>' +
-                        '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', -5)" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">5-</button>' +
-                    '</div>' +
-                '</div>';
-            }).join('');
-        }
-        modal.innerHTML =
-            '<div style="background:#fff; width:100%; max-width:500px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:90vh; box-shadow:0 10px 25px rgba(0,0,0,0.35);">' +
-                '<div style="background:#b45309; color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">' +
-                    '<h3 style="margin:0; font-size:0.98rem;">🍞 صرف جماعي بدون سداد (' + dateVal + ')</h3>' +
-                    '<button type="button" onclick="document.getElementById(\'bulkDispenseModal\').remove()" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer;">✕</button>' +
+            // الشرط الدقيق من تطبيقك للتمييز بين الشهري واليومي
+            const cleanName = (c.name || '').trim();
+            const isMonthly = (
+                payModes[cleanName] === 'monthly' ||
+                payModes[c.id] === 'monthly' ||
+                payModes[activeTab + '_' + c.id] === 'monthly'
+            );
+            const clientType = isMonthly ? 'monthly' : 'daily';
+
+            const statusBadge = todayDisp > 0
+                ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:6px; font-size:0.72rem; font-weight:bold;">✅ صرف: ' + todayDisp + ' ' + unitLabel + '</span>'
+                : '<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:6px; font-size:0.72rem; font-weight:bold;">⏳ المستحق: ' + defaultQty + '</span>';
+
+            return '<div class="disp-row-item" data-unserved="' + isUnserved + '" data-type="' + clientType + '" style="display:flex; flex-direction:column; padding:10px 8px; border-bottom:1px solid #e2e8f0; gap:8px; background:' + (todayDisp > 0 ? '#f8fafc' : '#fff') + ';">' +
+                '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">' +
+                    '<label style="display:flex; align-items:center; gap:8px; flex:1; cursor:pointer;">' +
+                        '<input type="checkbox" class="bulk-disp-chk" data-cid="' + c.id + '" style="width:20px; height:20px; accent-color:#b45309;" onchange="window._updateBulkDispSummary()">' +
+                        '<span style="font-weight:bold; color:#0f172a; font-size:0.92rem;">' + (idx + 1) + '. ' + c.name + '</span>' +
+                    '</label>' +
+                    statusBadge +
                 '</div>' +
-                '<div style="padding:8px 12px; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; flex-direction:column; gap:8px;">' +
-                    '<input type="text" id="bulkDispSearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkDispList()" style="width:100%; box-sizing:border-box; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">' +
-                    '<div style="display:flex; gap:6px; justify-content:space-between;">' +
-                        '<button type="button" id="btnFilterUnservedOnly" onclick="window._toggleUnservedOnlyFilter()" style="flex:1; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:6px 8px; border-radius:8px; font-weight:bold; font-size:0.8rem; cursor:pointer;">⏳ لم يصرف اليوم فقط</button>' +
-                        '<button type="button" onclick="window._toggleAllBulkDisp()" style="background:#e2e8f0; color:#334155; border:none; padding:6px 12px; border-radius:8px; font-weight:bold; font-size:0.8rem; cursor:pointer;">تحديد الظاهر</button>' +
-                    '</div>' +
-                '</div>' +
-                '<div id="bulkDispListContainer" style="overflow-y:auto; flex:1; padding:4px 8px;">' + rowsHtml + '</div>' +
-                '<div style="padding:12px 14px; background:#f1f5f9; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                    '<div id="bulkDispSummary" style="font-size:0.85rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الكمية: 0 ' + unitLabel + '</div>' +
-                    '<button type="button" onclick="window._executeBulkDispense()" style="background:#b45309; color:#fff; border:none; border-radius:10px; padding:10px 16px; font-weight:bold; font-size:0.9rem; cursor:pointer;">✅ تنفيذ الصرف</button>' +
+                '<div style="display:flex; align-items:center; justify-content:center; gap:5px; padding-right:26px;">' +
+                    '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', 5)" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">5+</button>' +
+                    '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', 1)" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">1+</button>' +
+                    '<input type="number" step="1" min="0" class="bulk-disp-qty" data-cid="' + c.id + '" value="' + defaultQty + '" oninput="window._onBulkDispQtyEdit(this)" style="width:64px; padding:5px; border:1.5px solid #b45309; border-radius:8px; text-align:center; font-weight:bold; font-size:0.95rem; color:#0f172a; background:#fff;">' +
+                    '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', -1)" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">1-</button>' +
+                    '<button type="button" onclick="window._stepBulkDispQty(\'' + c.id + '\', -5)" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:5px 9px; font-weight:bold; font-size:0.82rem; cursor:pointer;">5-</button>' +
                 '</div>' +
             '</div>';
-
-        document.body.appendChild(modal);
+        }).join('');
     }
 
-    window._stepBulkDispQty = function(cid, delta) {
-        const inputEl = document.querySelector('.bulk-disp-qty[data-cid="' + cid + '"]');
-        if (!inputEl) return;
-        const cur = parseFloat(inputEl.value) || 0;
-        const nextVal = Math.max(0, cur + delta);
-        inputEl.value = nextVal;
+    modal.innerHTML =
+        '<div style="background:#fff; width:100%; max-width:500px; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; max-height:92vh; box-shadow:0 12px 30px rgba(0,0,0,0.4);">' +
+            // الهيدر العلوي في سطر واحد أنيق
+            '<div style="background:linear-gradient(135deg, #b45309, #92400e); color:#fff; padding:11px 14px; display:flex; justify-content:space-between; align-items:center;">' +
+                '<h3 style="margin:0; font-size:0.92rem; white-space:nowrap;">🍞 صرف جماعي (' + dateVal + ')</h3>' +
+                '<button type="button" onclick="document.getElementById(\'bulkDispenseModal\').remove()" style="background:rgba(255,255,255,0.18); border:none; color:#fff; width:28px; height:28px; border-radius:8px; font-size:1rem; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>' +
+            '</div>' +
 
-        const chk = document.querySelector('.bulk-disp-chk[data-cid="' + cid + '"]');
-        if (chk) chk.checked = nextVal > 0;
-        window._updateBulkDispSummary();
-    };
+            // منطقة البحث والفلاتر المدمجة
+            '<div style="padding:8px 10px; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; flex-direction:column; gap:7px;">' +
+                '<input type="text" id="bulkDispSearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="window._filterBulkDispList()" style="width:100%; box-sizing:border-box; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem; background:#fff;">' +
+                
+                // صف الفلاتر الأربعة مقسم بالتساوي في سطر واحد
+                '<div style="display:grid; grid-template-columns:1.35fr 0.85fr 0.85fr 1.05fr; gap:4px; align-items:center;">' +
+                    '<button type="button" id="btnFilterUnservedOnly" onclick="window._toggleBulkFilter(\'unserved\')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">⏳ لم يصرف</button>' +
+                    '<button type="button" id="btnFilterMonthly" onclick="window._toggleBulkFilter(\'monthly\')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">📅 شهري</button>' +
+                    '<button type="button" id="btnFilterDaily" onclick="window._toggleBulkFilter(\'daily\')" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">📆 يومي</button>' +
+                    '<button type="button" onclick="window._toggleAllBulkDisp()" style="background:#e2e8f0; color:#1e293b; border:1px solid #cbd5e1; padding:6px 2px; border-radius:7px; font-weight:bold; font-size:0.72rem; cursor:pointer; white-space:nowrap; text-align:center;">☑️ الكل</button>' +
+                '</div>' +
+            '</div>' +
 
-    window._unservedDispOnly = false;
-    window._toggleUnservedOnlyFilter = function() {
-        window._unservedDispOnly = !window._unservedDispOnly;
-        const btn = document.getElementById('btnFilterUnservedOnly');
-        if (btn) {
-            btn.style.background = window._unservedDispOnly ? '#b45309' : '#fef3c7';
-            btn.style.color = window._unservedDispOnly ? '#fff' : '#92400e';
+            // قائمة العملاء
+            '<div id="bulkDispListContainer" style="overflow-y:auto; flex:1; padding:4px 8px;">' + rowsHtml + '</div>' +
+            // الفوتر السفلي
+            '<div style="padding:10px 12px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+                '<div id="bulkDispSummary" style="font-size:0.82rem; font-weight:bold; color:#0f172a;">المحدد: 0 | الكمية: 0 ' + unitLabel + '</div>' +
+                '<button type="button" onclick="window._executeBulkDispense()" style="background:#b45309; color:#fff; border:none; border-radius:9px; padding:9px 14px; font-weight:bold; font-size:0.84rem; cursor:pointer; white-space:nowrap;">✅ تنفيذ الصرف</button>' +
+            '</div>' +
+        '</div>';
+
+    document.body.appendChild(modal);
+  
+}
+window._toggleBulkFilter = function(key) {
+    if (!window._bulkFilters) window._bulkFilters = { unserved: false, monthly: false, daily: false };
+
+    window._bulkFilters[key] = !window._bulkFilters[key];
+
+    const btnUnserved = document.getElementById('btnFilterUnservedOnly');
+    const btnMonthly = document.getElementById('btnFilterMonthly');
+    const btnDaily = document.getElementById('btnFilterDaily');
+
+    if (btnUnserved) {
+        btnUnserved.style.background = window._bulkFilters.unserved ? '#fef3c7' : '#f8fafc';
+        btnUnserved.style.color = window._bulkFilters.unserved ? '#92400e' : '#475569';
+        btnUnserved.style.borderColor = window._bulkFilters.unserved ? '#f59e0b' : '#cbd5e1';
+    }
+    if (btnMonthly) {
+        btnMonthly.style.background = window._bulkFilters.monthly ? '#dbeafe' : '#f8fafc';
+        btnMonthly.style.color = window._bulkFilters.monthly ? '#1e40af' : '#475569';
+        btnMonthly.style.borderColor = window._bulkFilters.monthly ? '#3b82f6' : '#cbd5e1';
+    }
+    if (btnDaily) {
+        btnDaily.style.background = window._bulkFilters.daily ? '#dcfce7' : '#f8fafc';
+        btnDaily.style.color = window._bulkFilters.daily ? '#15803d' : '#475569';
+        btnDaily.style.borderColor = window._bulkFilters.daily ? '#22c55e' : '#cbd5e1';
+    }
+
+    window._filterBulkDispList();
+};
+
+window._filterBulkDispList = function() {
+    const searchInput = document.getElementById('bulkDispSearch');
+    const searchVal = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    const f = window._bulkFilters || { unserved: false, monthly: false, daily: false };
+    const rows = document.querySelectorAll('#bulkDispListContainer .disp-row-item');
+
+    rows.forEach(function(row) {
+        const text = row.innerText.toLowerCase();
+        const isUnserved = row.getAttribute('data-unserved') === '1';
+        const rowType = row.getAttribute('data-type');
+
+        const matchSearch = !searchVal || text.includes(searchVal);
+        const matchUnserved = !f.unserved || isUnserved;
+
+        let matchType = true;
+        if (f.monthly && !f.daily) {
+            matchType = (rowType === 'monthly');
+        } else if (f.daily && !f.monthly) {
+            matchType = (rowType === 'daily');
         }
-        window._filterBulkDispList();
-    };
 
-    window._filterBulkDispList = function() {
-        const searchEl = document.getElementById('bulkDispSearch');
-        const term = (searchEl ? searchEl.value : '').trim().toLowerCase();
-        const rows = document.querySelectorAll('.disp-row-item');
-        rows.forEach(function(row) {
-            const matchText = row.textContent.toLowerCase().includes(term);
-            const matchUnserved = !window._unservedDispOnly || row.getAttribute('data-unserved') === '1';
-            row.style.display = (matchText && matchUnserved) ? 'flex' : 'none';
-        });
-    };
+        row.style.display = (matchSearch && matchUnserved && matchType) ? 'flex' : 'none';
+    });
+};
+
 
     window._onBulkDispQtyEdit = function(inputEl) {
         const cid = inputEl.getAttribute('data-cid');
