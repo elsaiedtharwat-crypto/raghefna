@@ -1827,13 +1827,31 @@ modal.innerHTML =
             return '<tr><td>' + p.date + ' (' + formatDayName(p.date) + ')</td><td><b>' + Number(p.amount).toFixed(2) + '</b> ج.م</td></tr>';
         }).join('');
 
-    const balLabel = f.balance > 0.01
-        ? ('المتبقي على العميل: ' + f.balance.toFixed(2) + ' ج.م')
-        : (f.balance < -0.01 ? ('رصيد دائن للعميل: ' + Math.abs(f.balance).toFixed(2) + ' ج.م') : 'الحساب خالص (0.00 ج.م)');
+    const hasExtraLoaves = (client.type === 'support' && (f.extraLoaves || 0) > 0 && f.balance > 0.01);
+
+    let balLabel = '';
+    if (hasExtraLoaves) {
+        const freeP = parseFloat(appData.prices.free) || 1.25;
+        const supP = parseFloat(appData.prices.support) || 0.20;
+        const isFreeMode = (rec.chargeExtraAsFree !== false);
+        const diffCost = f.extraLoaves * (freeP - supP);
+        const reqIfFree = Math.max(0, isFreeMode ? f.balance : (f.balance + diffCost));
+        const reqIfSup = Math.max(0, isFreeMode ? (f.balance - diffCost) : f.balance);
+
+        balLabel =
+            '<div style="font-size:0.84rem; color:#b91c1c; margin-bottom:6px;">⚠️ زيادة إضافية: ' + f.extraLoaves + ' رغيف</div>' +
+            '<div style="margin-bottom:5px;">المطلوب (إذا حُسبت حر): ' + reqIfFree.toFixed(2) + ' ج.م</div>' +
+            '<div>المطلوب (إذا خُصمت من الحصة): ' + reqIfSup.toFixed(2) + ' ج.م</div>';
+    } else {
+        balLabel = f.balance > 0.01
+            ? ('المتبقي على العميل: ' + f.balance.toFixed(2) + ' ج.م')
+            : (f.balance < -0.01 ? ('رصيد دائن للعميل: ' + Math.abs(f.balance).toFixed(2) + ' ج.م') : 'الحساب خالص (0.00 ج.م)');
+    }
+
     const htmlContent =
         '<div style="text-align:center; border-bottom:2px solid #1e293b; padding-bottom:8px; margin-bottom:12px;">' +
-      '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — كشف حساب عميل</h2>' +
-(getBakeryHeaderInfo().phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + getBakeryHeaderInfo().phone + '</b></div>' : '') +
+            '<h2>🍞 ' + getBakeryHeaderInfo().name + ' — كشف حساب عميل</h2>' +
+            (getBakeryHeaderInfo().phone ? '<div style="font-size:0.82rem; color:#475569; margin-bottom:2px;">📞 هاتف المخبز: <b dir="ltr">' + getBakeryHeaderInfo().phone + '</b></div>' : '') +
             '<div style="font-size:0.85rem;">شهر: <b>' + ym + '</b> | تاريخ الطباعة: <b>' + todayDate + '</b></div>' +
         '</div>' +
         '<div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:8px; margin-bottom:12px; font-size:0.85rem;">' +
@@ -1848,37 +1866,26 @@ modal.innerHTML =
                 '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">المتبقي</span><strong>' + f.remaining + ' رغيف</strong></div>' +
             '</div>'
         ) : '') +
-        '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; text-align:center;">' +
-            '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المطلوب</span><strong>' + f.netRequired.toFixed(2) + ' ج.م</strong></div>' +
-            '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المسدد</span><strong>' + f.paidThisMonth.toFixed(2) + ' ج.م</strong></div>' +
-            '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">متأخرات سابقة</span><strong>' + f.prevDebt.toFixed(2) + ' ج.م</strong></div>' +
-        '</div>' +
-              '<div style="text-align:center; font-size:1.05rem; font-weight:bold; padding:9px; border:2px solid #0f172a; border-radius:8px; background:#f1f5f9; margin-bottom:12px;">' + balLabel + '</div>' +
-        ((client.type === 'support' && (f.extraLoaves || 0) > 0) ? (function() {
-            const freeP = parseFloat(appData.prices.free) || 1.25;
-            const supP = parseFloat(appData.prices.support) || 0.20;
-            const isFreeMode = (rec.chargeExtraAsFree !== false);
-            const diffCost = f.extraLoaves * (freeP - supP);
-            const totalIfFree = isFreeMode ? f.netRequired : (f.netRequired + diffCost);
-            const totalIfSup = isFreeMode ? (f.netRequired - diffCost) : f.netRequired;
-
-            return '<div style="border:1.5px solid #0f172a; background:#fffbeb; border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:0.84rem; line-height:1.55;">' +
-                '<div style="font-weight:bold; color:#b91c1c; margin-bottom:3px;">⚠️ زيادة إضافية: ' + f.extraLoaves + ' رغيف (' + (isFreeMode ? 'محسوب حر حالياً' : 'مخصوم من الحصة حالياً') + ')</div>' +
-                '<div>• إذا حُسبت حر: الإجمالي يصبح <b>' + totalIfFree.toFixed(2) + ' ج.م</b></div>' +
-                '<div>• إذا خُصمت من الحصة القادمة: الإجمالي يصبح <b>' + totalIfSup.toFixed(2) + ' ج.م</b></div>' +
-            '</div>';
-        })() : '') +
-
+        (hasExtraLoaves ? (
+            '<div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:10px; text-align:center;">' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المسدد</span><strong>' + f.paidThisMonth.toFixed(2) + ' ج.م</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">متأخرات سابقة</span><strong>' + f.prevDebt.toFixed(2) + ' ج.م</strong></div>' +
+            '</div>'
+        ) : (
+            '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; text-align:center;">' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المطلوب</span><strong>' + f.netRequired.toFixed(2) + ' ج.م</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">إجمالي المسدد</span><strong>' + f.paidThisMonth.toFixed(2) + ' ج.م</strong></div>' +
+                '<div style="border:1px solid #94a3b8; border-radius:6px; padding:6px;"><span style="display:block; font-size:0.72rem; color:#475569;">متأخرات سابقة</span><strong>' + f.prevDebt.toFixed(2) + ' ج.م</strong></div>' +
+            '</div>'
+        )) +
+        '<div style="text-align:center; font-size:1.05rem; font-weight:bold; padding:9px; border:2px solid #0f172a; border-radius:8px; background:#f1f5f9; margin-bottom:12px;">' + balLabel + '</div>' +
         (rec.notes ? '<div style="margin-bottom:10px; font-size:0.85rem;"><b>ملاحظات:</b> ' + rec.notes + '</div>' : '') +
         '<h4 style="margin:8px 0 5px;">📋 تفصيل حركات الصرف:</h4>' +
         '<table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.85rem;"><thead><tr><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">التاريخ واليوم</th><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">الكمية المنصرفة</th></tr></thead><tbody>' + logsRows.replace(/<td>/g, '<td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">') + '</tbody></table>' +
         '<h4 style="margin:8px 0 5px;">💵 تفصيل الدفعات المسددة:</h4>' +
         '<table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.85rem;"><thead><tr><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">تاريخ السداد</th><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">المبلغ المدفوع</th></tr></thead><tbody>' + payRows.replace(/<td>/g, '<td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">') + '</tbody></table>';
-
     showInAppPrintPreview('كشف حساب - ' + client.name, htmlContent);
 }
-
- 
   function toggleSettleMonth(clientId) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
@@ -2459,27 +2466,30 @@ function sendClientWhatsApp(clientId) {
         if (c.type === 'support') {
             lines.push({ text: "الحصة: " + f.quota + " رغيف  |  ترحيل: " + f.prevCarry + " رغيف" });
             lines.push({ text: "المنصرف: " + f.dispensed + " رغيف  |  المتبقي: " + f.remaining + " رغيف" });
-                  if ((f.extraLoaves || 0) > 0) {
-                const freeP = parseFloat(appData.prices.free) || 1.25;
-                const supP = parseFloat(appData.prices.support) || 0.20;
-                const isFreeMode = (rec.chargeExtraAsFree !== false);
-
-                const diffCost = f.extraLoaves * (freeP - supP);
-                const totalIfFree = isFreeMode ? f.netRequired : (f.netRequired + diffCost);
-                const totalIfSup = isFreeMode ? (f.netRequired - diffCost) : f.netRequired;
-
-                lines.push({ text: "⚠️ زيادة إضافية: " + f.extraLoaves + " رغيف (" + (isFreeMode ? "محسوب حر حالياً" : "مخصوم من الحصة حالياً") + ")", bold: true });
-                lines.push({ text: "• إذا حُسبت حر: الإجمالي يصبح " + totalIfFree.toFixed(2) + " ج.م" });
-                lines.push({ text: "• إذا خُصمت من الحصة القادمة: الإجمالي يصبح " + totalIfSup.toFixed(2) + " ج.م" });
+            if ((f.extraLoaves || 0) > 0) {
+                lines.push({ text: "⚠️ زيادة إضافية: " + f.extraLoaves + " رغيف", bold: true });
             }
       
         } else {
             lines.push({ text: "المنصرف الحر: " + f.dispensed + " رغيف" });
         }
+        if (c.type === 'support' && (f.extraLoaves || 0) > 0) {
+            lines.push({ text: "المدفوع: " + f.paidThisMonth.toFixed(2) + " ج.م" });
+        } else {
+            lines.push({ text: "المطلوب: " + f.netRequired.toFixed(2) + " ج.م  |  المدفوع: " + f.paidThisMonth.toFixed(2) + " ج.م" });
+        }
 
-        lines.push({ text: "المطلوب: " + f.netRequired.toFixed(2) + " ج.م  |  المدفوع: " + f.paidThisMonth.toFixed(2) + " ج.م" });
+        if (c.type === 'support' && (f.extraLoaves || 0) > 0 && f.balance > 0.01) {
+            const freeP = parseFloat(appData.prices.free) || 1.25;
+            const supP = parseFloat(appData.prices.support) || 0.20;
+            const isFreeMode = (rec.chargeExtraAsFree !== false);
+            const diffCost = f.extraLoaves * (freeP - supP);
+            const reqIfFree = Math.max(0, isFreeMode ? f.balance : (f.balance + diffCost));
+            const reqIfSup = Math.max(0, isFreeMode ? (f.balance - diffCost) : f.balance);
 
-        if (f.balance > 0.01) {
+            lines.push({ text: "المطلوب (إذا حُسبت حر): " + reqIfFree.toFixed(2) + " ج.م", bold: true });
+            lines.push({ text: "المطلوب (إذا خُصمت من الحصة): " + reqIfSup.toFixed(2) + " ج.م", bold: true });
+        } else if (f.balance > 0.01) {
             lines.push({ text: "المتبقي عليه: " + f.balance.toFixed(2) + " ج.م", bold: true });
         } else if (f.balance < -0.01) {
             lines.push({ text: "له رصيد: " + Math.abs(f.balance).toFixed(2) + " ج.م", bold: true });
