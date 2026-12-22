@@ -6986,7 +6986,20 @@ function openBulkDispenseModal() {
         '</div>';
 
     document.body.appendChild(modal);
-  
+  window._stepBulkDispQty = function(cid, delta) {
+    const inputEl = document.querySelector('#bulkDispListContainer .bulk-disp-qty[data-cid="' + cid + '"]');
+    if (!inputEl) return;
+    const cur = parseFloat(inputEl.value) || 0;
+    const nextVal = Math.max(0, cur + delta);
+    inputEl.value = nextVal;
+
+    const chk = document.querySelector('#bulkDispListContainer .bulk-disp-chk[data-cid="' + cid + '"]');
+    if (chk) chk.checked = nextVal > 0;
+    if (typeof window._updateBulkDispSummary === 'function') {
+        window._updateBulkDispSummary();
+    }
+};
+
 }
 window._toggleBulkFilter = function(key) {
     if (!window._bulkFilters) window._bulkFilters = { unserved: false, monthly: false, daily: false };
