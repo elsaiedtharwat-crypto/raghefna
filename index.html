@@ -8200,7 +8200,7 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
   #mainDashboardView, #subScreenBackBar, #freeCornerSection { max-width: 1100px; margin: 10px auto; padding: 0 10px; }
   .dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   @media (min-width: 768px) { .dash-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
-  .dash-card { background: #fff; border: 1.5px solid #E7E2DA; border-radius: 16px; padding: 14px 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(45,20,4,0.06); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+   .dash-card { background: #fff; border: 1.5px solid #E7E2DA; border-radius: 16px; padding: 14px 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(45,20,4,0.06); display: flex; flex-direction: column; align-items: center; gap: 5px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .dash-card:active { transform: scale(0.97); }
   .dash-card .d-ico { font-size: 1.75rem; background: #FEF3C7; width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
   .dash-card .d-title { font-size: 0.95rem; font-weight: 800; color: #2D1404; }
@@ -10539,6 +10539,7 @@ body {
 <script>
 (function() {
   window.checkUnifiedLock = async function(targetLabel) {
+    if (sessionStorage.getItem('statsUnlockedSession_v2') === '1') return true;
     const cfg = (typeof appData !== 'undefined' && appData && appData.statsLock && !appData.statsLock.removed)
       ? appData.statsLock
       : JSON.parse(localStorage.getItem('statsLockConfig_v2') || 'null');
