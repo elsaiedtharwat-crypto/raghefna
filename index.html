@@ -2162,17 +2162,21 @@ function getBakeryHeaderInfo() {
     const phone = (appData && appData.bakeryPhone && appData.bakeryPhone.trim()) ? appData.bakeryPhone.trim() : '';
     return { name: name, phone: phone };
 }
-
 function applyBakeryBranding() {
-    const info = getBakeryHeaderInfo();
+    const info = typeof getBakeryHeaderInfo === 'function' ? getBakeryHeaderInfo() : {};
+    const finalName = (appData && appData.bakeryName && appData.bakeryName.trim() !== '') 
+                      ? appData.bakeryName.trim() 
+                      : (info.name || 'مخبز/السيد ثروت');
+
     const nameInp = document.getElementById('sys_bakery_name');
     const phoneInp = document.getElementById('sys_bakery_phone');
     if (nameInp && document.activeElement !== nameInp) nameInp.value = (appData && appData.bakeryName) || '';
     if (phoneInp && document.activeElement !== phoneInp) phoneInp.value = (appData && appData.bakeryPhone) || '';
+
     const h1El = document.querySelector('h1');
     if (h1El) {
-        h1El.innerText = info.name;
-        h1El.style.setProperty('font-size', info.name.length > 12 ? '0.88rem' : '1.1rem', 'important');
+        h1El.innerText = finalName;
+        h1El.style.setProperty('font-size', finalName.length > 12 ? '0.88rem' : '1.1rem', 'important');
         h1El.style.setProperty('white-space', 'nowrap', 'important');
     }
     const syncBtnEl = document.getElementById('syncBtn');
@@ -2180,14 +2184,12 @@ function applyBakeryBranding() {
         syncBtnEl.style.setProperty('flex-shrink', '0', 'important');
         syncBtnEl.style.setProperty('white-space', 'nowrap', 'important');
     }
-        if (h1El.parentElement) {
-            h1El.parentElement.style.setProperty('display', 'flex', 'important');
-            h1El.parentElement.style.setProperty('flex-direction', 'column', 'important');
-            h1El.parentElement.style.setProperty('align-items', 'flex-start', 'important');
-        }
-
+    if (h1El && h1El.parentElement) {
+        h1El.parentElement.style.setProperty('display', 'flex', 'important');
+        h1El.parentElement.style.setProperty('flex-direction', 'column', 'important');
+        h1El.parentElement.style.setProperty('align-items', 'flex-start', 'important');
+    }
 }
-
 function saveBakeryInfo() {
     const nameVal = (document.getElementById('sys_bakery_name').value || '').trim();
     const phoneVal = (document.getElementById('sys_bakery_phone').value || '').trim();
@@ -2195,8 +2197,8 @@ function saveBakeryInfo() {
     appData.bakeryPhone = phoneVal;
     appData.updatedAt = Date.now();
     applyBakeryBranding();
-    saveAll(false);
-    alert('✅ تم حفظ بيانات المخبز بنجاح! ستظهر الآن في الطباعة ورسائل الواتساب.');
+    saveAll(true); // تم التغيير إلى true لفرض المزامنة وحفظ التعديل
+    alert('✅ تم حفظ بيانات المخبز بنجاح!');
 }
 
 function confirmWorkStartDate() {
