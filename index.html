@@ -3337,10 +3337,20 @@ function mergeData(local, remote) {
             );
         });
     });
-    const mergedDough = Object.assign({}, local.dailyDough || {}, remote.dailyDough || {});
-
-    Object.keys(mergedDough).forEach(function(dKey) {
-        if (delSet.has('dough_' + dKey)) delete mergedDough[dKey];
+    const mergedDough = {};
+    const allDoughDates = new Set([].concat(
+        Object.keys(local.dailyDough || {}),
+        Object.keys(remote.dailyDough || {})
+    ));
+    allDoughDates.forEach(function(dKey) {
+        if (delSet.has('dough_' + dKey)) return;
+        const ld = local.dailyDough ? local.dailyDough[dKey] : null;
+        const rd = remote.dailyDough ? remote.dailyDough[dKey] : null;
+        if (ld && rd) {
+            mergedDough[dKey] = ((ld.updatedAt || 0) >= (rd.updatedAt || 0)) ? ld : rd;
+        } else {
+            mergedDough[dKey] = ld || rd;
+        }
     });
     out.dailyDough = mergedDough;
 
@@ -3533,13 +3543,20 @@ function cleanForFirebase(obj) {
     }
     return obj;
 }
+let _syncDebounceTimer = null;
+
 async function saveAll(forceOverwrite) {
     appData.payModes = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
     appData.updatedAt = Date.now();
     localStorage.setItem(DB_KEY, JSON.stringify(appData));
     if (typeof saveDailySnapshot === 'function') saveDailySnapshot();
 
+    // التحقق هل المستخدم يكتب حالياً داخل خانات الجرد أم لا
+    const activeId = document.activeElement ? document.activeElement.id : '';
+    const isTypingInDough = ['dr_trays', 'dr_per_tray', 'dr_cash_sold', 'dr_damaged', 'dr_actual_left', 'dr_bread_price', 'dr_expenses', 'dr_note'].includes(activeId);
+
     const syncActiveScreen = () => {
+        if (isTypingInDough) return; // ممنوع إعادة رسم الشاشة أثناء الكتابة في الجرد
         if (typeof goScreen === 'function' && window._currentScreenMode) {
             const idxMap = { home: 0, add: 1, stats: 2, prices: 3, settings: 4 };
             const btnIdx = idxMap[window._currentScreenMode] ?? 0;
@@ -3547,9 +3564,20 @@ async function saveAll(forceOverwrite) {
         }
     };
 
-    render();
-    syncActiveScreen();
+    if (!isTypingInDough) {
+        render();
+        syncActiveScreen();
+    }
     if (!roomCode) return;
+
+    // إذا كان المستخدم يكتب حالياً، انتظر 800 مللي ثانية بعد توقفه عن الكتابة قبل الرفع للسحابة
+    if (isTypingInDough) {
+        clearTimeout(_syncDebounceTimer);
+        _syncDebounceTimer = setTimeout(() => {
+            saveAll(forceOverwrite);
+        }, 800);
+        return;
+    }
 
     if (isSyncing) {
         pendingPush = true;
@@ -3617,9 +3645,10 @@ async function saveAll(forceOverwrite) {
         }
     }
 }
-
 async function pullCloud() {
     if (!roomCode || isSyncing) return;
+    const activeId = document.activeElement ? document.activeElement.id : '';
+    if (['dr_trays', 'dr_per_tray', 'dr_cash_sold', 'dr_damaged', 'dr_actual_left', 'dr_bread_price', 'dr_expenses', 'dr_note'].includes(activeId)) return;
     isSyncing = true;
     try {
         const res = await fetch(DB_URL + '/rooms/' + roomCode + '.json');
@@ -6042,33 +6071,9 @@ function calcDoughReportUI(dateStr) {
         dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
     }
     const saved = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : null;
-    if (saved) {
-        if (document.getElementById('dr_cash_sold') && document.activeElement.id !== 'dr_cash_sold') {
-            document.getElementById('dr_cash_sold').value = saved.cashSold || '';
-        }
-        if (document.getElementById('dr_actual_left') && document.activeElement.id !== 'dr_actual_left') {
-            document.getElementById('dr_actual_left').value = saved.actualLeft || '';
-        }
-        if (document.getElementById('dr_expenses') && document.activeElement.id !== 'dr_expenses') {
-            document.getElementById('dr_expenses').value = saved.expenses || '';
-        }
-    }
-    const priceEl = document.getElementById('dr_bread_price');
-    if (priceEl && document.activeElement !== priceEl) {
-        priceEl.value = (saved && saved.breadPrice) ? saved.breadPrice : (appData.defaultCashBreadPrice || '');
-    }
-
-    const trays = parseFloat(document.getElementById('dr_trays').value) || 0;
-    const perTray = parseFloat(document.getElementById('dr_per_tray').value) || 0;
-    const produced = Math.round(trays * perTray);
-    const damaged = parseFloat(document.getElementById('dr_damaged').value) || 0;
+    
+    // حساب مبيعات بطاقة "بيع حر" لهذا اليوم
     const ymKey = typeof getMonthKey === 'function' ? getMonthKey(dateStr) : dateStr.slice(0, 7);
-    const toEnDigits = function(s) {
-        return String(s || '').replace(/[٠-٩]/g, function(d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
-    };
-    const [yy, mm, dd] = dateStr.split('-');
-    const shortAr1 = Number(dd) + '/' + Number(mm);
-    const shortAr2 = dd + '/' + mm;
     let freeCardLoaves = 0;
     Object.keys(appData.clients || {}).forEach(function(tab) {
         (appData.clients[tab] || []).forEach(function(c) {
@@ -6086,20 +6091,47 @@ function calcDoughReportUI(dateStr) {
     freeCardLoaves = Math.round(freeCardLoaves);
 
     const cashSoldEl = document.getElementById('dr_cash_sold');
-    let manualCashSold = parseFloat(cashSoldEl?.value) || 0;
-    const prevAutoCash = Number(cashSoldEl?.dataset.autoFree || 0);
-    if (cashSoldEl && manualCashSold === prevAutoCash) {
-        manualCashSold = 0;
+    const actualLeftEl = document.getElementById('dr_actual_left');
+    const expensesEl = document.getElementById('dr_expenses');
+    const priceEl = document.getElementById('dr_bread_price');
+
+    // تحديث الحقول من المحفوظ فقط إذا لم يكن المستخدم يكتب بداخلها حالياً
+    if (saved) {
+        if (cashSoldEl && document.activeElement !== cashSoldEl) {
+            cashSoldEl.value = saved.cashSold !== undefined ? saved.cashSold : '';
+        }
+        if (actualLeftEl && document.activeElement !== actualLeftEl) {
+            actualLeftEl.value = saved.actualLeft !== undefined ? saved.actualLeft : '';
+        }
+        if (expensesEl && document.activeElement !== expensesEl) {
+            expensesEl.value = saved.expenses !== undefined ? saved.expenses : '';
+        }
     }
-    if (cashSoldEl) {
-        cashSoldEl.value = manualCashSold + freeCardLoaves;
+    if (priceEl && document.activeElement !== priceEl) {
+        priceEl.value = (saved && saved.breadPrice) ? saved.breadPrice : (appData.defaultCashBreadPrice || '');
+    }
+
+    // تحديث مبيعات الكاش تلقائياً بـ "بيع حر" فقط إذا كانت الخانة فارغة أو تساوي القيمة التلقائية السابقة
+    if (cashSoldEl && document.activeElement !== cashSoldEl) {
+        const currentVal = parseFloat(cashSoldEl.value) || 0;
+        const prevAuto = Number(cashSoldEl.dataset.autoFree || 0);
+        if (currentVal === 0 && freeCardLoaves > 0 && !saved) {
+            cashSoldEl.value = freeCardLoaves;
+        } else if (prevAuto !== freeCardLoaves && saved && saved.cashSold === prevAuto) {
+            cashSoldEl.value = freeCardLoaves;
+        }
         cashSoldEl.dataset.autoFree = String(freeCardLoaves);
     }
 
-    const cashSold = manualCashSold + freeCardLoaves;
-    const actualLeft = parseFloat(document.getElementById('dr_actual_left')?.value) || 0;
+    const trays = parseFloat(document.getElementById('dr_trays')?.value) || 0;
+    const perTray = parseFloat(document.getElementById('dr_per_tray')?.value) || 0;
+    const produced = Math.round(trays * perTray);
+    const damaged = parseFloat(document.getElementById('dr_damaged')?.value) || 0;
+    
+    const cashSold = parseFloat(cashSoldEl?.value) || 0;
+    const actualLeft = parseFloat(actualLeftEl?.value) || 0;
     const breadPrice = parseFloat(priceEl?.value) || 0;
-    const expenses = parseFloat(document.getElementById('dr_expenses')?.value) || 0;
+    const expenses = parseFloat(expensesEl?.value) || 0;
     const delivered = getTodayDeliveredTotal(dateStr);
 
     document.getElementById('dr_produced_total').innerText = produced + ' رغيف';
@@ -6124,7 +6156,9 @@ function calcDoughReportUI(dateStr) {
     const todayBreadCash = Number(todayCashLogs.filter(function(x) { return x.section === 'خبز'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
     const todayFlourCash = Number(todayCashLogs.filter(function(x) { return x.section === 'دقيق'; }).reduce(function(s, x) { return s + x.amount; }, 0).toFixed(2));
 
-    const cashSalesAmount = Number((manualCashSold * breadPrice).toFixed(2));
+    // توحيد حساب الدرج ليطابق saveDoughReport
+    const manualCashOnly = Math.max(0, cashSold - freeCardLoaves);
+    const cashSalesAmount = Number((manualCashOnly * breadPrice).toFixed(2));
 
     const drawerNet = Number(((cashSalesAmount + todayTotalCash) - expenses).toFixed(2));
     const drawerEl = document.getElementById('dr_drawer_net');
@@ -6161,6 +6195,7 @@ function calcDoughReportUI(dateStr) {
             '</div>';
     }
 }
+  
 function sendDailyDoughWA() {
     saveDoughReport();
     const dateInput = document.getElementById('workDate');
@@ -6191,15 +6226,16 @@ function sendDailyDoughWA() {
         shareReceiptAsImage("جرد يومي - المخبز", "تاريخ " + dateStr, lines, "", "جرد-يومي-" + dateStr);
     }
 }
-
-setInterval(function() {
+function fixNumberInputs() {
     document.querySelectorAll('input[type="number"]').forEach(function(inp) {
         inp.type = 'text';
         inp.setAttribute('inputmode', 'decimal');
         inp.setAttribute('lang', 'en');
         inp.style.direction = 'ltr';
     });
-}, 500);
+}
+fixNumberInputs();
+
 function mergeTwoCards(sectionTab, primaryId) {
     const list = appData.clients[sectionTab] || [];
     const primary = list.find(c => c.id === primaryId);
