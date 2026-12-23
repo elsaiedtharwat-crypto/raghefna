@@ -47,7 +47,7 @@
             font-family: 'Cairo', system-ui, -apple-system, sans-serif;
             -webkit-tap-highlight-color: transparent;
         }
-
+html:not(.app-ready) .container { display: none !important; }
         html, body {
             overscroll-behavior-y: none !important;
             margin: 0;
@@ -10600,6 +10600,7 @@ body {
     document.getElementById('addTabFlour')?.classList.toggle('active', tabName === 'flour');
     if (typeof goScreen === 'function') goScreen('add');
   };
+  document.documentElement.classList.add('app-ready');
 })();
 </script>
 </body>
