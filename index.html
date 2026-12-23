@@ -23,274 +23,423 @@
     <link rel="apple-touch-icon" href="...">
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#78350f">
+      <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
     <style>
-    @media (min-width: 768px) {
-    html {
-      background-color: #e8e2dc;
-    }
-    body {
-      max-width: 550px;
-      margin: 20px auto;
-      min-height: calc(100vh - 40px);
-      border-radius: 20px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-      overflow-x: hidden;
-    }
-  }
-    
-  html, body {
-    overscroll-behavior-y: none !important;
-}
-input[type="number"] {
-    font-variant-numeric: lining-nums;
-    direction: ltr;
-}
+        :root {
+            --primary: #5C2E0E;
+            --primary-mid: #78350F;
+            --primary-dark: #2D1404;
+            --gold: #D97706;
+            --gold-light: #FEF3C7;
+            --bg: #F5F2ED;
+            --card: #FFFFFF;
+            --text: #1E293B;
+            --muted: #64748B;
+            --border: #E2E8F0;
+            --success: #15803D;
+            --danger: #DC2626;
+        }
 
-      .person-card .p-title, .person-card .p-head > div:first-child { font-size: 1.05rem !important; }
-.person-card .info-cell span { font-size: 0.88rem !important; }
-.person-card .info-cell strong, .person-card .info-cell input { font-size: 1.15rem !important; }
-.person-card .badge { font-size: 0.88rem !important; padding: 4px 8px !important; }
-.person-card input, .person-card select, .person-card button { font-size: 0.98rem !important; }
-.person-card .log-row, .person-card span, .person-card label, .person-card div { font-size: 0.95rem; }
+        * {
+            box-sizing: border-box;
+            font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
 
-        :root { --primary: #78350f; --bg: #fdfbf7; --card: #ffffff; --text: #1f2937; --border: #e5e7eb; }
-        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-        body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
-        .header { background: linear-gradient(135deg, #78350f, #451a03); color: #fff; padding: 10px 12px; position: sticky; top: 0; z-index: 50; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
-        .header-top { display: flex; flex-direction: column; gap: 8px; }
+        html, body {
+            overscroll-behavior-y: none !important;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-size: clamp(14px, 1.1vw, 16px);
+            padding-bottom: 76px !important;
+        }
+
+        input[type="number"], input[inputmode="decimal"] {
+            font-variant-numeric: lining-nums;
+            direction: ltr;
+        }
+
+        /* الهيدر العلوي الفخم */
+        .header {
+            background: linear-gradient(135deg, var(--primary-mid) 0%, var(--primary-dark) 100%);
+            color: #fff;
+            padding: clamp(8px, 1.5vw, 14px) clamp(12px, 2vw, 24px) !important;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: 0 6px 20px rgba(45, 20, 4, 0.28);
+            border-bottom: 2px solid rgba(217, 119, 6, 0.45);
+            border-bottom-left-radius: 18px;
+            border-bottom-right-radius: 18px;
+        }
+
+        .header-top {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px !important;
+        }
+
         .brand-row { display: flex; justify-content: space-between; align-items: center; }
-        .brand-box { display: flex; align-items: center; gap: 8px; }
-        .header h1 { margin: 0; font-size: 1.08rem; letter-spacing: 0.2px; }
-        .brand-sub { font-size: 0.65rem; color: #fde68a; opacity: 0.9; }
-        .top-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; }
-        .top-btn { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 7px; padding: 5px 2px; font-size: 0.7rem; font-weight: bold; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .sync-online { background: #15803d !important; border-color: #86efac !important; }
-        .sync-offline { background: #b91c1c !important; border-color: #fca5a5 !important; }
-        .tabs { display: flex; background: rgba(0,0,0,0.25); border-radius: 10px; padding: 4px; margin-top: 10px; gap: 4px; }
-        .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 0.78rem; font-weight: bold; color: #fde68a; cursor: pointer; transition: 0.2s; }
-.tab.active { background: #ffffff !important; color: #451a03 !important; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-      .container { max-width: 650px; margin: 0 auto; padding: 12px; }
-      .card { background: var(--card); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
-        .summary-bar { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 8px 10px; border-radius: 10px; font-size: 0.85rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-        input, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; background: #fff; }
-        .btn-add { width: 100%; background: #15803d; color: #fff; border: none; padding: 10px; border-radius: 8px; font-size: 0.92rem; font-weight: bold; cursor: pointer; }
-.pills { 
-    display: grid; 
-    grid-template-columns: repeat(2, 1fr); 
-    gap: 6px; 
-    margin-top: 8px; 
-}
-.pill { 
-    padding: 6px 2px; 
-    border-radius: 8px; 
-    font-size: 0.64rem; 
-    font-weight: bold; 
-    border: 1px solid #d1d5db; 
-    background: #f9fafb; 
-    color: #374151; 
-    cursor: pointer; 
-    text-align: center;
-    white-space: nowrap;
-}
-.pill.active { 
-    background: #5c2d16 !important; 
-    color: #ffffff !important; 
-    border-color: #5c2d16 !important; 
-}
+        .brand-box { display: flex; align-items: center; gap: 10px; }
+        .brand-box svg { width: clamp(26px, 2.5vw, 34px) !important; height: clamp(26px, 2.5vw, 34px) !important; }
+        .brand-box > div { display: flex; align-items: baseline; gap: 8px; }
+        .header h1 { margin: 0; font-size: clamp(1.05rem, 1.8vw, 1.35rem) !important; font-weight: 800; }
+        .brand-sub { display: inline-block !important; font-size: clamp(0.68rem, 1vw, 0.82rem) !important; color: #FDE68A; }
+        .header-top > div:nth-child(2) { margin-top: 2px !important; padding: 3px 10px !important; border-radius: 8px; }
 
-      .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
-        .stat-box { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }
-        .stat-title { font-size: 0.72rem; color: #6b7280; }
-        .stat-val { font-size: 1.05rem; font-weight: bold; color: var(--primary); margin-top: 2px; }
-        .stat-box.green .stat-val { color: #16a34a; }
-        .stat-box.red .stat-val { color: #dc2626; }
-        .stat-box.blue .stat-val { color: #0284c7; }
-        .stat-box.orange .stat-val { color: #d97706; }
-.person-card { border: 1.5px solid #cbd5e1; border-right: 5px solid #0284c7; border-radius: 10px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
-      .person-card.free-type { border-right-color: #0284c7; }
-        .person-card.fully-paid-card { background: #f8fafc; opacity: 0.95; }
-        .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 4px; }
-.p-title { 
-    display: flex; 
-    align-items: center; 
-    gap: 5px; 
-    font-weight: bold; 
-    font-size: 0.85rem; 
-    flex-wrap: wrap; 
-    color: #1f2937; 
-}
-.p-title .badge-rem { 
-    flex-basis: auto; 
-}
-.p-title > span:not(.badge) { 
-    flex-basis: calc(100% - 35px); 
-    margin-bottom: 2px;
-}
-      .badge { padding: 2px 6px; border-radius: 5px; font-size: 0.66rem; font-weight: bold; white-space: nowrap; }
-        .badge-num { background: #fef3c7; color: #92400e; font-size: 0.65rem; padding: 1px 5px; }
-        .badge-rem { background: #dcfce7; color: #166534; }
-        .badge-debt { background: #fee2e2; color: #991b1b; }
-        .badge-free { background: #e0f2fe; color: #075985; }
-        .btn-wa { background: #16a34a; color: #fff; border: none; border-radius: 6px; padding: 4px 6px; font-size: 0.7rem; font-weight: bold; cursor: pointer; }
-        .btn-x { background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 4px 6px; font-size: 0.72rem; font-weight: bold; cursor: pointer; }
-      .dispense-row { display: flex; gap: 8px; margin-bottom: 8px; }
-        .dispense-row input { flex: 1; text-align: center; font-weight: bold; font-size: 1rem; }
-        .btn-quick { flex: 2; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; }
-        .log-btn { width: 100%; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; padding: 6px; border-radius: 6px; font-size: 0.76rem; font-weight: bold; cursor: pointer; margin-bottom: 6px; }
-        .logs-box { display: none; background: #f1f5f9; border-radius: 8px; padding: 6px; margin-bottom: 8px; max-height: 180px; overflow-y: auto; }
-        .log-row { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 5px 8px; border-radius: 6px; margin-bottom: 4px; font-size: 0.76rem; border: 1px solid #e2e8f0; }
+        .top-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
+        .top-btn {
+            background: rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border: 1px solid rgba(253, 230, 138, 0.25);
+            border-radius: 9px;
+            padding: 6px 4px;
+            font-size: clamp(0.72rem, 1vw, 0.85rem);
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: all 0.2s ease;
+        }
+        .top-btn:hover { background: rgba(255, 255, 255, 0.22); }
+        .top-btn:active { transform: scale(0.97); }
+        .sync-online { background: #15803D !important; border-color: #86EFAC !important; }
+        .sync-offline { background: #B91C1C !important; border-color: #FCA5A5 !important; }
+
+        .tabs {
+            max-width: 1100px;
+            margin: 8px auto 0 !important;
+            display: flex;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 4px !important;
+            gap: 6px;
+        }
+        .tab {
+            flex: 1;
+            text-align: center;
+            padding: 7px 6px !important;
+            border-radius: 9px;
+            font-size: clamp(0.8rem, 1.1vw, 0.95rem) !important;
+            font-weight: 700;
+            color: #FDE68A;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab.active {
+            background: #FFFFFF !important;
+            color: var(--primary-dark) !important;
+            font-weight: 800;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+        }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: clamp(10px, 1.8vw, 20px) !important;
+        }
+
+        /* عرض بطاقات العملاء في عمودين على اللابتوب والتابلت */
+        @media (min-width: 768px) {
+            #clientsList {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 14px;
+                align-items: start;
+            }
+            #clientsList .person-card {
+                margin-bottom: 0 !important;
+            }
+            .pills {
+                grid-template-columns: repeat(6, 1fr) !important;
+            }
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+            border: 1px solid #E7E2DA;
+            box-shadow: 0 4px 12px rgba(45, 20, 4, 0.04);
+        }
+
+        .container > div:nth-child(1),
+        .container > div:nth-child(2),
+        #statsMainCard,
+        #addClientBox {
+            display: none;
+        }
+
+        .summary-bar {
+            background: linear-gradient(135deg, #ECFDF5, #D1FAE5);
+            border: 1px solid #A7F3D0;
+            color: #065F46;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: clamp(0.84rem, 1.1vw, 0.96rem);
+            font-weight: 800;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        input, select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid #CBD5E1;
+            border-radius: 10px;
+            font-size: clamp(0.86rem, 1vw, 0.96rem);
+            font-weight: 700;
+            background: #FFFFFF;
+            color: var(--text);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary-mid);
+            box-shadow: 0 0 0 3px rgba(120, 53, 15, 0.14);
+        }
+
+        .btn-add {
+            width: 100%;
+            background: linear-gradient(135deg, #16A34A, #15803D);
+            color: #fff;
+            border: none;
+            padding: 11px;
+            border-radius: 11px;
+            font-size: clamp(0.9rem, 1.1vw, 1rem);
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(21, 128, 61, 0.25);
+        }
+
+        .pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+        .pill {
+            padding: 7px 6px;
+            border-radius: 9px;
+            font-size: clamp(0.72rem, 0.95vw, 0.84rem);
+            font-weight: 700;
+            border: 1px solid #D6D3D1;
+            background: #FAFAF9;
+            color: #44403C;
+            cursor: pointer;
+            text-align: center;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .pill.active {
+            background: var(--primary-mid) !important;
+            color: #FFFFFF !important;
+            border-color: var(--primary-mid) !important;
+            box-shadow: 0 3px 8px rgba(120, 53, 15, 0.25);
+        }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .stat-box {
+            background: #fff;
+            border: 1px solid #E7E2DA;
+            border-radius: 14px;
+            padding: 11px 8px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        }
+        .stat-title { font-size: clamp(0.74rem, 0.95vw, 0.85rem); color: var(--muted); font-weight: 700; }
+        .stat-val { font-size: clamp(1.05rem, 1.4vw, 1.25rem); font-weight: 800; color: var(--primary-mid); margin-top: 3px; }
+        .stat-box.green .stat-val { color: #16A34A; }
+        .stat-box.red .stat-val { color: #DC2626; }
+        .stat-box.blue .stat-val { color: #0284C7; }
+        .stat-box.orange .stat-val { color: #D97706; }
+        .person-card {
+            background: #FFFFFF;
+            border: 1px solid #E7E2DA;
+            border-right: 5px solid var(--primary-mid);
+            border-radius: 15px;
+            padding: 10px 12px !important;
+            margin-bottom: 10px !important;
+            box-shadow: 0 4px 12px rgba(45, 20, 4, 0.05);
+            transition: box-shadow 0.2s, transform 0.15s;
+        }
+        .person-card:hover { box-shadow: 0 6px 18px rgba(45, 20, 4, 0.09); }
+        .person-card.free-type { border-right-color: #0284C7; }
+        .person-card.fully-paid-card { background: #FAF9F6; border-right-color: #16A34A; }
+
+        .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; gap: 5px; }
+        .p-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 800;
+            font-size: clamp(0.92rem, 1.1vw, 1.05rem) !important;
+            flex-wrap: wrap;
+            color: #1C1917;
+        }
+        .p-title .badge-rem { flex-basis: auto; }
+        .p-title > span:not(.badge) { flex-basis: calc(100% - 38px); margin-bottom: 2px; }
+
+        .badge { padding: 3px 8px !important; border-radius: 7px; font-size: clamp(0.7rem, 0.9vw, 0.8rem) !important; font-weight: 700; white-space: nowrap; }
+        .badge-num { background: #FEF3C7; color: #92400E; }
+        .badge-rem { background: #DCFCE7; color: #166534; }
+        .badge-debt { background: #FEE2E2; color: #991B1B; }
+        .badge-free { background: #E0F2FE; color: #075985; }
+
+        .btn-wa { background: #16A34A; color: #fff; border: none; border-radius: 8px; padding: 5px 9px; font-size: 0.78rem !important; font-weight: 700; cursor: pointer; }
+        .btn-x { background: #FEE2E2; color: #DC2626; border: none; border-radius: 8px; padding: 5px 9px; font-size: 0.78rem !important; font-weight: 800; cursor: pointer; }
+
+        .dispense-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .dispense-row input { flex: 1; text-align: center; font-weight: 800; font-size: 1.05rem !important; background: #FFFBEB; border-color: #FCD34D; }
+        .btn-quick {
+            flex: 2;
+            background: linear-gradient(135deg, var(--primary-mid), #92400E);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: clamp(0.88rem, 1vw, 0.98rem) !important;
+            cursor: pointer;
+            box-shadow: 0 3px 8px rgba(120, 53, 15, 0.25);
+        }
+
+        .log-btn { width: 100%; background: #F5F5F4; border: 1px solid #D6D3D1; color: #44403C; padding: 6px; border-radius: 8px; font-size: 0.78rem !important; font-weight: 700; cursor: pointer; margin-bottom: 6px; }
+        .logs-box { display: none; background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 10px; padding: 6px; margin-bottom: 8px; max-height: 180px; overflow-y: auto; }
+        .log-row { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; font-size: 0.78rem; border: 1px solid #E7E5E4; }
         .log-date-edit { padding: 2px 4px; font-size: 0.72rem; width: auto; }
-        .btn-del-log { background: #fee2e2; color: #dc2626; border: none; border-radius: 4px; padding: 2px 6px; font-weight: bold; cursor: pointer; }
+        .btn-del-log { background: #FEE2E2; color: #DC2626; border: none; border-radius: 6px; padding: 3px 7px; font-weight: 800; cursor: pointer; }
+
         .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
-        .info-cell { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; text-align: center; }
-        .info-cell span { display: block; font-size: 0.68rem; color: #64748b; margin-bottom: 2px; }
-        .info-cell strong { font-size: 0.88rem; }
-        .info-cell input { padding: 3px; text-align: center; font-weight: bold; font-size: 0.85rem; }
-        .finance-panel { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px; }
-        .calc-details { display: flex; justify-content: space-between; font-size: 0.74rem; color: #78350f; margin-bottom: 6px; flex-wrap: wrap; gap: 4px; }
-        .debt-banner { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 5px 8px; border-radius: 6px; font-size: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-        .credit-banner { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 5px 8px; border-radius: 6px; font-size: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .info-cell { background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 10px; padding: 6px; text-align: center; }
+        .info-cell span { display: block; font-size: 0.72rem !important; color: var(--muted); margin-bottom: 2px; font-weight: 700; }
+        .info-cell strong { font-size: 0.96rem !important; font-weight: 800; color: #1C1917; }
+        .info-cell input { padding: 3px; text-align: center; font-weight: 800; font-size: 0.92rem !important; }
+        .finance-panel { background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; padding: 9px; }
+        .calc-details { display: flex; justify-content: space-between; font-size: 0.76rem; color: #78350F; font-weight: 700; margin-bottom: 6px; flex-wrap: wrap; gap: 4px; }
+        .debt-banner { background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 6px 9px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .credit-banner { background: #F0FDF4; border: 1px solid #BBF7D0; color: #15803D; padding: 6px 9px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+
         .money-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
-        .m-box { background: #fff; border: 1px solid #fde68a; border-radius: 6px; padding: 5px; text-align: center; }
-        .m-box span { display: block; font-size: 0.68rem; color: #6b7280; }
-        .m-box b { font-size: 0.88rem; }
-        .pay-row { display: flex; gap: 5px; margin-bottom: 6px; }
-        .pay-row input { flex: 1.3; padding: 6px; font-size: 0.82rem; }
-        .btn-pay { flex: 1; background: #16a34a; color: #fff; border: none; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
-        .btn-full-pay { flex: 1; background: #15803d; color: #fff; border: none; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
-        .btn-mini { padding: 3px 7px; border-radius: 5px; font-size: 0.72rem; cursor: pointer; }
-        .refund-box { background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 6px; padding: 6px; margin-bottom: 6px; }
-        .refund-title { display: flex; justify-content: space-between; font-size: 0.73rem; color: #0369a1; margin-bottom: 5px; flex-wrap: wrap; gap: 4px; }
-        .notes-area { display: flex; gap: 5px; margin-top: 4px; }
-        .notes-area input { flex: 1; padding: 6px; font-size: 0.78rem; }
-        .btn-save-note { background: #4b5563; color: #fff; border: none; border-radius: 6px; padding: 0 10px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
-        .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 100; justify-content: center; align-items: center; padding: 14px; }
-        .modal-card { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
-        .modal-card h3 { margin: 0 0 10px 0; color: var(--primary); font-size: 1.05rem; }
-      details.accordion {
-  background: #fff;
-  border: 1px solid #e0e4e8;
-  border-radius: 8px;
-  margin-bottom: 8px;
-}
-details.accordion summary {
-  padding: 12px;
-  font-weight: bold;
-  background-color: #f8f9fa;
-  cursor: pointer;
-}
+        .m-box { background: #fff; border: 1px solid #FDE68A; border-radius: 8px; padding: 5px; text-align: center; }
+        .m-box span { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 700; }
+        .m-box b { font-size: 0.92rem; font-weight: 800; }
 
+        .pay-row { display: flex; gap: 6px; margin-bottom: 6px; }
+        .pay-row input { flex: 1.3; padding: 6px 8px; font-size: 0.85rem !important; }
+        .btn-pay { flex: 1; background: #16A34A; color: #fff; border: none; border-radius: 8px; font-size: 0.78rem !important; font-weight: 700; cursor: pointer; }
+        .btn-full-pay { flex: 1; background: #15803D; color: #fff; border: none; border-radius: 8px; font-size: 0.78rem !important; font-weight: 800; cursor: pointer; }
+        .btn-mini { padding: 4px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+
+        .refund-box { background: #E0F2FE; border: 1px solid #7DD3FC; border-radius: 8px; padding: 6px; margin-bottom: 6px; }
+        .refund-title { display: flex; justify-content: space-between; font-size: 0.75rem; color: #0369A1; font-weight: 700; margin-bottom: 5px; flex-wrap: wrap; gap: 4px; }
+
+        .notes-area { display: flex; gap: 6px; margin-top: 4px; }
+        .notes-area input { flex: 1; padding: 6px 8px; font-size: 0.8rem !important; }
+        .btn-save-note { background: #57534E; color: #fff; border: none; border-radius: 8px; padding: 0 12px; font-size: 0.78rem !important; font-weight: 700; cursor: pointer; }
+
+        .modal-bg { display: none; position: fixed; inset: 0; background: rgba(28, 25, 23, 0.65); backdrop-filter: blur(3px); z-index: 100; justify-content: center; align-items: center; padding: 14px; }
+        .modal-card { background: #fff; border-radius: 18px; padding: 18px; width: 100%; max-width: 460px; box-shadow: 0 20px 40px rgba(0,0,0,0.28); }
+        .modal-card h3 { margin: 0 0 10px 0; color: var(--primary-mid); font-size: 1.1rem; font-weight: 800; }
+
+        details.accordion {
+            max-width: 1100px;
+            background: #fff;
+            border: 1px solid #E7E2DA;
+            border-radius: 13px !important;
+            margin: 6px auto !important;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+            overflow: hidden;
+        }
+        details.accordion summary, summary, details summary * {
+            font-size: clamp(0.8rem, 1vw, 0.9rem) !important;
+            font-weight: 700;
+            padding: 7px 10px !important;
+            white-space: nowrap !important;
+            cursor: pointer;
+        }
+
+        .m-bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 62px !important;
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid #E7E5E4;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            box-shadow: 0 -4px 18px rgba(45, 20, 4, 0.08);
+            z-index: 990;
+            max-width: 1100px;
+            margin: 0 auto;
+            border-top-left-radius: 18px;
+            border-top-right-radius: 18px;
+        }
+        .m-nav-btn {
+            flex: 1;
+            border: none;
+            background: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px !important;
+            color: #78716C;
+            font-size: clamp(0.7rem, 0.95vw, 0.82rem) !important;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 4px 0;
+            transition: color 0.2s;
+        }
+        .m-nav-btn.active { color: var(--primary-mid); font-weight: 800; }
+        .m-nav-btn.active span.ico {
+            background: #FEF3C7;
+            padding: 2px 12px;
+            border-radius: 12px;
+        }
+        .m-nav-btn span.ico { font-size: 1.15rem !important; }
+
+        .m-fab-wrap {
+            position: fixed;
+            bottom: 74px;
+            left: 18px;
+            z-index: 995;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: flex-start;
+        }
+        .m-fab-btn {
+            width: 52px !important;
+            height: 52px !important;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #F59E0B, #D97706);
+            color: #fff;
+            border: 2px solid #FFFBEB;
+            font-size: 1.4rem !important;
+            box-shadow: 0 6px 16px rgba(217, 119, 6, 0.45);
+            cursor: pointer;
+            transition: 0.25s;
+        }
+        .m-fab-wrap.open .m-fab-btn { background: #1C1917; font-size: 0 !important; }
+        .m-fab-wrap.open .m-fab-btn::after { content: "✕"; font-size: 1.3rem; color: #fff; }
+        .m-fab-menu { display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+        .m-fab-wrap.open .m-fab-menu { display: flex; }
+        .m-fab-menu button {
+            border-radius: 25px !important;
+            padding: 10px 16px !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2) !important;
+            font-size: 0.85rem !important;
+            font-weight: 700 !important;
+            width: auto !important;
+        }
     </style>
-  <style>
-  body { padding-bottom: 75px !important; }
-  .m-bottom-nav {
-    position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
-    background: #ffffff; border-top: 1px solid #e5e7eb;
-    display: flex; justify-content: space-around; align-items: center;
-    box-shadow: 0 -3px 12px rgba(0,0,0,0.08); z-index: 990;
-    max-width: 550px; margin: 0 auto;
-  }
-  .m-nav-btn {
-    flex: 1; border: none; background: none; display: flex; flex-direction: column;
-    align-items: center; gap: 3px; color: #64748b; font-size: 0.72rem; font-weight: bold; cursor: pointer;
-  }
-  .m-nav-btn.active { color: #78350f; }
-  .m-nav-btn span.ico { font-size: 1.2rem; }
 
-  /* الزر العائم للاختصارات */
-  .m-fab-wrap {
-    position: fixed; bottom: 76px; left: 16px; z-index: 995;
-    display: flex; flex-direction: column-reverse; align-items: flex-start;
-  }
-  .m-fab-btn {
-    width: 52px; height: 52px; border-radius: 50%; background: #d97706; color: #fff;
-    border: none; font-size: 1.4rem; box-shadow: 0 4px 12px rgba(217,119,6,0.4); cursor: pointer; transition: 0.25s;
-  }
-    .m-fab-wrap.open .m-fab-btn { background: #1e293b; font-size: 0; }
-.m-fab-wrap.open .m-fab-btn::after { content: "✕"; font-size: 1.3rem; color: #fff; }
-  .m-fab-menu { display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-  .m-fab-wrap.open .m-fab-menu { display: flex; }
-  .m-fab-menu button {
-    border-radius: 25px !important; padding: 10px 16px !important;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2) !important; font-size: 0.85rem !important; width: auto !important;
-  }
-    <style>
-/* تصغير الخطوط والمسافات لتكون أنعم وتعرض عملاء أكثر */
-.header { padding: 8px 10px !important; }
-.header h1 { font-size: 0.95rem !important; }
-.tab { font-size: 0.8rem !important; padding: 6px 4px !important; }
-.container { padding: 8px !important; }
-
-/* تصغير بطاقات العملاء */
-.person-card { padding: 6px 8px !important; margin-bottom: 6px !important; }
-.person-card .p-title, .person-card .p-head > div:first-child { font-size: 0.88rem !important; }
-.person-card .badge { font-size: 0.72rem !important; padding: 2px 6px !important; }
-.person-card .info-cell span { font-size: 0.72rem !important; }
-.person-card .info-cell strong, .person-card .info-cell input { font-size: 0.92rem !important; }
-.person-card input, .person-card select, .person-card button { font-size: 0.82rem !important; }
-
-/* تصغير الشريط السفلي والزر العائم */
-.m-bottom-nav { height: 54px !important; }
-.m-nav-btn { font-size: 0.65rem !important; gap: 1px !important; }
-.m-nav-btn span.ico { font-size: 1rem !important; }
-.m-fab-btn { width: 46px !important; height: 46px !important; font-size: 1.2rem !important; }
-/* تقليص ارتفاع الهيدر البني ورفع المحتوى للأعلى */
-.header { padding: 6px 10px !important; }
-.header-top { gap: 3px !important; }
-.brand-box svg { width: 24px !important; height: 24px !important; }
- .brand-box > div { display: flex; align-items: baseline; gap: 6px; }
-.brand-sub { display: inline-block !important; font-size: 0.65rem !important; }
-.header-top > div:nth-child(2) { margin-top: 2px !important; padding: 2px 8px !important; }
-.tabs { margin-top: 5px !important; padding: 2px !important; }
-.tab { padding: 4px !important; font-size: 0.78rem !important; }
-   
-.container > div:nth-child(1),
-.container > div:nth-child(2),
-#statsMainCard,
-#addClientBox {
-  display: none;
-}
- /* تهذيب خانة اختصارات سريعة في مكانها لتظهر في سطر واحد أنيق */
-.container > .card:has(summary),
-.container > details {
-  padding: 6px 10px !important;
-  margin-bottom: 6px !important;
-  border-radius: 10px !important;
-}
-.container summary,
-.container [onclick*="اختصارات"] {
-  font-size: 0.78rem !important;
-  white-space: nowrap !important;
-  padding: 4px 2px !important;
-}
-/* تهذيب صندوق اختصارات سريعة وضبط حجمه في سطر واحد أنيق */
-.container > div:not(#clientsList):not(#emptyMsg):not(#doughReportBox):not(#daySummaryBox) {
-  padding: 6px 10px !important;
-  margin-bottom: 6px !important;
-}
-.container [onclick*="اختصارات"],
-.container summary,
-.container > div > div[onclick] {
-  font-size: 0.78rem !important;
-  padding: 2px 0 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-}
- /* تهذيب صندوق اختصارات سريعة أينما وُجد في الصفحة */
-summary,
-details summary * {
-  font-size: 0.78rem !important;
-  padding: 2px 4px !important;
-  white-space: nowrap !important;
-}
-details.accordion {
-  margin: 6px 8px !important;
-  border-radius: 10px !important;
-}
-  
-</style>
 </head>
 <body>
 
@@ -5222,7 +5371,6 @@ function closeCustomerCard(fromPopState) {
         history.back();
     }
 }
-
 window.addEventListener('popstate', function() {
     if (window._ignoreNextPop) {
         window._ignoreNextPop = false;
@@ -5230,8 +5378,13 @@ window.addEventListener('popstate', function() {
     }
     if (window.focusedClientId || document.getElementById('fullScreenCardOverlay')) {
         closeCustomerCard(true);
+        return;
+    }
+    if (window._currentScreenMode && window._currentScreenMode !== 'dashboard') {
+        window.goScreen('dashboard', true);
     }
 });
+
 function applyFullScreenCardMode() {
     const cid = window.focusedClientId;
     const oldOverlay = document.getElementById('fullScreenCardOverlay');
@@ -5422,6 +5575,10 @@ function archiveOldMonths() {
     <div style="font-size: 0.74rem; color: #78350f; border-top: 1px dashed #fcd34d; padding-top: 6px; margin-top: 4px; font-weight: bold;">
         جميع الحقوق محفوظة © 2026 — نظام إدارة الخبز والدقيق
     </div>
+  <div style="font-size: 0.72rem; color: #78350F; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #FCD34D; line-height: 1.5; font-weight: 600;">
+    تنويه: هذا التطبيق أداة محاسبية خاصة لإدارة الحسابات والمخزون الداخلي للمخابز وموزعي الدقيق، ولا يتبع أي جهة حكومية أو رسمية، ويتحمل المستخدم وحده مسؤولية استخدامه.
+</div>
+
 </footer>
 <!-- نظام حماية وتفعيل التطبيق للبيع -->
 <div id="licenseOverlay" style="display:none; position:fixed; inset:0; background:linear-gradient(135deg,#451a03,#78350f); z-index:99999; align-items:center; justify-content:center; padding:20px; text-align:center; color:#fff;">
@@ -8029,22 +8186,210 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
 })();
 </script>
     <!-- الشريط السفلي النهائي -->
-<nav class="m-bottom-nav">
-  <button type="button" class="m-nav-btn active" onclick="goScreen('home', this)"><span class="ico">🏠</span><span>التوزيع</span></button>
-  <button type="button" class="m-nav-btn" onclick="goScreen('add', this)"><span class="ico">➕</span><span>عميل +</span></button>
-  <button type="button" class="m-nav-btn" onclick="goScreen('stats', this)"><span class="ico">📊</span><span>الإحصائيات</span></button>
-  <button type="button" class="m-nav-btn" onclick="goScreen('prices', this)"><span class="ico">⚖️</span><span>الحصص</span></button>
-  <button type="button" class="m-nav-btn" onclick="goScreen('settings', this)"><span class="ico">⚙️</span><span>الإعدادات</span></button>
-</nav>
+ <style>
+  .m-bottom-nav, .m-fab-wrap, .header .tabs { display: none !important; }
+  body { padding-bottom: 24px !important; }
+  #mainDashboardView, #subScreenBackBar, #freeCornerSection { max-width: 1100px; margin: 10px auto; padding: 0 10px; }
+  .dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 768px) { .dash-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
+  .dash-card { background: #fff; border: 1.5px solid #E7E2DA; border-radius: 16px; padding: 14px 10px; text-align: center; cursor: pointer; box-shadow: 0 4px 12px rgba(45,20,4,0.06); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .dash-card:active { transform: scale(0.97); }
+  .dash-card .d-ico { font-size: 1.75rem; background: #FEF3C7; width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+  .dash-card .d-title { font-size: 0.95rem; font-weight: 800; color: #2D1404; }
+  .dash-card .d-sub { font-size: 0.74rem; font-weight: 700; color: #78350F; background: #FFFBEB; padding: 2px 8px; border-radius: 8px; border: 1px solid #FDE68A; }
+  .dash-card.featured { grid-column: span 2; background: linear-gradient(135deg,#FFFBEB,#FEF3C7); border-color: #F59E0B; flex-direction: row; justify-content: space-between; padding: 14px 16px; text-align: right; }
+  @media (min-width: 768px) { .dash-card.featured { grid-column: span 3; } }
+  #subScreenBackBar, #freeCornerSection { display: none; }
+  .btn-back-dash { width: 100%; background: linear-gradient(135deg,#2D1404,#5C2E0E); color: #FEF3C7; border: 1px solid #D97706; border-radius: 12px; padding: 10px 14px; font-size: 0.9rem; font-weight: 800; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .fc-card { background: #fff; border: 1.5px solid #FDE68A; border-radius: 16px; padding: 14px; box-shadow: 0 4px 14px rgba(45,20,4,0.06); }
+  .fc-instant-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+  .fc-inst-btn { background: linear-gradient(135deg,#16A34A,#15803D); color: #fff; border: none; border-radius: 12px; padding: 12px 4px; font-weight: 800; font-size: 0.92rem; cursor: pointer; box-shadow: 0 3px 8px rgba(21,128,61,0.25); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .fc-inst-btn:active { transform: scale(0.95); }
+  .fc-inst-btn small { font-size: 0.72rem; color: #DCFCE7; font-weight: 700; }
+  .stats-sub-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .stats-stab { padding: 8px; border-radius: 10px; border: 1.5px solid #D6D3D1; background: #FAFAF9; font-weight: 800; font-size: 0.85rem; cursor: pointer; color: #44403C; }
+  .stats-stab.active { background: #78350F; color: #fff; border-color: #78350F; }
+</style>
+<div id="subScreenBackBar">
+<button type="button" class="btn-back-dash" onclick="if(history.state && history.state.dashSection){ history.back(); } else { goScreen('dashboard', true); }">
+    <span>⬅ الرجوع للشاشة الرئيسية</span>
+    <span id="subScreenTitleBadge" style="background:rgba(255,255,255,0.15); padding:2px 10px; border-radius:8px; font-size:0.78rem;">القسم</span>
+  </button>
+</div>
+<div id="mainDashboardView">
+  <div class="dash-grid" style="gap:8px;">
+    <div class="dash-card" onclick="openDashSection('bread')" style="border-top:3px solid #78350F; padding:11px 8px;">
+      <div class="d-ico" style="background:#FEF3C7; color:#78350F; width:42px; height:42px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z"/><path d="M8 11v3"/><path d="M12 10v4"/><path d="M16 11v3"/></svg>
+      </div>
+      <div class="d-title">توزيع الخبز</div>
+      <div class="d-sub" id="dashBreadStat">عملاء اليومي والشهري والحر</div>
+    </div>
+
+    <div class="dash-card" onclick="openDashSection('freeCorner')" style="border-top:3px solid #15803D; padding:11px 8px;">
+      <div class="d-ico" style="background:#DCFCE7; color:#15803D; width:42px; height:42px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>
+      </div>
+      <div class="d-title">ركن البيع الحر</div>
+      <div class="d-sub" id="dashFreeStat" style="background:#F0FDF4; color:#15803D; border-color:#86EFAC;">0 رغيف (0 ج.م)</div>
+    </div>
+
+    <div class="dash-card" onclick="openDashSection('flour')" style="border-top:3px solid #D97706; padding:11px 8px;">
+      <div class="d-ico" style="background:#FEF9C3; color:#B45309; width:42px; height:42px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="m17 7-5 5-5-5"/><path d="m17 13-5 5-5-5"/></svg>
+      </div>
+      <div class="d-title">تسليم الدقيق</div>
+      <div class="d-sub" id="dashFlourStat">إدارة حصص الدقيق</div>
+    </div>
+
+    <div class="dash-card" onclick="openDashSection('doughReport')" style="border-top:3px solid #0284C7; padding:11px 8px;">
+      <div class="d-ico" style="background:#E0F2FE; color:#0369A1; width:42px; height:42px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+      </div>
+      <div class="d-title">الجرد اليومي</div>
+      <div class="d-sub" id="dashDrawerStat" style="background:#F0F9FF; color:#0369A1; border-color:#7DD3FC;">صافي الدرج: 0 ج.م</div>
+    </div>
+
+    <div class="dash-card" onclick="goScreen('add')" style="border-top:3px solid #7E22CE; padding:11px 8px;">
+      <div class="d-ico" style="background:#F3E8FF; color:#7E22CE; width:42px; height:42px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      </div>
+      <div class="d-title">إضافة عميل</div>
+      <div class="d-sub" style="background:#FAF5FF; color:#6B21A8; border-color:#D8B4FE;">يومي / شهري / حر / دقيق</div>
+    </div>
+
+    <div class="dash-card" onclick="goScreen('stats')" style="border-top:3px solid #E11D48; padding:11px 8px;">
+      <div class="d-ico" style="background:#FFE4E6; color:#BE123C; width:42px; height:42px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </div>
+      <div class="d-title">الإحصائيات</div>
+      <div class="d-sub" style="background:#FFF1F2; color:#BE123C; border-color:#FDA4AF;">إحصائيات الخبز والدقيق</div>
+    </div>
+
+    <div class="dash-card featured" onclick="goScreen('settings')" style="padding:11px 14px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="d-ico" style="background:#78350F; color:#fff; width:40px; height:40px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </div>
+        <div>
+          <div class="d-title">الإعدادات والأسعار والنسخ الاحتياطي</div>
+          <div style="font-size:0.73rem; color:#78350F; font-weight:600;">الأسعار، الحصص، التصدير والاستيراد</div>
+        </div>
+      </div>
+      <span style="font-size:1.1rem; color:#78350F; font-weight:800;">⬅</span>
+    </div>
+  </div>
+</div>
+
+<div id="freeCornerSection">
+  <div class="fc-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 style="margin:0; color:#5C2E0E; font-size:1.05rem;">💵 ركن البيع الحر (شباك)</h3>
+      <button type="button" onclick="undoLastFreeSale()" style="background:#FEE2E2; color:#B91C1C; border:1px solid #FCA5A5; border-radius:8px; padding:4px 10px; font-size:0.76rem; font-weight:800; cursor:pointer;">↩ تراجع عن آخر بيع</button>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#FFFBEB; border:1px solid #FDE68A; padding:6px 10px; border-radius:8px; margin-bottom:10px; font-size:0.78rem; font-weight:700; color:#78350F;">
+      <span>سعر الرغيف الحر (ج.م):</span>
+      <input type="text" inputmode="decimal" id="fcPriceInput" oninput="renderFreeCornerUI()" style="width:80px; padding:4px 6px; text-align:center; font-weight:800; font-size:0.95rem;">
+    </div>
+
+    <div style="display:flex; gap:6px; margin-bottom:6px;">
+  <input type="text" inputmode="decimal" id="fcLoavesInput" placeholder="عدد الأرغفة..." style="flex:1; min-width:0; text-align:center; font-size:0.9rem; font-weight:800; background:#FFFBEB; border-color:#F59E0B;">
+    
+      <button type="button" onclick="recordCustomFreeSale()" style="flex:1.2; background:#15803D; color:#fff; border:none; border-radius:10px; padding:11px; font-size:0.92rem; font-weight:800; cursor:pointer; box-shadow:0 3px 8px rgba(21,128,61,0.25);">✅ تسجيل البيع</button>
+    </div>
+
+    <details style="margin-top:10px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:6px 10px;">
+         <summary style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; font-weight:800; font-size:0.8rem; color:#1E293B; cursor:pointer; list-style:none; white-space:normal !important;">
+        <span>📋 سجل الشباك اليوم</span>
+        <span id="fcTodaySummaryBadge" style="background:#DCFCE7; color:#15803D; padding:2px 8px; border-radius:7px; font-size:0.76rem; font-weight:800;">0 رغيف | 0 ج.م</span>
+      </summary>
+   
+      <div id="fcTodayLogsList" style="max-height:200px; overflow-y:auto; margin-top:8px; border-top:1px dashed #CBD5E1; padding-top:6px;"></div>
+    </details>
+  </div>
+</div>
+
 <script>
 (function() {
-  window._currentScreenMode = 'home';
+  window._currentScreenMode = 'dashboard';
+  const mainContainer = document.querySelector('.container');
+  const backBar = document.getElementById('subScreenBackBar');
+  const dashView = document.getElementById('mainDashboardView');
+  const fcSection = document.getElementById('freeCornerSection');
+  if (mainContainer && backBar && dashView && fcSection) {
+    mainContainer.parentNode.insertBefore(backBar, mainContainer);
+    mainContainer.parentNode.insertBefore(dashView, mainContainer);
+    mainContainer.parentNode.insertBefore(fcSection, mainContainer);
+  }
 
-  window.goScreen = function(mode, btn) {
+  document.querySelectorAll('#toolsGridBody button').forEach(btn => {
+    if ((btn.innerText || '').includes('جرد يومي')) btn.style.display = 'none';
+  });
+
+  const statsBody = document.getElementById('statsBoxBody');
+  if (statsBody && !document.getElementById('statsInternalTabs')) {
+    const tabBar = document.createElement('div');
+    tabBar.id = 'statsInternalTabs';
+    tabBar.className = 'stats-sub-tabs';
+    tabBar.innerHTML = '<button type="button" id="stTabBread" class="stats-stab active" onclick="switchStatsSection(\'daily\')">🥖 إحصائيات الخبز</button><button type="button" id="stTabFlour" class="stats-stab" onclick="switchStatsSection(\'flour\')">🌾 إحصائيات الدقيق</button>';
+    statsBody.insertBefore(tabBar, statsBody.firstChild);
+  }
+
+  window.switchStatsSection = function(tabName) {
+    if (typeof switchTab === 'function') switchTab(tabName);
+    document.getElementById('stTabBread')?.classList.toggle('active', tabName !== 'flour');
+    document.getElementById('stTabFlour')?.classList.toggle('active', tabName === 'flour');
+    goScreen('stats');
+  };
+
+  function getActiveDateStr() {
+    const di = document.getElementById('workDate');
+    return (di && di.value) ? di.value : new Date().toISOString().split('T')[0];
+  }
+  window.refreshDashboardStats = function() {
+    const dateStr = getActiveDateStr();
+    const dough = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : {};
+    const fcLogs = Array.isArray(dough.freeWindowLogs) ? dough.freeWindowLogs : [];
+    const fcLoaves = fcLogs.reduce((s, x) => s + (Number(x.loaves) || 0), 0);
+
+    // إظهار عدد الأرغفة فقط في الخارج وإخفاء المبالغ المالية للخصوصية
+    if (document.getElementById('dashBreadStat')) document.getElementById('dashBreadStat').innerText = ((appData.clients?.daily?.length || 0) + (appData.clients?.monthly?.length || 0)) + ' عميل مسجل';
+    if (document.getElementById('dashFreeStat')) document.getElementById('dashFreeStat').innerText = fcLoaves + ' رغيف مباع اليوم';
+    if (document.getElementById('dashFlourStat')) document.getElementById('dashFlourStat').innerText = (appData.clients?.flour?.length || 0) + ' عميل دقيق';
+    if (document.getElementById('dashDrawerStat')) document.getElementById('dashDrawerStat').innerText = 'الإنتاج والدرج 🔒';
+  };
+
+  window.openDashSection = function(sec) {
+    window._activeDashSection = sec;
+    if (sec === 'bread') { if (typeof switchTab === 'function') switchTab('daily'); goScreen('home'); document.getElementById('subScreenTitleBadge').innerText = '🥖 توزيع الخبز'; }
+    else if (sec === 'flour') { if (typeof switchTab === 'function') switchTab('flour'); goScreen('home'); document.getElementById('subScreenTitleBadge').innerText = '🌾 تسليم الدقيق'; }
+    else if (sec === 'freeCorner') { goScreen('freeCorner'); }
+    else if (sec === 'doughReport') { goScreen('doughReport'); }
+  };
+  window.goScreen = async function(mode, fromPopState) {
+    const prevMode = window._currentScreenMode;
+
+    // التحقق من الباسورد من الخارج قبل فتح الجرد اليومي أو الإحصائيات
+    if (mode === 'doughReport') {
+      if (typeof checkDoughPinBeforeOpen === 'function') {
+        const ok = await checkDoughPinBeforeOpen();
+        if (!ok) return;
+      } else if (typeof verifyDoughPin === 'function') {
+        const ok = await verifyDoughPin();
+        if (!ok) return;
+      }
+    }
+    if (mode === 'stats') {
+      if (typeof verifyStatsLock === 'function') {
+        const ok = await verifyStatsLock();
+        if (!ok) return;
+      } else if (typeof openStatsWithLock === 'function') {
+        openStatsWithLock();
+      }
+    }
+
     window._currentScreenMode = mode;
-    document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-
     const elPrices = document.getElementById('dailySettingsBody')?.parentElement;
     const elTools = document.getElementById('toolsGridBody')?.parentElement;
     const elStats = document.getElementById('statsMainCard');
@@ -8052,61 +8397,170 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
     const elSearch = document.getElementById('searchInput')?.parentElement;
     const elClients = document.getElementById('clientsList');
     const accCard = document.getElementById('accordionShortcutsCard');
+    const doughBox = document.getElementById('doughReportBox') || document.getElementById('dr_trays')?.closest('.card, details');
 
-    // إخفاء جميع الأقسام الرئيسية أولاً
-    [elPrices, elTools, elStats, elAdd, elSearch, elClients, accCard].forEach(el => {
-      if (el) el.style.setProperty('display', 'none', 'important');
+    [elPrices, elTools, elStats, elAdd, elSearch, elClients, accCard, doughBox].forEach(el => { if (el) el.style.setProperty('display', 'none', 'important'); });
+    if (dashView) dashView.style.display = 'none';
+    if (fcSection) fcSection.style.display = 'none';
+    if (backBar) backBar.style.display = (mode === 'dashboard') ? 'none' : 'block';
+
+    const showShortcuts = (mode === 'home' && window._activeDashSection !== 'flour');
+    document.querySelectorAll('details, .card, summary').forEach(el => {
+      if ((el.textContent || '').includes('اختصارات سريعة')) {
+        const target = el.tagName === 'SUMMARY' ? el.parentElement : el;
+        target.style.setProperty('display', showShortcuts ? 'block' : 'none', 'important');
+      }
     });
 
-    // إخفاء أو إظهار شريط الاختصارات السريعة
-    document.querySelectorAll('.container > div').forEach(d => {
-      if (d.id === 'addClientBox') return; // لا تلمس صندوق إضافة العميل أبداً
+    document.querySelectorAll('.container > div, .container > details').forEach(d => {
+      if (d.id === 'addClientBox') return;
       const txt = d.textContent || '';
-      if (txt.includes('⭐') || txt.includes('اختصارات سريعة')) {
-        d.style.setProperty('display', (mode === 'home') ? 'block' : 'none', 'important');
+      if (txt.includes('جرد (') || d.querySelector('#dr_trays')) {
+        d.style.setProperty('display', (mode === 'doughReport') ? 'block' : 'none', 'important');
+        if (mode === 'doughReport' && d.tagName === 'DETAILS') d.open = true;
       }
     });
 
-    // إظهار القسم المطلوب فقط
-    if (mode === 'home') {
-      if (accCard) accCard.style.setProperty('display', 'block', 'important');
+    const titleBadge = document.getElementById('subScreenTitleBadge');
+    if (mode === 'dashboard') { if (dashView) dashView.style.display = 'block'; refreshDashboardStats(); }
+       else if (mode === 'home') {
+      if (accCard) accCard.style.setProperty('display', (window._activeDashSection !== 'flour') ? 'block' : 'none', 'important');
       if (elSearch) elSearch.style.setProperty('display', 'block', 'important');
-      if (elClients) elClients.style.setProperty('display', 'block', 'important');
-    } else if (mode === 'add') {
-      if (elAdd) {
-        elAdd.style.setProperty('display', 'block', 'important');
-        const addBody = document.getElementById('addClientBody');
-        if (addBody) addBody.style.setProperty('display', 'block', 'important');
-      }
-          } else if (mode === 'stats') {
-      if (elStats) {
-        elStats.style.setProperty('display', 'block', 'important');
-        const sb = document.getElementById('statsBoxBody');
-        const sa = document.getElementById('statsBoxArrow');
-        if (sb) { sb.classList.add('open'); sb.style.display = 'block'; }
-        if (sa) sa.innerText = '▲';
-      }
-    } else if (mode === 'prices') {
-      if (elPrices) {
-        elPrices.style.setProperty('display', 'block', 'important');
-        const pb = document.getElementById('dailySettingsBody');
-        const pa = document.getElementById('dailySettingsArrow');
-        if (pb) pb.style.display = 'block';
-        if (pa) pa.innerText = '▲';
-      }
-    } else if (mode === 'settings') {
-      if (elTools) {
-        elTools.style.setProperty('display', 'block', 'important');
-        const tb = document.getElementById('toolsGridBody');
-        const ta = document.getElementById('toolsGridArrow');
-        if (tb) tb.style.display = 'grid';
-        if (ta) ta.innerText = '▲';
-      }
+      if (elClients) elClients.style.setProperty('display', '', 'important');
     }
+   
+    else if (mode === 'freeCorner') { if (fcSection) fcSection.style.display = 'block'; if (titleBadge) titleBadge.innerText = '💵 ركن البيع الحر'; renderFreeCornerUI(); }
+    else if (mode === 'doughReport') { if (titleBadge) titleBadge.innerText = '📋 الجرد اليومي وصافي الدرج'; if (typeof calcDoughReportUI === 'function') calcDoughReportUI(); }
+    else if (mode === 'add') {
+      if (titleBadge) titleBadge.innerText = '➕ إضافة عميل جديد';
+      if (elAdd) { elAdd.style.setProperty('display', 'block', 'important'); const ab = document.getElementById('addClientBody'); if (ab) ab.style.setProperty('display', 'block', 'important'); }
+    }
+    else if (mode === 'stats') { if (titleBadge) titleBadge.innerText = '📊 الإحصائيات'; if (elStats) { elStats.style.setProperty('display', 'block', 'important'); const sb = document.getElementById('statsBoxBody'); if (sb) { sb.classList.add('open'); sb.style.display = 'block'; } } }
+    else if (mode === 'settings') {
+      if (titleBadge) titleBadge.innerText = '⚙️ الإعدادات والأسعار';
+      if (elPrices) { elPrices.style.setProperty('display', 'block', 'important'); const pb = document.getElementById('dailySettingsBody'); if (pb) pb.style.display = 'block'; }
+      if (elTools) { elTools.style.setProperty('display', 'block', 'important'); const tb = document.getElementById('toolsGridBody'); if (tb) tb.style.display = 'grid'; }
+    }
+        if (!fromPopState && prevMode === 'dashboard' && mode !== 'dashboard') {
+      history.pushState({ dashSection: mode }, '');
+    }
+
   };
 
-  goScreen('home', document.querySelector('.m-nav-btn'));
+  window.instantFreeSale = function(loaves) {
+    loaves = Number(loaves) || 0;
+    if (loaves <= 0) return;
+    const dateStr = getActiveDateStr();
+    const price = parseFloat(document.getElementById('fcPriceInput')?.value) || Number(appData.prices?.free) || Number(appData.defaultCashBreadPrice) || 1.25;
+
+    if (!appData.dailyDough) appData.dailyDough = {};
+    if (!appData.dailyDough[dateStr]) {
+      appData.dailyDough[dateStr] = { trays: 0, perTray: appData.defaultPerTray || 0, produced: 0, damaged: 0, cashSold: 0, actualLeft: 0, breadPrice: price, expenses: 0, drawerNet: 0, delivered: 0, net: 0, note: '' };
+    }
+    const d = appData.dailyDough[dateStr];
+    if (!Array.isArray(d.freeWindowLogs)) d.freeWindowLogs = [];
+
+    const amount = Number((loaves * price).toFixed(2));
+    const timeStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    d.freeWindowLogs.unshift({ id: 'fw_' + Date.now(), loaves: loaves, price: price, amount: amount, time: timeStr });
+
+    d.cashSold = (Number(d.cashSold) || 0) + loaves;
+    d.breadPrice = price;
+    d.delivered = typeof getTodayDeliveredTotal === 'function' ? getTodayDeliveredTotal(dateStr) : (d.delivered || 0);
+    d.net = (Number(d.produced) || 0) - (d.delivered + d.cashSold + (Number(d.damaged) || 0) + (Number(d.actualLeft) || 0));
+    const todayCash = typeof getTodayCashLogs === 'function' ? getTodayCashLogs().reduce((s, x) => s + x.amount, 0) : 0;
+    d.drawerNet = Number((((d.cashSold * price) + todayCash) - (Number(d.expenses) || 0)).toFixed(2));
+    d.updatedAt = Date.now();
+
+    if (document.getElementById('dr_cash_sold')) document.getElementById('dr_cash_sold').value = d.cashSold;
+    if (typeof saveAll === 'function') saveAll(true);
+    renderFreeCornerUI();
+    refreshDashboardStats();
+  };
+
+  window.recordCustomFreeSale = function() {
+    const inp = document.getElementById('fcLoavesInput');
+    const val = parseFloat(inp?.value) || 0;
+    if (val <= 0) { alert('أدخل عدد الأرغفة'); return; }
+    instantFreeSale(val);
+    if (inp) inp.value = '';
+  };
+
+  window.undoLastFreeSale = function() {
+    const dateStr = getActiveDateStr();
+    const d = appData.dailyDough && appData.dailyDough[dateStr];
+    if (!d || !Array.isArray(d.freeWindowLogs) || d.freeWindowLogs.length === 0) return;
+    deleteFreeCornerSale(d.freeWindowLogs[0].id);
+  };
+
+  window.deleteFreeCornerSale = function(id) {
+    const dateStr = getActiveDateStr();
+    const d = appData.dailyDough && appData.dailyDough[dateStr];
+    if (!d || !Array.isArray(d.freeWindowLogs)) return;
+    const target = d.freeWindowLogs.find(x => x.id === id);
+    if (!target) return;
+
+    d.freeWindowLogs = d.freeWindowLogs.filter(x => x.id !== id);
+    d.cashSold = Math.max(0, (Number(d.cashSold) || 0) - (Number(target.loaves) || 0));
+    const price = Number(d.breadPrice) || 1.25;
+    d.net = (Number(d.produced) || 0) - ((Number(d.delivered) || 0) + d.cashSold + (Number(d.damaged) || 0) + (Number(d.actualLeft) || 0));
+    const todayCash = typeof getTodayCashLogs === 'function' ? getTodayCashLogs().reduce((s, x) => s + x.amount, 0) : 0;
+    d.drawerNet = Number((((d.cashSold * price) + todayCash) - (Number(d.expenses) || 0)).toFixed(2));
+    d.updatedAt = Date.now();
+
+    if (document.getElementById('dr_cash_sold')) document.getElementById('dr_cash_sold').value = d.cashSold;
+    if (typeof saveAll === 'function') saveAll(true);
+    renderFreeCornerUI();
+    refreshDashboardStats();
+  };
+
+  window.renderFreeCornerUI = function() {
+    const priceInp = document.getElementById('fcPriceInput');
+    if (priceInp && !priceInp.value) priceInp.value = appData.prices?.free || appData.defaultCashBreadPrice || 1.25;
+    const price = parseFloat(priceInp?.value) || 1.25;
+
+    const grid = document.getElementById('fcInstantButtons');
+    if (grid) {
+      grid.innerHTML = [5, 10, 20, 50, 100, 200].map(n =>
+        '<button type="button" class="fc-inst-btn" onclick="instantFreeSale(' + n + ')"><span>+' + n + ' رغيف</span><small>' + (n * price).toFixed(2) + ' ج.م</small></button>'
+      ).join('');
+    }
+
+    const dateStr = getActiveDateStr();
+    const d = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : {};
+    const logs = Array.isArray(d.freeWindowLogs) ? d.freeWindowLogs : [];
+    const totalLoaves = logs.reduce((s, x) => s + (Number(x.loaves) || 0), 0);
+    const totalMoney = logs.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    if (document.getElementById('fcTodaySummaryBadge')) document.getElementById('fcTodaySummaryBadge').innerText = totalLoaves + ' رغيف | ' + totalMoney.toFixed(2) + ' ج.م';
+    const list = document.getElementById('fcTodayLogsList');
+    if (list) {
+      list.innerHTML = logs.length === 0 ? '<div style="text-align:center;color:#94A3B8;font-size:0.8rem;padding:8px;">اضغط على أي زر أخضر أعلاه للتسجيل الفوري</div>' :
+      logs.map(item => '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px dashed #E2E8F0;font-size:0.82rem;"><span><b>' + item.loaves + ' رغيف</b> <small style="color:#64748B;">(' + item.time + ')</small></span><span style="display:flex;align-items:center;gap:8px;"><b style="color:#15803D;">' + Number(item.amount).toFixed(2) + ' ج.م</b><button type="button" onclick="deleteFreeCornerSale(\'' + item.id + '\')" style="background:#FEE2E2;color:#DC2626;border:none;border-radius:5px;padding:2px 6px;font-weight:bold;cursor:pointer;">✕</button></span></div>').join('');
+    }
+    
+  };
+
+  const origRender = window.render;
+  if (typeof origRender === 'function') {
+    window.render = function() {
+      origRender.apply(this, arguments);
+      document.querySelectorAll('#clientsList .person-card').forEach(card => {
+        const title = card.querySelector('.p-title')?.innerText || '';
+        if (title.trim() === 'بيع حر' || title.includes('\nبيع حر')) card.style.display = 'none';
+      });
+      refreshDashboardStats();
+      if (window._currentScreenMode !== 'home') {
+        const elSearch = document.getElementById('searchInput')?.parentElement;
+        const elClients = document.getElementById('clientsList');
+        if (elSearch) elSearch.style.setProperty('display', 'none', 'important');
+        if (elClients) elClients.style.setProperty('display', 'none', 'important');
+      }
+    };
+  }
+
+  goScreen('dashboard');
 })();
+   
   (function() {
     const LOCAL_LOCK_KEY = 'statsLockConfig_v2';
     const UNLOCK_KEY = 'statsUnlockedSession_v2';
@@ -10060,6 +10514,71 @@ body {
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06) !important;
 }
 </style>
+<script>
+(function() {
+  window.checkUnifiedLock = async function(targetLabel) {
+    const cfg = (typeof appData !== 'undefined' && appData && appData.statsLock && !appData.statsLock.removed)
+      ? appData.statsLock
+      : JSON.parse(localStorage.getItem('statsLockConfig_v2') || 'null');
 
+    if (!cfg || !cfg.pinHash) return true;
+
+    const entered = prompt('🔒 أدخل الرقم السري لفتح (' + targetLabel + '):');
+    if (entered === null) return false;
+
+    const clean = String(entered || '').trim().toLowerCase();
+    const text = 'raghefna_pin::' + clean;
+    let enteredHash = '';
+    if (window.crypto && window.crypto.subtle) {
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      enteredHash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    if (enteredHash === cfg.pinHash) {
+      sessionStorage.setItem('statsUnlockedSession_v2', '1');
+      return true;
+    } else {
+      alert('❌ الرقم السري غير صحيح!');
+      return false;
+    }
+  };
+
+  const prevGoScreen = window.goScreen;
+  if (typeof prevGoScreen === 'function') {
+    window.goScreen = async function(mode) {
+      if (mode === 'dashboard') {
+        // إعادة القفل فوراً بمجرد الرجوع للشاشة الرئيسية
+        sessionStorage.removeItem('statsUnlockedSession_v2');
+      } else if (mode === 'stats') {
+        const ok = await window.checkUnifiedLock('الإحصائيات');
+        if (!ok) return;
+      } else if (mode === 'doughReport') {
+        const ok = await window.checkUnifiedLock('الجرد اليومي وصافي الدرج');
+        if (!ok) return;
+      }
+      return prevGoScreen.apply(this, arguments);
+    };
+  }
+    // إضافة أزرار التبديل بين عميل خبز وعميل دقيق داخل شاشة إضافة عميل
+  const addBody = document.getElementById('addClientBody');
+  if (addBody && !document.getElementById('addInternalTabs')) {
+    const addTabBar = document.createElement('div');
+    addTabBar.id = 'addInternalTabs';
+    addTabBar.className = 'stats-sub-tabs';
+    addTabBar.style.marginBottom = '10px';
+    addTabBar.innerHTML =
+      '<button type="button" id="addTabBread" class="stats-stab active" onclick="switchAddClientType(\'daily\')">🥖 عميل خبز</button>' +
+      '<button type="button" id="addTabFlour" class="stats-stab" onclick="switchAddClientType(\'flour\')">🌾 عميل دقيق</button>';
+    addBody.insertBefore(addTabBar, addBody.firstChild);
+  }
+
+  window.switchAddClientType = function(tabName) {
+    if (typeof switchTab === 'function') switchTab(tabName);
+    document.getElementById('addTabBread')?.classList.toggle('active', tabName !== 'flour');
+    document.getElementById('addTabFlour')?.classList.toggle('active', tabName === 'flour');
+    if (typeof goScreen === 'function') goScreen('add');
+  };
+})();
+</script>
 </body>
 </html>
