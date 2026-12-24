@@ -3499,9 +3499,12 @@ function mergeData(local, remote) {
             const base = JSON.parse(JSON.stringify(((ld.updatedAt || 0) >= (rd.updatedAt || 0)) ? ld : rd));
             const mergedFreeLogs = filterAndMergeLogs(ld.freeWindowLogs || [], rd.freeWindowLogs || []);
             if (mergedFreeLogs.length > 0 || (ld.freeWindowLogs && ld.freeWindowLogs.length) || (rd.freeWindowLogs && rd.freeWindowLogs.length)) {
-                mergedFreeLogs.sort(function(a, b) {
-                    return (Number(b.id) || 0) - (Number(a.id) || 0);
-                });
+          mergedFreeLogs.sort(function(a, b) {
+    const numA = Number(String(a.id || '').replace(/\D/g, '')) || 0;
+    const numB = Number(String(b.id || '').replace(/\D/g, '')) || 0;
+    return numB - numA;
+});
+    
                 base.freeWindowLogs = mergedFreeLogs;
                 const logsTotalLoaves = mergedFreeLogs.reduce(function(sum, x) {
                     return sum + (Number(x.loaves) || 0);
@@ -8404,11 +8407,13 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
     document.getElementById('stTabFlour')?.classList.toggle('active', tabName === 'flour');
     goScreen('stats');
   };
-
-  function getActiveDateStr() {
+function getActiveDateStr() {
     const di = document.getElementById('workDate');
-    return (di && di.value) ? di.value : new Date().toISOString().split('T')[0];
-  }
+    if (di && di.value) return di.value;
+    if (typeof currentDay !== 'undefined' && currentDay) return currentDay;
+    return (typeof getTodayIso === 'function') ? getTodayIso() : new Date().toLocaleDateString('en-CA');
+}
+
   window.refreshDashboardStats = function() {
     const dateStr = getActiveDateStr();
     const dough = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : {};
@@ -8609,7 +8614,8 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
 
     const dateStr = getActiveDateStr();
     const d = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : {};
-    const logs = Array.isArray(d.freeWindowLogs) ? d.freeWindowLogs : [];
+    const logs = Array.isArray(d.freeWindowLogs) ? d.freeWindowLogs : (d.freeWindowLogs && typeof d.freeWindowLogs === 'object' ? Object.values(d.freeWindowLogs) : []);
+
     const totalLoaves = logs.reduce((s, x) => s + (Number(x.loaves) || 0), 0);
     const totalMoney = logs.reduce((s, x) => s + (Number(x.amount) || 0), 0);
     if (document.getElementById('fcTodaySummaryBadge')) document.getElementById('fcTodaySummaryBadge').innerText = totalLoaves + ' رغيف | ' + totalMoney.toFixed(2) + ' ج.م';
@@ -10675,8 +10681,8 @@ body {
   document.documentElement.classList.add('app-ready');
 })();
 </script>
-  <div id="dailyTxModal" style="display:none; position:fixed; inset:0; background:rgba(69,26,3,0.65); z-index:99999; align-items:center; justify-content:center; padding:12px; backdrop-filter:blur(2px);">
-  <div style="background:#FFFBEB; width:100%; max-width:520px; max-height:88vh; border-radius:16px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.3); border:1px solid #FDE68A;">
+  <div id="dailyTxModal" style="display:none; position:fixed; inset:0; background:#FFFBEB; z-index:99999; flex-direction:column;">
+  <div style="background:#FFFBEB; width:100%; height:100%; display:flex; flex-direction:column; overflow:hidden;">
     <div style="background:linear-gradient(135deg,#451A03,#78350F); color:#fff; padding:13px 16px; display:flex; justify-content:space-between; align-items:center;">
       <div>
         <div style="font-size:1.02rem; font-weight:800;">📋 سجل معاملات اليوم</div>
@@ -10738,33 +10744,37 @@ body {
     }
     return '';
   }
-
-  function collectDayTransactions(dateStr) {
+function collectDayTransactions(dateStr) {
     const items = [];
     if (typeof appData === 'undefined' || !appData) return items;
 
     const altDate = dateStr.replace(/-/g, '/');
     const dough = (appData.dailyDough && (appData.dailyDough[dateStr] || appData.dailyDough[altDate])) || null;
-    if (dough && Array.isArray(dough.freeWindowLogs)) {
-      dough.freeWindowLogs.forEach(x => {
-        items.push({
-          cat: 'window',
-          badge: 'بيع حر (شباك)',
-          color: '#15803D',
-          bg: '#DCFCE7',
-          title: (x.loaves || 0) + ' رغيف حر',
-          amountText: Number(x.amount || 0).toFixed(2) + ' ج.م',
-          time: formatTimeFromItem(x),
-          ts: Number(x.id) || 0,
-          note: x.note || ''
-        });
+    
+    // 1. مبيعات الشباك (البيع الحر) - يدعم المصفوفة والكائن من السحابة
+    const rawWinLogs = dough ? dough.freeWindowLogs : null;
+    const winLogs = Array.isArray(rawWinLogs) ? rawWinLogs : (rawWinLogs && typeof rawWinLogs === 'object' ? Object.values(rawWinLogs) : []);
+    winLogs.forEach(x => {
+      if (!x) return;
+      const amt = Number(x.amount || ((Number(x.loaves) || 0) * (Number(x.price) || Number(dough.breadPrice) || 1.25)));
+      items.push({
+        cat: 'window',
+        badge: 'بيع حر (شباك)',
+        color: '#15803D',
+        bg: '#DCFCE7',
+        title: (x.loaves || 0) + ' رغيف حر',
+        amountText: amt.toFixed(2) + ' ج.م',
+        time: formatTimeFromItem(x),
+        ts: Number(String(x.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
+        note: x.note || ''
       });
-    }
+    });
 
     const allClientsList = [];
     ['daily', 'monthly', 'flour'].forEach(tab => {
-      (appData.clients && appData.clients[tab] ? appData.clients[tab] : []).forEach(c => {
-        allClientsList.push({ id: String(c.id), name: c.name || 'عميل', tab: tab });
+      const cArr = Array.isArray(appData.clients?.[tab]) ? appData.clients[tab] : Object.values(appData.clients?.[tab] || {});
+      cArr.forEach(c => {
+        if (c) allClientsList.push({ id: String(c.id), name: c.name || 'عميل', tab: tab });
       });
     });
 
@@ -10778,6 +10788,7 @@ body {
       return 'عميل';
     }
 
+    // 2. سجلات صرف الخبز والدقيق وتحصيل العملاء
     const records = appData.records || {};
     Object.keys(records).forEach(recKey => {
       const rec = records[recKey];
@@ -10785,83 +10796,93 @@ body {
       const cName = findClientByRecKey(recKey, rec);
       const isFlourTab = recKey.startsWith('flour_');
 
-      if (Array.isArray(rec.logs)) {
-        rec.logs.forEach(l => {
-          if (l.date === dateStr || l.date === altDate) {
-            const qty = Number(l.amount || l.kg || l.loaves || 0);
-            items.push({
-              cat: isFlourTab ? 'flour' : 'bread',
-              badge: isFlourTab ? 'تسليم دقيق' : 'صرف خبز',
-              color: isFlourTab ? '#B45309' : '#9A3412',
-              bg: isFlourTab ? '#FEF3C7' : '#FFEDD5',
-              title: cName,
-              amountText: qty + (isFlourTab ? ' كجم/شيكارة' : ' رغيف'),
-              time: formatTimeFromItem(l),
-              ts: Number(String(l.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
-              note: l.note || ''
-            });
-          }
-        });
-      }
+      const rLogs = Array.isArray(rec.logs) ? rec.logs : Object.values(rec.logs || {});
+      rLogs.forEach(l => {
+        if (l && (l.date === dateStr || l.date === altDate)) {
+          const qty = Number(l.amount || l.kg || l.loaves || 0);
+          items.push({
+            cat: isFlourTab ? 'flour' : 'bread',
+            badge: isFlourTab ? 'تسليم دقيق' : 'صرف خبز',
+            color: isFlourTab ? '#B45309' : '#9A3412',
+            bg: isFlourTab ? '#FEF3C7' : '#FFEDD5',
+            title: cName,
+            amountText: qty + (isFlourTab ? ' كجم' : ' رغيف'),
+            time: formatTimeFromItem(l),
+            ts: Number(String(l.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
+            note: l.note || ''
+          });
+        }
+      });
 
-      if (Array.isArray(rec.paymentLogs)) {
-        rec.paymentLogs.forEach(p => {
-          if (p.date === dateStr || p.date === altDate) {
-            items.push({
-              cat: 'pay',
-              badge: 'تحصيل / سداد',
-              color: '#0369A1',
-              bg: '#E0F2FE',
-              title: cName,
-              amountText: Number(p.amount || 0).toFixed(2) + ' ج.م',
-              time: formatTimeFromItem(p),
-              ts: Number(String(p.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
-              note: p.note || ''
-            });
-          }
+      const pLogs = Array.isArray(rec.paymentLogs) ? rec.paymentLogs : Object.values(rec.paymentLogs || {});
+      pLogs.forEach(p => {
+        if (p && (p.date === dateStr || p.date === altDate)) {
+          items.push({
+            cat: 'pay',
+            badge: 'تحصيل / سداد',
+            color: '#0369A1',
+            bg: '#E0F2FE',
+            title: cName,
+            amountText: Number(p.amount || 0).toFixed(2) + ' ج.م',
+            time: formatTimeFromItem(p),
+            ts: Number(String(p.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
+            note: p.note || ''
+          });
+        }
+      });
+    });
+
+    // 3. النقدية اليومية الإضافية (مع استبعاد السداد الجماعي المكرر)
+    const cashLogs = Array.isArray(appData.dailyCashLog) ? appData.dailyCashLog : Object.values(appData.dailyCashLog || {});
+    cashLogs.forEach(c => {
+      if (c && (c.date === dateStr || c.date === altDate)) {
+        const noteStr = String(c.note || '');
+        if (noteStr.includes('سداد يومي جماعي') || noteStr.includes('سداد جماعي')) return; // منع التكرار
+        items.push({
+          cat: 'flour',
+          badge: 'نقدية يومية',
+          color: '#6D28D9',
+          bg: '#EDE9FE',
+          title: noteStr || 'إيراد نقدي إضافي',
+          amountText: Number(c.amount || 0).toFixed(2) + ' ج.م',
+          time: formatTimeFromItem(c),
+          ts: Number(String(c.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
+          note: ''
         });
       }
     });
 
-    if (Array.isArray(appData.dailyCashLog)) {
-      appData.dailyCashLog.forEach(c => {
-        if (c.date === dateStr || c.date === altDate) {
-          items.push({
-            cat: 'flour',
-            badge: 'نقدية يومية',
-            color: '#6D28D9',
-            bg: '#EDE9FE',
-            title: c.note || 'إيراد نقدي إضافي',
-            amountText: Number(c.amount || 0).toFixed(2) + ' ج.م',
-            time: formatTimeFromItem(c),
-            ts: Number(String(c.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
-            note: ''
-          });
-        }
-      });
-    }
-
+    // 4. وارد الدقيق للمخزن (تصحيح حساب الشكائر والكيلوجرامات)
     const monthKey = dateStr.slice(0, 7);
-    const inLogs = (appData.flourInLogs && appData.flourInLogs[monthKey]) || [];
+    const rawInLogs = (appData.flourInLogs && appData.flourInLogs[monthKey]) || [];
+    const inLogs = Array.isArray(rawInLogs) ? rawInLogs : Object.values(rawInLogs || {});
     inLogs.forEach(f => {
-      if (f.date === dateStr || f.date === altDate) {
+      if (f && (f.date === dateStr || f.date === altDate)) {
+        let flourDisplay = '';
+        if (f.sacks) {
+          flourDisplay = f.sacks + ' شيكارة';
+        } else {
+          const val = Number(f.kg || f.amount || 0);
+          flourDisplay = (val >= 50 && val % 50 === 0) ? (val / 50) + ' شيكارة (' + val + ' كجم)' : val + ' كجم';
+        }
         items.push({
           cat: 'flour',
           badge: 'وارد دقيق للمخزن',
           color: '#047857',
           bg: '#D1FAE5',
-          title: f.note || f.supplier || 'استلام دقيق',
-          amountText: (f.sacks || f.kg || f.amount || 0) + ' شيكارة',
+          title: f.supplier || f.note || 'استلام دقيق للمخزن',
+          amountText: flourDisplay,
           time: formatTimeFromItem(f),
           ts: Number(String(f.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
-          note: ''
+          note: (f.supplier && f.note && f.supplier !== f.note) ? f.note : ''
         });
       }
     });
 
     items.sort((a, b) => b.ts - a.ts);
     return items;
-  }
+}
+
     window.renderDailyTransactionsList = function() {
     const dateStr = (typeof getActiveDateStr === 'function') ? getActiveDateStr() : new Date().toISOString().slice(0, 10);
     document.getElementById('dtxDateLabel').innerText = 'تاريخ العمل: ' + dateStr;
