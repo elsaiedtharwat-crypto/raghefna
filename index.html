@@ -10685,7 +10685,7 @@ body {
       <button type="button" onclick="document.getElementById('dailyTxModal').style.display='none'" style="background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:8px; width:32px; height:32px; font-size:1rem; font-weight:800; cursor:pointer;">✕</button>
     </div>
     <div id="dtxSummaryBar" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:10px 12px; background:#FEF3C7; border-bottom:1px solid #FDE68A; text-align:center;"></div>
-    <div id="dtxFilterTabs" style="display:flex; gap:5px; padding:8px 12px; overflow-x:auto; border-bottom:1px solid #FDE68A; background:#FFFBEB;">
+    <div id="dtxFilterTabs" style="display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px; border-bottom:1px solid #FDE68A; background:#FFFBEB;">
       <button type="button" onclick="setDailyTxFilter('all', this)" class="dtx-fbtn active" style="padding:5px 10px; border-radius:8px; border:1px solid #78350F; background:#78350F; color:#fff; font-size:0.76rem; font-weight:800; white-space:nowrap; cursor:pointer;">الكل</button>
       <button type="button" onclick="setDailyTxFilter('window', this)" class="dtx-fbtn" style="padding:5px 10px; border-radius:8px; border:1px solid #FDE68A; background:#FEF3C7; color:#78350F; font-size:0.76rem; font-weight:800; white-space:nowrap; cursor:pointer;">💵 شباك</button>
       <button type="button" onclick="setDailyTxFilter('bread', this)" class="dtx-fbtn" style="padding:5px 10px; border-radius:8px; border:1px solid #FDE68A; background:#FEF3C7; color:#78350F; font-size:0.76rem; font-weight:800; white-space:nowrap; cursor:pointer;">🥖 صرف خبز</button>
@@ -10728,12 +10728,23 @@ body {
     }
     renderDailyTransactionsList();
   };
+  function formatTimeFromItem(item) {
+    if (item.time) return item.time;
+    const rawTs = Number(item.ts || item.updatedAt || item.createdAt || String(item.id || '').replace(/\D/g, '').slice(0, 13));
+    if (rawTs && rawTs > 1600000000000) {
+      try {
+        return new Date(rawTs).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {}
+    }
+    return '';
+  }
 
   function collectDayTransactions(dateStr) {
     const items = [];
     if (typeof appData === 'undefined' || !appData) return items;
 
-    const dough = appData.dailyDough && appData.dailyDough[dateStr];
+    const altDate = dateStr.replace(/-/g, '/');
+    const dough = (appData.dailyDough && (appData.dailyDough[dateStr] || appData.dailyDough[altDate])) || null;
     if (dough && Array.isArray(dough.freeWindowLogs)) {
       dough.freeWindowLogs.forEach(x => {
         items.push({
@@ -10743,32 +10754,40 @@ body {
           bg: '#DCFCE7',
           title: (x.loaves || 0) + ' رغيف حر',
           amountText: Number(x.amount || 0).toFixed(2) + ' ج.م',
-          time: x.time || '',
+          time: formatTimeFromItem(x),
           ts: Number(x.id) || 0,
           note: x.note || ''
         });
       });
     }
 
-    const clientNames = {};
+    const allClientsList = [];
     ['daily', 'monthly', 'flour'].forEach(tab => {
       (appData.clients && appData.clients[tab] ? appData.clients[tab] : []).forEach(c => {
-        clientNames[String(c.id)] = c.name || 'عميل';
+        allClientsList.push({ id: String(c.id), name: c.name || 'عميل', tab: tab });
       });
     });
+
+    function findClientByRecKey(recKey, recObj) {
+      if (recObj && recObj.clientName) return recObj.clientName;
+      for (let i = 0; i < allClientsList.length; i++) {
+        if (recKey.indexOf('_' + allClientsList[i].id + '_') !== -1 || recKey.endsWith('_' + allClientsList[i].id)) {
+          return allClientsList[i].name;
+        }
+      }
+      return 'عميل';
+    }
 
     const records = appData.records || {};
     Object.keys(records).forEach(recKey => {
       const rec = records[recKey];
       if (!rec) return;
-      const parts = recKey.split('_');
-      const cid = parts.length >= 2 ? parts[1] : '';
-      const cName = clientNames[cid] || rec.clientName || 'عميل';
+      const cName = findClientByRecKey(recKey, rec);
       const isFlourTab = recKey.startsWith('flour_');
 
       if (Array.isArray(rec.logs)) {
         rec.logs.forEach(l => {
-          if (l.date === dateStr) {
+          if (l.date === dateStr || l.date === altDate) {
             const qty = Number(l.amount || l.kg || l.loaves || 0);
             items.push({
               cat: isFlourTab ? 'flour' : 'bread',
@@ -10777,8 +10796,8 @@ body {
               bg: isFlourTab ? '#FEF3C7' : '#FFEDD5',
               title: cName,
               amountText: qty + (isFlourTab ? ' كجم/شيكارة' : ' رغيف'),
-              time: l.time || '',
-              ts: Number(l.id) || 0,
+              time: formatTimeFromItem(l),
+              ts: Number(String(l.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
               note: l.note || ''
             });
           }
@@ -10787,7 +10806,7 @@ body {
 
       if (Array.isArray(rec.paymentLogs)) {
         rec.paymentLogs.forEach(p => {
-          if (p.date === dateStr) {
+          if (p.date === dateStr || p.date === altDate) {
             items.push({
               cat: 'pay',
               badge: 'تحصيل / سداد',
@@ -10795,8 +10814,8 @@ body {
               bg: '#E0F2FE',
               title: cName,
               amountText: Number(p.amount || 0).toFixed(2) + ' ج.م',
-              time: p.time || '',
-              ts: Number(p.id) || 0,
+              time: formatTimeFromItem(p),
+              ts: Number(String(p.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
               note: p.note || ''
             });
           }
@@ -10806,7 +10825,7 @@ body {
 
     if (Array.isArray(appData.dailyCashLog)) {
       appData.dailyCashLog.forEach(c => {
-        if (c.date === dateStr) {
+        if (c.date === dateStr || c.date === altDate) {
           items.push({
             cat: 'flour',
             badge: 'نقدية يومية',
@@ -10814,8 +10833,8 @@ body {
             bg: '#EDE9FE',
             title: c.note || 'إيراد نقدي إضافي',
             amountText: Number(c.amount || 0).toFixed(2) + ' ج.م',
-            time: c.time || '',
-            ts: Number(c.id) || 0,
+            time: formatTimeFromItem(c),
+            ts: Number(String(c.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
             note: ''
           });
         }
@@ -10825,7 +10844,7 @@ body {
     const monthKey = dateStr.slice(0, 7);
     const inLogs = (appData.flourInLogs && appData.flourInLogs[monthKey]) || [];
     inLogs.forEach(f => {
-      if (f.date === dateStr) {
+      if (f.date === dateStr || f.date === altDate) {
         items.push({
           cat: 'flour',
           badge: 'وارد دقيق للمخزن',
@@ -10833,8 +10852,8 @@ body {
           bg: '#D1FAE5',
           title: f.note || f.supplier || 'استلام دقيق',
           amountText: (f.sacks || f.kg || f.amount || 0) + ' شيكارة',
-          time: f.time || '',
-          ts: Number(f.id) || 0,
+          time: formatTimeFromItem(f),
+          ts: Number(String(f.id || '').replace(/\D/g, '').slice(0, 13)) || 0,
           note: ''
         });
       }
@@ -10843,8 +10862,7 @@ body {
     items.sort((a, b) => b.ts - a.ts);
     return items;
   }
-
-  window.renderDailyTransactionsList = function() {
+    window.renderDailyTransactionsList = function() {
     const dateStr = (typeof getActiveDateStr === 'function') ? getActiveDateStr() : new Date().toISOString().slice(0, 10);
     document.getElementById('dtxDateLabel').innerText = 'تاريخ العمل: ' + dateStr;
 
@@ -10856,40 +10874,41 @@ body {
     const collectedCash = allItems.filter(x => x.cat === 'pay').reduce((s, x) => s + (parseFloat(x.amountText) || 0), 0);
 
     document.getElementById('dtxSummaryBar').innerHTML = `
-      <div style="background:#fff; padding:6px; border-radius:8px; border:1px solid #E2E8F0;">
-        <div style="font-size:0.7rem; color:#64748B; font-weight:700;">عدد الحركات</div>
-        <div style="font-size:0.92rem; font-weight:800; color:#1E293B;">${totalCount}</div>
+      <div style="background:#fff; padding:6px; border-radius:8px; border:1px solid #FDE68A;">
+        <div style="font-size:0.7rem; color:#78350F; font-weight:700;">عدد الحركات</div>
+        <div style="font-size:0.92rem; font-weight:800; color:#451A03;">${totalCount}</div>
       </div>
-      <div style="background:#fff; padding:6px; border-radius:8px; border:1px solid #E2E8F0;">
-        <div style="font-size:0.7rem; color:#64748B; font-weight:700;">مبيعات الشباك</div>
-        <div style="font-size:0.92rem; font-weight:800; color:#15803D;">${windowCash.toFixed(0)} ج.م</div>
+      <div style="background:#fff; padding:6px; border-radius:8px; border:1px solid #FDE68A;">
+        <div style="font-size:0.7rem; color:#78350F; font-weight:700;">مبيعات الشباك</div>
+        <div style="font-size:0.92rem; font-weight:800; color:#15803D;">${windowCash.toFixed(2)} ج.م</div>
       </div>
-      <div style="background:#fff; padding:6px; border-radius:8px; border:1px solid #E2E8F0;">
-        <div style="font-size:0.7rem; color:#64748B; font-weight:700;">تحصيل العملاء</div>
-        <div style="font-size:0.92rem; font-weight:800; color:#0369A1;">${collectedCash.toFixed(0)} ج.م</div>
+      <div style="background:#fff; padding:6px; border-radius:8px; border:1px solid #FDE68A;">
+        <div style="font-size:0.7rem; color:#78350F; font-weight:700;">تحصيل العملاء</div>
+        <div style="font-size:0.92rem; font-weight:800; color:#0369A1;">${collectedCash.toFixed(2)} ج.م</div>
       </div>
     `;
 
     const listEl = document.getElementById('dtxListContainer');
     if (filtered.length === 0) {
-      listEl.innerHTML = '<div style="text-align:center; color:#94A3B8; padding:25px 10px; font-size:0.85rem; font-weight:700;">لا توجد معاملات مسجلة في هذا القسم لهذا التاريخ</div>';
+      listEl.innerHTML = '<div style="text-align:center; color:#92400E; padding:25px 10px; font-size:0.85rem; font-weight:700;">لا توجد معاملات مسجلة في هذا القسم لهذا التاريخ</div>';
       return;
     }
 
     listEl.innerHTML = filtered.map(item => `
-      <div style="background:#fff; border:1px solid #E2E8F0; border-radius:10px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div style="background:#fff; border:1px solid #FDE68A; border-radius:10px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div style="min-width:0;">
           <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
             <span style="background:${item.bg}; color:${item.color}; font-size:0.7rem; font-weight:800; padding:2px 7px; border-radius:6px;">${item.badge}</span>
-            ${item.time ? `<span style="font-size:0.7rem; color:#64748B;">🕒 ${item.time}</span>` : ''}
+            ${item.time ? `<span style="font-size:0.7rem; color:#78350F;">🕒 ${item.time}</span>` : ''}
           </div>
-          <div style="font-size:0.88rem; font-weight:800; color:#1E293B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</div>
-          ${item.note ? `<div style="font-size:0.74rem; color:#64748B; margin-top:2px;">📝 ${item.note}</div>` : ''}
+          <div style="font-size:0.88rem; font-weight:800; color:#451A03; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</div>
+          ${item.note ? `<div style="font-size:0.74rem; color:#78350F; margin-top:2px;">📝 ${item.note}</div>` : ''}
         </div>
         <div style="font-size:0.9rem; font-weight:800; color:${item.color}; white-space:nowrap;">${item.amountText}</div>
       </div>
     `).join('');
   };
+
 })();
 </script>
 <script>
