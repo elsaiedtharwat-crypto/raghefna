@@ -2527,7 +2527,7 @@ function updateFlourField(clientId, field, val) {
     if (field === 'flourStopDays') {
         const daysVal = Math.min(30, Math.max(0, parseInt(num) || 0));
         rec.flourStopDays = daysVal;
-        rec.flourStopManualDate = new Date().toISOString().slice(0, 10);
+rec.flourStopManualDate = getTodayIso();
     }
 
     const inputPrice = parseFloat(document.getElementById('pFlour').value);
@@ -3496,7 +3496,15 @@ function mergeData(local, remote) {
         const ld = local.dailyDough ? local.dailyDough[dKey] : null;
         const rd = remote.dailyDough ? remote.dailyDough[dKey] : null;
         if (ld && rd) {
-            const base = JSON.parse(JSON.stringify(((ld.updatedAt || 0) >= (rd.updatedAt || 0)) ? ld : rd));
+          const base = JSON.parse(JSON.stringify(((ld.updatedAt || 0) >= (rd.updatedAt || 0)) ? ld : rd));
+['trays', 'perTray', 'produced', 'damaged', 'actualLeft', 'expenses'].forEach(function(field) {
+    if ((!base[field] || Number(base[field]) === 0)) {
+        const altVal = Number(ld[field]) || Number(rd[field]) || 0;
+        if (altVal > 0) base[field] = altVal;
+    }
+});
+if (!base.note) base.note = ld.note || rd.note || '';
+
             const mergedFreeLogs = filterAndMergeLogs(ld.freeWindowLogs || [], rd.freeWindowLogs || []);
             if (mergedFreeLogs.length > 0 || (ld.freeWindowLogs && ld.freeWindowLogs.length) || (rd.freeWindowLogs && rd.freeWindowLogs.length)) {
           mergedFreeLogs.sort(function(a, b) {
@@ -5682,7 +5690,7 @@ function archiveOldMonths() {
         const sig = parts[1];
         if (/^\d{8}$/.test(prefix) && sig === makeHash(devId + '_' + prefix)) {
             const expStr = prefix.slice(0,4) + '-' + prefix.slice(4,6) + '-' + prefix.slice(6,8);
-            const today = new Date().toISOString().slice(0,10);
+const today = getTodayIso();
             return today > expStr;
         }
         return false;
@@ -5904,7 +5912,7 @@ function archiveOldMonths() {
         if (/^\d{8}$/.test(prefix)) {
             if (sig !== makeHash(devId + '_' + prefix)) return false;
             const expStr = prefix.slice(0,4) + '-' + prefix.slice(4,6) + '-' + prefix.slice(6,8);
-            const today = new Date().toISOString().slice(0,10);
+const today = getTodayIso();
             return today <= expStr;
         }
         return false;
@@ -6164,7 +6172,7 @@ function changeDailyInvPin() {
 }
 function deleteDailyInventory() {
     const dateInput = document.getElementById('workDate');
-    const dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
+const dateStr = dateInput && dateInput.value ? dateInput.value : getTodayIso();
     if (!confirm('هل تريد حذف جرد يوم (' + dateStr + ') بالكامل؟')) return;
     if (appData.dailyDough && appData.dailyDough[dateStr]) {
         delete appData.dailyDough[dateStr];
@@ -6197,19 +6205,22 @@ function getTodayDeliveredTotal(dateStr) {
     return Math.round(total);
 }
 function loadDoughReport() {
-    const dateInput = document.getElementById('workDate');
-    const dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
-    document.getElementById('dr_date_label').innerText = dateStr;
+    const dateStr = (typeof getActiveDateStr === 'function') ? getActiveDateStr() : getTodayIso();
+    const lbl = document.getElementById('dr_date_label');
+    if (lbl) lbl.innerText = dateStr;
     if (!appData.dailyDough) appData.dailyDough = {};
     const entry = appData.dailyDough[dateStr] || {};
-    document.getElementById('dr_trays').value = entry.trays !== undefined ? entry.trays : '';
-    document.getElementById('dr_per_tray').value = entry.perTray !== undefined ? entry.perTray : (appData.defaultPerTray || '');
-    document.getElementById('dr_damaged').value = entry.damaged !== undefined ? entry.damaged : '';
+    document.getElementById('dr_trays').value = (entry.trays !== undefined && entry.trays !== 0) ? entry.trays : '';
+    document.getElementById('dr_per_tray').value = (entry.perTray !== undefined && entry.perTray !== 0) ? entry.perTray : (appData.defaultPerTray || '');
+    document.getElementById('dr_damaged').value = (entry.damaged !== undefined && entry.damaged !== 0) ? entry.damaged : '';
+    if (document.getElementById('dr_actual_left')) document.getElementById('dr_actual_left').value = (entry.actualLeft !== undefined && entry.actualLeft !== 0) ? entry.actualLeft : '';
+    if (document.getElementById('dr_expenses')) document.getElementById('dr_expenses').value = (entry.expenses !== undefined && entry.expenses !== 0) ? entry.expenses : '';
     document.getElementById('dr_note').value = entry.note || '';
 
     calcDoughReportUI(dateStr);
 }
-  function saveDoughReport() {
+
+function saveDoughReport() {
     const breadReqToday = (appData.clients.daily || []).reduce((s, c) => s + (c.type === 'free' ? 0 : (Number(c.members) || 0) * 5), 0);
     const perTrayVal = Number(document.getElementById('dr_per_tray')?.value) || 0;
     const neededSacks = (breadReqToday / 725).toFixed(2);
@@ -6218,15 +6229,16 @@ function loadDoughReport() {
     if (hintEl) {
         hintEl.innerHTML = '🥖 المطلوب للخبز اليوم: <b>' + breadReqToday + ' رغيف</b> (' + neededSacks + ' شيكارة' + neededTraysText + ')';
     }
-    const dateInput = document.getElementById('workDate');
-    const dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
+    const dateStr = (typeof getActiveDateStr === 'function') ? getActiveDateStr() : getTodayIso();
     if (!appData.dailyDough) appData.dailyDough = {};
+    const prevEntry = appData.dailyDough[dateStr] || {};
+
     const trays = parseFloat(document.getElementById('dr_trays').value) || 0;
     const perTray = parseFloat(document.getElementById('dr_per_tray').value) || 0;
     if (perTray > 0) appData.defaultPerTray = perTray;
-const rawPrice = document.getElementById('dr_bread_price')?.value;
-const breadPrice = rawPrice !== '' ? (parseFloat(rawPrice) || 0) : (appData.defaultCashBreadPrice || 1.25);
 
+    const rawPrice = document.getElementById('dr_bread_price')?.value;
+    const breadPrice = rawPrice !== '' ? (parseFloat(rawPrice) || 0) : (appData.defaultCashBreadPrice || 1.25);
     if (breadPrice > 0) appData.defaultCashBreadPrice = breadPrice;
 
     const produced = Math.round(trays * perTray);
@@ -6243,7 +6255,8 @@ const breadPrice = rawPrice !== '' ? (parseFloat(rawPrice) || 0) : (appData.defa
     const todayTotalCash = Number(todayCashLogs.reduce((s, x) => s + x.amount, 0).toFixed(2));
     const drawerNet = Number(((cashSalesAmount + todayTotalCash) - expenses).toFixed(2));
 
-    appData.dailyDough[dateStr] = {
+    // الحفاظ على البيانات السابقة (مثل freeWindowLogs) بدلاً من مسحها
+    appData.dailyDough[dateStr] = Object.assign({}, prevEntry, {
         trays: trays,
         perTray: perTray,
         produced: produced,
@@ -6257,15 +6270,19 @@ const breadPrice = rawPrice !== '' ? (parseFloat(rawPrice) || 0) : (appData.defa
         net: net,
         note: note,
         updatedAt: Date.now()
-    };
+    });
     calcDoughReportUI(dateStr);
     if (typeof saveAll === 'function') saveAll(true);
 }
+  
 function calcDoughReportUI(dateStr) {
     if (!dateStr) {
         const dateInput = document.getElementById('workDate');
-        dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
+dateStr = dateInput && dateInput.value ? dateInput.value : getTodayIso();
     }
+      const lbl = document.getElementById('dr_date_label');
+    if (lbl) lbl.innerText = dateStr;
+
     const saved = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : null;
     
     // حساب مبيعات بطاقة "بيع حر" لهذا اليوم
@@ -6395,7 +6412,7 @@ function calcDoughReportUI(dateStr) {
 function sendDailyDoughWA() {
     saveDoughReport();
     const dateInput = document.getElementById('workDate');
-    const dateStr = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().split('T')[0];
+const dateStr = dateInput && dateInput.value ? dateInput.value : getTodayIso();
     const d = appData.dailyDough[dateStr] || { trays: 0, perTray: 0, produced: 0, delivered: 0, cashSold: 0, damaged: 0, actualLeft: 0, expenses: 0, drawerNet: 0, net: 0, note: '' };
     const lines = [
         { text: "التاريخ: " + dateStr, bold: true },
@@ -6520,7 +6537,7 @@ function executeMergeCards(primary, secondary, list, sectionTab) {
         }
         if (stop1.stopped || stop2.stopped) {
             rec1.flourStopped = true;
-            rec1.flourStopStart = stop2.stopStart || stop1.stopStart || new Date().toISOString().slice(0, 10);
+rec1.flourStopStart = stop2.stopStart || stop1.stopStart || getTodayIso();
         }
         const maxStopDays = Math.max(stop1.stopDays, stop2.stopDays);
         if (maxStopDays > 0) {
@@ -9853,7 +9870,7 @@ clone.querySelectorAll('table, tr, td, th, div, p, h1, h2, h3').forEach(function
     const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/vnd.ms-word;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const datePart = new Date().toISOString().slice(0, 10);
+const datePart = getTodayIso();
     const fileName = 'bakery-report-' + datePart + '.doc';
     a.href = url;
     a.download = fileName;
@@ -10107,7 +10124,7 @@ window._sfEl = function(tag, css, text) {
 window._sfDrawFreeCard = function(client) {
     try {
         const el = window._sfEl;
-        const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+const ym = typeof getMonthKey === 'function' ? getMonthKey() : getTodayIso().slice(0, 7);
         const rec = getRecord(activeTab, client.id, ym);
         const globalFreePrice = parseFloat((appData.prices && appData.prices.free) || 1.25) || 1.25;
         const customPrice = parseFloat(rec.customFreePrice);
@@ -10451,7 +10468,7 @@ window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, p
     dispBtn.onclick = function() {
         const q = parseFloat(qtyInp.value) || 0;
         if (q <= 0) return;
-        const d = (document.getElementById('workDate') && document.getElementById('workDate').value) || new Date().toISOString().slice(0, 10);
+const d = (document.getElementById('workDate') && document.getElementById('workDate').value) || getTodayIso();
         rec.logs = rec.logs || [];
         rec.logs.push({ id: 'pf_' + Date.now(), date: d, count: q, qty: q, loaves: q, amount: q, val: q, type: 'free' });
         refreshAll();
@@ -10459,7 +10476,6 @@ window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, p
     payBtn.onclick = function() {
         const a = parseFloat(payInp.value) || 0;
         if (a <= 0) return;
-        const d = (document.getElementById('workDate') && document.getElementById('workDate').value) || new Date().toISOString().slice(0, 10);
         rec.paymentLogs = rec.paymentLogs || [];
         rec.paymentLogs.push({ id: 'pfp_' + Date.now(), date: d, amount: a });
         if (typeof logDailyCash === 'function') {
@@ -10884,7 +10900,7 @@ function collectDayTransactions(dateStr) {
 }
 
     window.renderDailyTransactionsList = function() {
-    const dateStr = (typeof getActiveDateStr === 'function') ? getActiveDateStr() : new Date().toISOString().slice(0, 10);
+const dateStr = (typeof getActiveDateStr === 'function') ? getActiveDateStr() : getTodayIso();
     document.getElementById('dtxDateLabel').innerText = 'تاريخ العمل: ' + dateStr;
 
     const allItems = collectDayTransactions(dateStr);
@@ -10935,7 +10951,7 @@ function collectDayTransactions(dateStr) {
 <script>
 window._sendMonthlyWhatsapp = function(clientId) {
   try {
-    const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || new Date().toISOString().slice(0, 10);
+const dateVal = (document.getElementById('workDate') && document.getElementById('workDate').value) || getTodayIso();
     const ym = dateVal.slice(0, 7);
     const parts = ym.split('-');
     const monthName = (typeof MONTHS_AR !== 'undefined' && MONTHS_AR[parseInt(parts[1]) - 1]) ? (MONTHS_AR[parseInt(parts[1]) - 1] + ' ' + parts[0]) : ym;
