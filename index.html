@@ -9,7 +9,7 @@
 <!-- إعدادات الظهور في جوجل (SEO) -->
 <title>دفتر المخبز - إدارة الخبز والدقيق وحسابات المخابز</title>
 <meta name="description" content="تطبيق دفتر المخبز لإدارة الخبز والدقيق وحسابات المخابز اليومية، متابعة حصة الدقيق، الإنتاج، المبيعات، والمصروفات بسهولة من هاتفك.">
-<meta name="keywords" content="دفتر المخبز, إدارة الخبز والدقيق, رغيفنا, حسابات المخابز, إدارة مخبز بلدي, برنامج حسابات مخبز, حصة الدقيق">
+<meta name="keywords" content="دفتر المخبز, إدارة الخبز والدقيق, حسابات المخابز, إدارة مخبز بلدي, برنامج حسابات مخبز, حصة الدقيق">
 <meta name="robots" content="index, follow">
 
 <!-- إعدادات المشاركة على واتساب وفيسبوك -->
@@ -1125,9 +1125,9 @@ function toggleMembersInput() {
     if (document.getElementById('singleMembersBox')) document.getElementById('singleMembersBox').style.display = isBoth ? 'none' : 'flex';
 }
 function setFilter(f) {
-  currentFilter = f;
-  localStorage.setItem('filter_' + activeTab, f);
-  render();
+    currentFilter = f;
+    sessionStorage.setItem('savedFilter', f); // حفظ الفلتر المختار
+    render();
 }
 
     function updatePrices() {
@@ -2976,30 +2976,31 @@ if (c.type === 'support') {
             totPaid += f.paidThisMonth;
             if (f.balance > 0) totDebt += f.balance;
             if (f.balance < 0) totCredit += Math.abs(f.balance);
+// 2. تطبيق الفلاتر بعد الانتهاء من الحسابات
+const isCardOpen = !!window.openCardIds[c.id]; // التحقق هل البطاقة مفتوحة حالياً أم لا
 
-            // 2. تطبيق الفلاتر بعد الانتهاء من الحسابات
-            if (currentFilter === 'served' && !servedToday) return;
-            if (currentFilter === 'paid' && isClientUnpaid) return;
-            if (currentFilter === 'unpaid' && !isClientUnpaid) return;
+if (!c.name.toLowerCase().includes(search)) return;
 
-            const isCardOpen = !!window.openCardIds[c.id]; // التحقق هل البطاقة مفتوحة حالياً أم لا
-
-            if (!c.name.toLowerCase().includes(search)) return;
-            // استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
 // استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
 if (!isCardOpen) {
-    if (currentFilter === 'served' && !servedToday) return;
-    if (currentFilter === 'unserved' && servedToday) return;
-    if (currentFilter === 'unpaid' && !(f.balance > 0.01)) return;
+    // شروط الخبز تعمل فقط إذا لم نكن في شاشة الدقيق
+    if (!window._isFlourView) {
+        if (currentFilter === 'served' && !servedToday) return;
+        if (currentFilter === 'unserved' && servedToday) return;
+        if (currentFilter === 'paid' && isClientUnpaid) return;
+        if (currentFilter === 'unpaid' && !(f.balance > 0.01)) return;
+    }
     if (currentFilter === 'support' && c.type !== 'support') return;
     if (currentFilter === 'free' && c.type !== 'free') return;
     if (currentFilter === 'monthly' && cPayMode !== 'monthly') return;
     if (currentFilter === 'daily' && cPayMode !== 'daily') return;
 }
 
-            shown++;     window.renderLimit = window.renderLimit || 60;
-     if (shown > window.renderLimit) return;
-
+shown++;
+if (!window._isFlourView) {
+    window.renderLimit = window.renderLimit || 60;
+    if (shown > window.renderLimit) return;
+}
 
             const dailyStep = c.type === 'support' ? ((parseInt(c.members) || 1) * 5) : 5;
             const isFullyPaid = Math.abs(f.balance) <= 0.01 && f.dispensed > 0;
@@ -4263,8 +4264,8 @@ document.getElementById('pFree').value = (appData.prices.free !== undefined && a
     render();
 
       function shareAppLink() {
-        const appUrl = window.location.href.startsWith('http') ? window.location.href : 'تطبيق رغيفنا لإدارة الخبز والدقيق';
-        const msg = '🥖 *نظام رغيفنا لإدارة الخبز والدقيق*\n' +
+const appUrl = window.location.href.startsWith('http') ? window.location.href : 'تطبيق دفتر المخبز لإدارة الخبز والدقيق';
+const msg = '🥖 *دفتر المخبز لإدارة الخبز والدقيق*\n' +
                     'أفضل تطبيق لحساب حصص الخبز، الترحيل الشهري، وتوزيع الدقيق والمدفوعات مع المزامنة السحابية.\n\n' +
                     '🔗 رابط الاستخدام المباشر:\n' + appUrl + '\n\n' +
                     'تصميم وتطوير: Elsayed Tharwat';
@@ -5197,7 +5198,8 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
         '<div class="stat-box green"><div class="stat-title">متبقي للبطاقات</div><div class="stat-val">' + (totRemKg / 50).toFixed(2) + ' شيكارة</div><div style="font-size:0.68rem; color:#64748b; margin-top:2px;">(' + totRemKg + ' كجم)</div></div>' +
         '<div class="stat-box red"><div class="stat-title">لم يُدفع (بطاقات)</div><div class="stat-val">' + totUnpaidMoney.toFixed(0) + ' ج.م</div></div>';
 
-    const fpFlour = document.getElementById('filterPills');
+window._isFlourView = true;
+const fpFlour = document.getElementById('filterPills');
     if (fpFlour) {
         fpFlour.style.display = '';
         if (fpFlour.parentElement) fpFlour.parentElement.style.display = '';
@@ -5242,12 +5244,18 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
             String(cardCid) === String(window.focusedClientId) ||
             (cardEl.innerHTML || '').indexOf(String(window.focusedClientId)) !== -1
         );
-
         if (!isFocused) {
-            if (currentFilter === 'served' && !isServed) cardEl.style.display = 'none';
-            if (currentFilter === 'unserved' && isServed) cardEl.style.display = 'none';
-            if (currentFilter === 'served_unpaid' && !isServedUnpaid) cardEl.style.display = 'none';
+            let shouldShow = true;
+            if (currentFilter === 'served' && !isServed) shouldShow = false;
+            else if (currentFilter === 'unserved' && isServed) shouldShow = false;
+            else if (currentFilter === 'served_unpaid' && !isServedUnpaid) shouldShow = false;
+            else if (currentFilter === 'paid' && hasDebt) shouldShow = false;
+            
+            cardEl.style.display = shouldShow ? '' : 'none';
+        } else {
+            cardEl.style.display = '';
         }
+
     });
 
 
@@ -5398,14 +5406,17 @@ function toggleCustomerCard(cid) {
     render();
     window.scrollTo(0, 0);
 }
-
 function closeCustomerCard(fromPopState) {
-    sessionStorage.removeItem('lastFocusedClientId'); // مسح الحفظ عند الإغلاق اليدوي فقط
+    sessionStorage.removeItem('lastFocusedClientId');
     if (!window.focusedClientId && !document.getElementById('fullScreenCardOverlay')) return;
 
     const savedY = window._savedScrollY || 0;
     window.focusedClientId = null;
     window.openCardIds = {};
+
+    // التأكيد على بقاء الفلتر كما اختاره المستخدم
+    const savedFilter = sessionStorage.getItem('savedFilter');
+    if (savedFilter) currentFilter = savedFilter;
 
     const overlay = document.getElementById('fullScreenCardOverlay');
     if (overlay) overlay.remove();
@@ -5418,6 +5429,7 @@ function closeCustomerCard(fromPopState) {
         history.back();
     }
 }
+
 window.addEventListener('popstate', function() {
     if (window._ignoreNextPop) {
         window._ignoreNextPop = false;
@@ -8452,6 +8464,7 @@ function getActiveDateStr() {
     else if (sec === 'doughReport') { goScreen('doughReport'); }
   };
   window.goScreen = async function(mode, fromPopState) {
+    window._isFlourView = (mode === 'flour');
     const prevMode = window._currentScreenMode;
 
     // التحقق من الباسورد من الخارج قبل فتح الجرد اليومي أو الإحصائيات
