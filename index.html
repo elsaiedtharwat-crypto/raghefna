@@ -4534,19 +4534,24 @@ function editMachinePunched() {
 }
 window.editMachineCurrentBalance = function(shownBalance) {
     try {
-              const st = (typeof getMachineStats === 'function')
+        const st = (typeof getMachineStats === 'function')
             ? getMachineStats()
             : (appData.machineState = appData.machineState || {});
 
-        const cur = Math.round(Number(st.currentBalance) || Number(shownBalance) || 0);
-        const input = prompt('أدخل رصيد السيستم الجديد (بالرغيف):', String(cur));
+        const lastPunched = Math.round(Number(st.lastPunched) || 0);
+        // عرض الرصيد الصافي الحالي في خانة الإدخال ليطابق ما تراه على الشاشة
+        const curNet = Math.round((Number(st.currentBalance) || 0) - lastPunched);
+        
+        const input = prompt('أدخل رصيد السيستم الجديد (بالرغيف):', String(curNet));
         if (input === null) return;
         const parsed = Number(String(input).trim());
         if (String(input).trim() === '' || isNaN(parsed)) {
             alert('أدخل رقمًا صحيحًا.');
             return;
         }
-        st.currentBalance = Math.round(parsed);
+        
+        // إضافة حصة الأمس المعلقة للأساس لكي يظهر الرقم المدخل صافياً على الشاشة
+        st.currentBalance = Math.round(parsed + lastPunched);
         st.updatedAt = Date.now();
         appData.updatedAt = Date.now();
         saveAll(true);
