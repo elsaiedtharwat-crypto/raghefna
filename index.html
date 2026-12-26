@@ -438,8 +438,13 @@ html:not(.app-ready) .container { display: none !important; }
             font-weight: 700 !important;
             width: auto !important;
         }
-    </style>
-
+#filterCard {
+  display: none !important;
+}
+#filterCard.show-filter {
+  display: block !important;
+}
+</style>
 </head>
 <body>
 
@@ -716,12 +721,14 @@ html:not(.app-ready) .container { display: none !important; }
     <button type="button" onclick="document.getElementById('monthlyStmtFloatBtn')?.click()" style="flex:1; background:linear-gradient(135deg, #b45309, #92400e); color:#fff; border:none; border-radius:6px; padding:6px 2px; font-weight:bold; font-size:0.68rem; cursor:pointer; white-space:nowrap;">📅 كشف الشهري</button>
   </div>
 </div>
-
-<div class="card" style="padding:8px;">
-  <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم..." oninput="debouncedSearch()" style="font-size:0.8rem; padding:4px 8px; height:32px; margin-bottom:6px; box-sizing:border-box;">
+ <div id="filterCard" class="card" style="padding:8px;">
+<div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+    <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم أو امسح الباركود..." oninput="debouncedSearch()" style="flex:1; font-size:0.8rem; padding:4px 8px; height:34px; margin:0; box-sizing:border-box;">
+    <button type="button" onclick="openBarcodeScanner()" style="background:#1e293b; color:#fff; border:none; border-radius:8px; height:34px; padding:0 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📷 باركود</button>
+</div>
   <div class="pills" id="filterPills" style="gap:4px;"></div>
 </div>
-
+   
 <div id="clientsList"></div>
 <div id="emptyMsg" style="display:none; text-align:center; padding:30px; color:#9ca3af; font-weight:bold;">لا يوجد عملاء مطابقون للبحث</div>
 </div>
@@ -786,13 +793,15 @@ html:not(.app-ready) .container { display: none !important; }
 </div>
   <style>
 #filterPills {
-    display: flex !important;
-    flex-wrap: nowrap !important;
+display: none;    flex-wrap: nowrap !important;
     overflow-x: auto;
     gap: 6px !important;
     padding: 2px 0;
     scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+-webkit-overflow-scrolling: touch;
+}
+#filterPills.show-filter {
+    display: flex !important;
 }
 #filterPills::-webkit-scrollbar {
     display: none;
@@ -801,7 +810,7 @@ html:not(.app-ready) .container { display: none !important; }
     flex: 0 0 auto !important;
     width: auto !important;
     white-space: nowrap;
-}
+}  
 #filterPills [onclick*="closeAndCarryOverMonth"],
 #filterPills [onclick*="archiveOldMonths"] {
     display: none !important;
@@ -1097,26 +1106,41 @@ window._toggleExtraChargeMode = function(cid) {
     if (typeof saveAll === 'function') saveAll();
     else if (typeof render === 'function') render();
 };
-
-      function switchTab(tab) {
+  function switchTab(tab) {
+        window._isFlourView = (tab === 'flour');
         activeTab = tab; 
-      currentFilter = 'all';
+
+        currentFilter = 'all';
+
+        const badgeTxt = document.getElementById('subScreenTitleBadge')?.innerText || '';
+        const isClientsScreen = badgeTxt.includes('توزيع الخبز') || badgeTxt.includes('تسليم الدقيق');
+        const show = isClientsScreen && (tab === 'daily' || tab === 'flour');
+        const filterCard = document.getElementById('filterCard');
+        const filterPills = document.getElementById('filterPills');
+        if (filterCard) filterCard.classList.toggle('show-filter', show);
+        if (filterPills) filterPills.classList.toggle('show-filter', show);
 
         document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
-        document.getElementById('tab_' + tab).classList.add('active');
+        const tabEl = document.getElementById('tab_' + tab);
+        if (tabEl) tabEl.classList.add('active');
+
         const sel = document.getElementById('newType');
         const memInp = document.getElementById('newMembers');
         if (tab === 'flour') {
-            sel.style.display = 'none';
-            memInp.placeholder = 'عدد الأفراد (الفرد = 10 كجم)';
-            memInp.value = '1';
+            if (sel) sel.style.display = 'none';
+            if (memInp) {
+                memInp.placeholder = 'عدد الأفراد (الفرد = 10 كجم)';
+                memInp.value = '1';
+            }
         } else {
-            sel.style.display = 'block';
-            memInp.placeholder = 'عدد الأفراد';
-            memInp.value = '1';
+            if (sel) sel.style.display = 'block';
+            if (memInp) {
+                memInp.placeholder = 'عدد الأفراد';
+                memInp.value = '1';
+            }
         }
         render();
-    }
+}
 
 function toggleMembersInput() {
     const t = document.getElementById('newType').value;
@@ -1198,7 +1222,10 @@ if (fMembers > 0) {
 document.getElementById('newName').value = '';
 document.getElementById('newPhone').value = '';
 saveAll();
-if (typeof goScreen === 'function') goScreen('home', document.querySelectorAll('.m-nav-btn')[0]);
+window._activeDashSection = 'bread';
+if (typeof goScreen === 'function') goScreen('home');
+const badgeEl = document.getElementById('subScreenTitleBadge');
+if (badgeEl) badgeEl.innerText = '🥖 توزيع الخبز';
 alert('✅ تم إضافة (' + name + ') في قسم الخبز (' + bMembers + ' أفراد) وقسم الدقيق (' + (fMembers * unitFlour) + ' كجم) بنجاح!');
 return;
           
@@ -1221,7 +1248,12 @@ document.getElementById('newName').value = '';
 document.getElementById('newPhone').value = '';
 document.getElementById('newMembers').value = '1';
 saveAll();
-if (typeof goScreen === 'function') goScreen('home', document.querySelectorAll('.m-nav-btn')[0]);
+const isFlourAdded = (window._isFlourView === true || activeTab === 'flour');
+window._activeDashSection = isFlourAdded ? 'flour' : 'bread';
+if (typeof goScreen === 'function') goScreen('home');
+const badgeEl = document.getElementById('subScreenTitleBadge');
+if (badgeEl) badgeEl.innerText = isFlourAdded ? '🌾 تسليم الدقيق' : '🥖 توزيع الخبز';
+  
 alert('✅ تم حفظ العميل (' + name + ') بنجاح!');
 
 }
@@ -2891,6 +2923,11 @@ function sendMonthlyReportWA() {
     }
   function render() {
     applyBakeryBranding();
+// التحكم الوحيد في إظهار وإخفاء البحث والفلتر بدون وميض
+    const isDash = document.getElementById('mainDashboardView')?.style.display !== 'none';
+    const showFilter = !isDash && (activeTab === 'daily' || activeTab === 'flour');
+    document.getElementById('filterCard')?.classList.toggle('show-filter', showFilter);
+    document.getElementById('filterPills')?.classList.toggle('show-filter', showFilter);    
     const keepScroll = !window.focusedClientId;
     const prevY = keepScroll ? window.scrollY : 0;
     window.openCardIds = window.openCardIds || {};
@@ -2976,13 +3013,13 @@ if (c.type === 'support') {
             totPaid += f.paidThisMonth;
             if (f.balance > 0) totDebt += f.balance;
             if (f.balance < 0) totCredit += Math.abs(f.balance);
-// 2. تطبيق الفلاتر بعد الانتهاء من الحسابات
-const isCardOpen = !!window.openCardIds[c.id]; // التحقق هل البطاقة مفتوحة حالياً أم لا
-
-if (!c.name.toLowerCase().includes(search)) return;
-
-// استثناء البطاقة المفتوحة من الاختفاء عند الصرف أو الدفع
-if (!isCardOpen) {
+// 2. الفلاتر بعد الانتهاء من الحسابات
+const isCardOpen = !!(window.openCards && window.openCards[c.id]);
+const cleanSearch = String(search || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+const cleanId = String(c.id || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+const matchBarcode = cleanSearch.length >= 4 && (cleanId.includes(cleanSearch) || cleanId.endsWith(cleanSearch.slice(-6)));
+if (!c.name.toLowerCase().includes(search) && !matchBarcode) return;
+if (!isCardOpen) {          
     // شروط الخبز تعمل فقط إذا لم نكن في شاشة الدقيق
     if (!window._isFlourView) {
         if (currentFilter === 'served' && !servedToday) return;
@@ -3061,6 +3098,7 @@ cardsHtml +=
     '<div class="p-head" style="cursor:pointer; display:flex; align-items:center; gap:5px; padding:2px 0;" onclick="toggleCustomerCard(\'' + c.id + '\')">' +
                       '<span class="badge badge-num">' + (idx + 1) + '</span>' +
                     pinStarHtml +
+'<button type="button" data-bc-name="' + (c.name || '').replace(/"/g, '&quot;') + '" data-bc-id="' + c.id + '" onclick="event.stopPropagation(); showClientBarcode(this.dataset.bcName, this.dataset.bcId)" style="background:#f3f4f6; border:1px solid #cbd5e1; border-radius:6px; padding:2px 6px; font-size:0.72rem; cursor:pointer; margin:0 4px;">🏷️</button>' +
 '<span style="flex:1; font-weight:bold; font-size:0.9rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + c.name + '</span>' +
   debtAlertHtml +
 
@@ -3294,12 +3332,7 @@ if (typeof window.runPM === 'function') window.runPM();
         const statsEl = document.getElementById('statsArea');
         statsEl.style.display = '';
         if (statsEl.parentElement) statsEl.parentElement.style.display = '';
-        const fp = document.getElementById('filterPills');
-        if (fp) {
-            fp.style.display = '';
-            if (fp.parentElement) fp.parentElement.style.display = '';
 
-        }
             function loavesToSacksAndKg(loaves) {
             const totalKg = (Math.max(0, loaves) / 725) * 50;
             const sacks = Math.floor(totalKg / 50);
@@ -4797,8 +4830,11 @@ function renderFlour() {
         totDispKg += disp + soldKg + convBreadKg;
         totMoneyDue += moneyReq;
         totMoneyPaid += moneyPaid;
-
-        if (!c.name.toLowerCase().includes(search)) return;
+ const isCardOpen = !!(window.openCards && window.openCards[c.id]);     
+const cleanSearch = String(search || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+const cleanId = String(c.id || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+const matchBarcode = cleanSearch.length >= 4 && (cleanId.includes(cleanSearch) || cleanId.endsWith(cleanSearch.slice(-6)));
+if (!c.name.toLowerCase().includes(search) && !matchBarcode) return;
         if (currentFilter === 'paid' && !isPaid) return;
         if (currentFilter === 'unpaid' && (isPaid || moneyReq <= 0)) return;
         shown++;
@@ -4826,7 +4862,6 @@ function renderFlour() {
             headStatusIcon = '🔵';
         }
 
-      const isCardOpen = !!window.openCardIds[c.id];
       const debtAlertHtml = moneyRem >= 200 ? '<span title="مديون" style="color:#dc2626; font-size:0.75rem;">🔴</span>' : '';
       const pinStarHtml = '<button type="button" onclick="togglePinClient(activeTab,\'' + c.id + '\',event)" style="background:none; border:none; font-size:1.15rem; cursor:pointer; padding:4px 8px; position:relative; z-index:10; line-height:1;">' + (c.pinned ? '⭐' : '☆') + '</button>';
 
@@ -4835,7 +4870,8 @@ function renderFlour() {
                 '<div onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\') toggleCustomerCard(\'' + c.id + '\')" style="display:flex; align-items:center; gap:6px; cursor:pointer;">' +
                     '<span class="badge badge-num">' + (idx + 1) + '</span>' +
                     pinStarHtml +
-                    '<span style="flex:1; font-weight:bold; font-size:1rem; color:#1e293b;">' + c.name + '</span>' +
+'<button type="button" data-bc-name="' + (c.name || '').replace(/"/g, '&quot;') + '" data-bc-id="' + c.id + '" onclick="event.stopPropagation(); showClientBarcode(this.dataset.bcName, this.dataset.bcId)" style="background:#f3f4f6; border:1px solid #cbd5e1; border-radius:6px; padding:2px 6px; font-size:0.72rem; cursor:pointer; margin:0 4px;">🏷️</button>' +
+          '<span style="flex:1; font-weight:bold; font-size:1rem; color:#1e293b;">' + c.name + '</span>' +
                     debtAlertHtml +
                     '<span style="font-size:0.75rem; font-weight:bold; color:#dc2626;">' + (stopInfo.stopped ? '⛔ متوقفة ' : '') + headStatusIcon + '</span>' +
                     '<span id="card_arrow_' + c.id + '" style="font-size:0.85rem; color:#64748b; padding:0 4px;">' + (isCardOpen ? '▲' : '▼') + '</span>' +
@@ -5212,11 +5248,6 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
         '<div class="stat-box red"><div class="stat-title">لم يُدفع (بطاقات)</div><div class="stat-val">' + totUnpaidMoney.toFixed(0) + ' ج.م</div></div>';
 
 window._isFlourView = true;
-const fpFlour = document.getElementById('filterPills');
-    if (fpFlour) {
-        fpFlour.style.display = '';
-        if (fpFlour.parentElement) fpFlour.parentElement.style.display = '';
-    }
     // تحديد حالة الاستلام والدفع في الدقيق من محتوى البطاقة الكامل (حتى وهي مطوية)
     const flourCards = Array.from(document.querySelectorAll('.person-card'));
     let cntFlourServed = 0;
@@ -5405,7 +5436,7 @@ function toggleCustomerCard(cid) {
         return;
     }
 
-    if (!window.focusedClientId) {
+if (!window.focusedClientId && (!history.state || !history.state.cardOpen)) {
         window._savedScrollY = window.scrollY;
         try {
             history.pushState({ cardOpen: true }, '');
@@ -5840,61 +5871,36 @@ const today = getTodayIso();
         );
     }
 
-    function checkAccess() {
+function checkAccess() {
         const savedKey = localStorage.getItem('raghefna_lic_key');
         const savedTier = localStorage.getItem('raghefna_lic_tier');
-        if (savedKey && !savedKey.startsWith('FULL') && savedTier === 'trial') {
-            localStorage.removeItem('raghefna_lic_key');
-            showActivationOverlay(
-                "السلام عليكم، انتهت فترتي التجريبية وأرغب في الاشتراك لتفعيل تطبيق دفتر المخبز.\nكود جهازي هو: " + devId,
-                "ℹ️ تم تحديث النظام: يمكنك الآن تصفح النسخة التجريبية بالبيانات الافتراضية، أو إدخال كود الاشتراك لتفعيل حسابك."
-            );
-            return;
-        }
 
         if (savedKey && validateKey(savedKey)) {
             window.isReadOnlyExpired = false;
             document.getElementById('licenseOverlay').style.display = 'none';
+
+            // تثبيت نوع الاشتراك كشهري أو دائم طالما الكود صالح
+            const activeTier = savedKey.startsWith('FULL') ? 'permanent' : 'monthly';
+            localStorage.setItem('raghefna_lic_tier', activeTier);
 
             if (typeof DB_URL !== 'undefined') {
                 fetch(DB_URL + '/licenses/' + devId + '.json')
                     .then(function(r) { return r.json(); })
                     .then(function(licData) {
                         if (licData && licData.status === 'blocked') {
-                            const wasPaid = isPaidPlanData(licData) || savedTier === 'monthly' || savedTier === 'yearly' || savedTier === 'permanent';
                             localStorage.removeItem('raghefna_lic_key');
-                            if (wasPaid) {
-                                localStorage.setItem('raghefna_lic_tier', 'monthly');
-                                enableReadOnlyBanner();
-                            } else {
-                                localStorage.setItem('raghefna_lic_tier', 'trial');
-                                showTrialEndedLock();
-                            }
-                           } else if (licData) {
-                            const isPaid = isPaidPlanData(licData) || savedKey.startsWith('FULL');
-                            if (!isPaid) {
-                                localStorage.removeItem('raghefna_lic_key');
-                                localStorage.setItem('raghefna_lic_tier', 'trial');
-                                showActivationOverlay(
-                                    "السلام عليكم، انتهت فترتي التجريبية وأرغب في الاشتراك لتفعيل تطبيق دفتر المخبز.\nكود جهازي هو: " + devId,
-                                    "ℹ️ تم تحديث النظام: يمكنك الآن تصفح النسخة التجريبية بالبيانات الافتراضية، أو إدخال كود الاشتراك لتفعيل حسابك."
-                                );
-                                return;
-                            }
-                            const detectedTier = savedKey.startsWith('FULL') ? 'permanent' : 'monthly';
-                            localStorage.setItem('raghefna_lic_tier', detectedTier);
-                                               } else {
-                            const defaultTier = savedKey.startsWith('FULL') ? 'permanent' : (savedTier || 'trial');
-                            localStorage.setItem('raghefna_lic_tier', defaultTier);
+                            localStorage.setItem('raghefna_lic_tier', 'monthly');
+                            enableReadOnlyBanner();
+                        } else if (!licData) {
                             fetch(DB_URL + '/licenses/' + devId + '.json', {
                                 method: 'PUT',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     devId: devId,
                                     phone: 'غير مسجل',
-                                    tier: defaultTier,
-                                    isTrial: defaultTier === 'trial',
-                                    isPaid: defaultTier !== 'trial',
+                                    tier: activeTier,
+                                    isTrial: false,
+                                    isPaid: true,
                                     plan: savedKey.startsWith('FULL') ? 'تفعيل دائم (سابق)' : ('صالح حتى: ' + savedKey.slice(0,4) + '/' + savedKey.slice(4,6) + '/' + savedKey.slice(6,8)),
                                     key: savedKey,
                                     status: 'active',
@@ -5914,7 +5920,6 @@ const today = getTodayIso();
                 enableReadOnlyBanner();
                 return;
             }
-
             if (typeof DB_URL !== 'undefined') {
                 fetch(DB_URL + '/licenses/' + devId + '.json')
                     .then(function(r) { return r.json(); })
@@ -5933,15 +5938,13 @@ const today = getTodayIso();
                     });
                 return;
             }
-
             showTrialEndedLock();
             return;
         }
 
         // مستخدم جديد لم يشترك من قبل
         showActivationOverlay();
-    }
-
+}
     // صيغة الكود الدائم: FULL-XXXXXX
     // صيغة الكود الشهري/السنوي: YYYYMMDD-XXXXXX (مثال: 20270105-XXXXXX)
     function validateKey(key) {
@@ -8846,8 +8849,12 @@ function getActiveDateStr() {
         
     else if (mode === 'freeCorner') { if (fcSection) fcSection.style.display = 'block'; if (titleBadge) titleBadge.innerText = '💵 ركن البيع الحر'; renderFreeCornerUI(); }
     else if (mode === 'doughReport') { if (titleBadge) titleBadge.innerText = '📋 الجرد اليومي وصافي الدرج'; if (typeof calcDoughReportUI === 'function') calcDoughReportUI(); }
-    else if (mode === 'add') {
+        else if (mode === 'add') {
+      if (typeof switchTab === 'function') switchTab('daily');
+      document.getElementById('addTabBread')?.classList.add('active');
+      document.getElementById('addTabFlour')?.classList.remove('active');
       if (titleBadge) titleBadge.innerText = '➕ إضافة عميل جديد';
+
       if (elAdd) { elAdd.style.setProperty('display', 'block', 'important'); const ab = document.getElementById('addClientBody'); if (ab) ab.style.setProperty('display', 'block', 'important'); }
     }
     else if (mode === 'stats') { if (titleBadge) titleBadge.innerText = '📊 الإحصائيات'; if (elStats) { elStats.style.setProperty('display', 'block', 'important'); const sb = document.getElementById('statsBoxBody'); if (sb) { sb.classList.add('open'); sb.style.display = 'block'; } } }
@@ -10987,12 +10994,10 @@ body {
       return false;
     }
   };
-
   const prevGoScreen = window.goScreen;
   if (typeof prevGoScreen === 'function') {
     window.goScreen = async function(mode) {
       if (mode === 'dashboard') {
-        // إعادة القفل فوراً بمجرد الرجوع للشاشة الرئيسية
         sessionStorage.removeItem('statsUnlockedSession_v2');
       } else if (mode === 'stats') {
         const ok = await window.checkUnifiedLock('الإحصائيات');
@@ -11001,9 +11006,25 @@ body {
         const ok = await window.checkUnifiedLock('الجرد اليومي وصافي الدرج');
         if (!ok) return;
       }
-      return prevGoScreen.apply(this, arguments);
+
+      const res = await prevGoScreen.apply(this, arguments);
+
+      const isBreadOrFlourScreen = (mode === 'home');
+      const fc = document.getElementById('filterCard');
+      const fp = document.getElementById('filterPills');
+      if (fc) {
+        fc.classList.toggle('show-filter', isBreadOrFlourScreen);
+        fc.style.display = isBreadOrFlourScreen ? 'block' : 'none';
+      }
+      if (fp) {
+        fp.classList.toggle('show-filter', isBreadOrFlourScreen);
+        fp.style.display = isBreadOrFlourScreen ? 'flex' : 'none';
+      }
+
+      return res;
     };
   }
+
     // إضافة أزرار التبديل بين عميل خبز وعميل دقيق داخل شاشة إضافة عميل
   const addBody = document.getElementById('addClientBody');
   if (addBody && !document.getElementById('addInternalTabs')) {
@@ -11016,13 +11037,43 @@ body {
       '<button type="button" id="addTabFlour" class="stats-stab" onclick="switchAddClientType(\'flour\')">🌾 عميل دقيق</button>';
     addBody.insertBefore(addTabBar, addBody.firstChild);
   }
+window.switchAddClientType = function(type) {
+    const isFlour = (type === 'flour');
+    if (typeof switchTab === 'function') switchTab(isFlour ? 'flour' : 'daily');
+    window._isFlourView = isFlour;
+    activeTab = isFlour ? 'flour' : 'daily';
 
-  window.switchAddClientType = function(tabName) {
-    if (typeof switchTab === 'function') switchTab(tabName);
-    document.getElementById('addTabBread')?.classList.toggle('active', tabName !== 'flour');
-    document.getElementById('addTabFlour')?.classList.toggle('active', tabName === 'flour');
-    if (typeof goScreen === 'function') goScreen('add');
-  };
+    const btnBread = document.getElementById('addTabBread');
+    const btnFlour = document.getElementById('addTabFlour');
+    if (btnBread) {
+        btnBread.classList.toggle('active', !isFlour);
+        btnBread.style.background = isFlour ? '#ffffff' : '#78350f';
+        btnBread.style.color = isFlour ? '#334155' : '#ffffff';
+    }
+    if (btnFlour) {
+        btnFlour.classList.toggle('active', isFlour);
+        btnFlour.style.background = isFlour ? '#78350f' : '#ffffff';
+        btnFlour.style.color = isFlour ? '#ffffff' : '#334155';
+    }
+    const sel = document.getElementById('newType');
+    const memInp = document.getElementById('newMembers');
+    const memLabel = memInp?.previousElementSibling;
+    if (sel) sel.style.display = isFlour ? 'none' : 'block';
+    if (memInp) {
+        memInp.style.display = 'block';
+        memInp.placeholder = isFlour ? 'عدد الأفراد (الفرد = 10 كجم)' : 'عدد الأفراد';
+        memInp.value = '1';
+    }
+    if (memLabel) memLabel.style.display = 'block';
+
+
+    // إخفاء الفلتر نهائياً داخل شاشة إضافة عميل
+    const fp = document.getElementById('filterPills');
+    const fc = document.getElementById('filterCard');
+    if (fp) fp.style.setProperty('display', 'none', 'important');
+    if (fc) fc.style.setProperty('display', 'none', 'important');
+};
+
   document.documentElement.classList.add('app-ready');
 })();
 </script>
@@ -11330,5 +11381,157 @@ const dateVal = (document.getElementById('workDate') && document.getElementById(
   }
 };
 </script>
+<!-- نافذة مسح الباركود بالكاميرا (بدون إنترنت) -->
+<div id="barcodeScannerModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:99999; flex-direction:column; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:16px; padding:14px; width:100%; max-width:340px; text-align:center;">
+        <h3 style="margin:0 0 8px; color:#78350f; font-size:1rem;">📷 وجّه الكاميرا نحو باركود العميل</h3>
+        <video id="barcodeVideo" style="width:100%; border-radius:10px; background:#000; max-height:240px; object-fit:cover;" playsinline></video>
+        <div id="barcodeScanMsg" style="font-size:0.8rem; color:#475569; margin:8px 0;">جاري تشغيل الكاميرا...</div>
+        <button type="button" onclick="closeBarcodeScanner()" style="width:100%; background:#dc2626; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:bold; cursor:pointer;">✕ إغلاق الكاميرا</button>
+    </div>
+</div>
+
+<!-- نافذة عرض وطباعة باركود العميل -->
+<div id="barcodePrintModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:99999; flex-direction:column; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:16px; padding:18px; width:100%; max-width:340px; text-align:center;">
+        <div id="barcodeCardPreview" style="border:2px dashed #78350f; border-radius:12px; padding:14px; margin-bottom:12px; background:#fff;"></div>
+        <div style="display:flex; gap:8px;">
+            <button type="button" onclick="printClientBarcodeCard()" style="flex:1.4; background:#15803d; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:bold; cursor:pointer;">🖨️ طباعة الكارت</button>
+            <button type="button" onclick="document.getElementById('barcodePrintModal').style.display='none'" style="flex:1; background:#6b7280; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:bold; cursor:pointer;">إغلاق</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// مولّد باركود Code 39 بصيغة SVG خفيف جداً ويعمل 100% بدون إنترنت
+  function makeBarcodeSVG(text) {
+    const clean = String(text || '0').replace(/[^0-9A-Z]/gi, '').toUpperCase();
+    const code = clean.slice(-8) || '0';
+    const full = '*' + code + '*';
+    const map = {
+        '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw',
+        '5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
+        'A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn',
+        'F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn',
+        'K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn',
+        'P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn',
+        'U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn',
+        'Z':'nwwnwnnnn','-':'nwnnnnwnw','*':'nwnnwnwnn'
+    };
+    let x = 8, bars = '';
+    for (let i = 0; i < full.length; i++) {
+        const pat = map[full[i]] || map['0'];
+        for (let j = 0; j < pat.length; j++) {
+            const w = pat[j] === 'w' ? 3 : 1.2;
+            if (j % 2 === 0) {
+                bars += '<rect x="' + x + '" y="4" width="' + w + '" height="48" fill="#000"/>';
+            }
+            x += w;
+        }
+        x += 1.5;
+    }
+    const width = x + 8;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + width + ' 70" style="width:100%; max-width:260px; height:auto; display:block; margin:6px auto;">' +
+           bars +
+           '<text x="' + (width / 2) + '" y="65" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#000">' + code + '</text>' +
+           '</svg>';
+}
+
+// عرض كارت الباركود لعميل معين
+window.showClientBarcode = function(clientName, clientCode) {
+    const cleanName = String(clientName || 'عميل').trim();
+    const safeName = cleanName.replace(/</g, '&lt;');
+
+    const allDaily = (appData.clients && appData.clients.daily) || [];
+    const allFlour = (appData.clients && appData.clients.flour) || [];
+    const sameDaily = allDaily.find(c => String(c.name || '').trim() === cleanName);
+    const sameFlour = allFlour.find(c => String(c.name || '').trim() === cleanName);
+
+    // توحيد الكود لنفس الشخص بين الخبز والدقيق
+    const rawUnified = sameDaily ? sameDaily.id : (sameFlour ? sameFlour.id : (clientCode || '0000'));
+    const safeCode = String(rawUnified).replace(/_(b|f)$/, '');
+
+    document.getElementById('barcodeCardPreview').innerHTML =
+        '<div style="font-size:0.85rem; color:#78350f; font-weight:bold; margin-bottom:2px;">دفتر المخبز</div>' +
+        '<div style="font-size:1.15rem; font-weight:900; color:#111; margin-bottom:4px;">' + safeName + '</div>' +
+        makeBarcodeSVG(safeCode) +
+        '<div style="font-size:0.75rem; color:#475569; margin-top:4px;">كود العميل الموحد: ' + safeCode + '</div>';
+
+    const bcModal = document.getElementById('barcodePrintModal');
+    document.body.appendChild(bcModal);
+    bcModal.style.zIndex = '999999';
+    bcModal.style.display = 'flex';
+};
+
+// طباعة الكارت بنفس نظام طباعة المتصفح/الطابعة لديك
+window.printClientBarcodeCard = function() {
+    const html = '<div style="border:2px dashed #78350f; border-radius:12px; padding:14px; max-width:300px; margin:auto; text-align:center;">' +
+        document.getElementById('barcodeCardPreview').innerHTML + '</div>';
+    document.getElementById('barcodePrintModal').style.display = 'none';
+    if (typeof showInAppPrintPreview === 'function') {
+        showInAppPrintPreview('طباعة باركود العميل', html);
+    }
+};
+
+// مسح الباركود بالكاميرا (مدمج في أندرويد/كروم بدون إنترنت)
+let _bcStream = null;
+let _bcTimer = null;
+window.openBarcodeScanner = async function() {
+    const modal = document.getElementById('barcodeScannerModal');
+    const video = document.getElementById('barcodeVideo');
+    const msg = document.getElementById('barcodeScanMsg');
+      document.body.appendChild(modal);
+    modal.style.zIndex = '999999';
+
+    modal.style.display = 'flex';
+
+    if (!('BarcodeDetector' in window)) {
+        msg.innerHTML = '⚠️ متصفحك لا يدعم القارئ المدمج بدون إنترنت.<br>يمكنك استخدام قارئ USB أو كتابة كود العميل في البحث.';
+        return;
+    }
+
+    try {
+        _bcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = _bcStream;
+        await video.play();
+        msg.innerText = 'وجّه الكاميرا نحو الباركود...';
+
+const detector = new BarcodeDetector({ formats: ['code_39', 'code_128', 'ean_13', 'qr_code'] });
+        _bcTimer = setInterval(async () => {
+            try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length > 0) {
+                    const val = String(codes[0].rawValue || '').trim().replace(/_(b|f)$/, '');
+                    closeBarcodeScanner();
+                    const allClients = [
+                        ...((appData.clients && appData.clients.daily) || []),
+                        ...((appData.clients && appData.clients.flour) || [])
+                    ];
+                    const matched = allClients.find(c =>
+                        String(c.id || '').replace(/_(b|f)$/, '') === val ||
+                        String(c.id || '').endsWith(val) ||
+                        String(c.name || '').trim() === val
+                    );
+                    const inp = document.getElementById('searchInput');
+                    if (inp) {
+                        inp.value = matched ? matched.name : val;
+                        if (typeof debouncedSearch === 'function') debouncedSearch();
+                        else inp.dispatchEvent(new Event('input'));
+                    }
+                }
+            } catch (e) {}
+        }, 250);
+    } catch (err) {
+        msg.innerText = 'تعذر فتح الكاميرا: تأكد من إعطاء صلاحية الكاميرا للمتصفح.';
+    }
+};
+
+window.closeBarcodeScanner = function() {
+    if (_bcTimer) { clearInterval(_bcTimer); _bcTimer = null; }
+    if (_bcStream) { _bcStream.getTracks().forEach(t => t.stop()); _bcStream = null; }
+    document.getElementById('barcodeScannerModal').style.display = 'none';
+};
+  
+      </script>
 </body>
 </html>
