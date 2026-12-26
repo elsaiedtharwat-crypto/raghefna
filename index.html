@@ -4574,22 +4574,27 @@ function changeMachineTargetSacks() {
 
 function settleMachineCycle() {
     const st = getMachineStats();
-    const toRestore = parseFloat(st.lastPunched) || 0;
-    const currentToday = parseFloat(st.todayPunched) || 0;
+    const toDeduct = parseFloat(st.lastPunched) || 0; // مضروب الأمس المطلوب تنزيله (خصمه)
+    const currentToday = parseFloat(st.todayPunched) || 0; // مضروب اليوم
 
-    if (toRestore <= 0 && currentToday <= 0) {
+    if (toDeduct <= 0 && currentToday <= 0) {
         return alert('لا توجد حركات ضرب معلقة لتنزيلها الآن.');
     }
 
-    const msg = toRestore > 0
-        ? 'هل نزل رصيد السيستم الجديد؟\nسيتم إضافة (' + toRestore + ' رغيف) مضروب الأمس إلى الرصيد، وترحيل (' + currentToday + ' رغيف) مضروب اليوم للدورة القادمة.'
-        : 'هل أنهيت ضرب اليوم (' + currentToday + ' رغيف)؟\nسيتم ترحيله كـ "مضروب الأمس" لينزل في الرصيد عند ضغطة التنزيل القادمة.';
+    const msg = toDeduct > 0
+        ? 'هل نزل رصيد السيستم الجديد؟\nسيتم تنزيل (خصم ' + toDeduct + ' رغيف) مضروب الأمس من الرصيد، وترحيل (' + currentToday + ' رغيف) مضروب اليوم للدورة القادمة.'
+        : 'هل أنهيت ضرب اليوم (' + currentToday + ' رغيف)؟\nسيتم ترحيله كـ "مضروب الأمس" ليتم تنزيله (خصمه) من الرصيد عند التقفيل القادم.';
 
     if (!confirm(msg)) return;
 
-    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) + toRestore);
+    // التعديل الأساسي: الطرح (-) بدلاً من الجمع (+) لكي يقل الرصيد عند التنزيل
+    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) - toDeduct);
+    
+    // ترحيل مضروب اليوم ليصبح مضروب الأمس، وتصفير اليوم
     st.lastPunched = currentToday;
     st.todayPunched = 0;
+    
+    st.updatedAt = Date.now();
     saveAll(false);
 }
 
@@ -5062,18 +5067,23 @@ const pureFlourDueKg = ((appData && appData.clients && appData.clients.flour) ||
                     '</div>' +
                 '</div>' +
             '</div>' +
-            (function() {
+(function() {
                 const targetSacks = parseFloat(mStats.targetSacks) || 6;
                 const targetLoaves = Math.round(targetSacks * 725);
                 const punchedNow = parseFloat(mStats.todayPunched) || 0;
+                const lastPunched = parseFloat(mStats.lastPunched) || 0;
+                
+                // الرصيد الصافي الفعلي بعد تنزيل حصة الأمس (لأن ضرب اليوم مخصوم بالفعل من currentBalance)
+                const liveBalance = Math.round((parseFloat(mStats.currentBalance) || 0) - lastPunched);
+
                 const diffFromTarget = targetLoaves - punchedNow;
                 const editTargetBtn = '<button type="button" onclick="changeMachineTargetSacks()" style="background:#fff; border:1px solid currentColor; color:inherit; border-radius:4px; padding:1px 5px; font-size:0.65rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + targetSacks + ' ش</button>';
 
                 const stockSacks = Number((actualStockRem / 50).toFixed(2));
-              const machineSacks = Number((mStats.currentBalance / 725).toFixed(2));
-const totalStockSacks = Number((actualStockRem / 50).toFixed(2));
-const surplusSacks = Number((totalStockSacks - machineSacks).toFixed(2));
-const surplusKg = Number((surplusSacks * 50).toFixed(2));
+                const machineSacks = Number((liveBalance / 725).toFixed(2));
+                const totalStockSacks = Number((actualStockRem / 50).toFixed(2));
+                const surplusSacks = Number((totalStockSacks - machineSacks).toFixed(2));
+                const surplusKg = Number((surplusSacks * 50).toFixed(2));
 
 const stockCompareBar =
     '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 7px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center; font-size:0.69rem; white-space:nowrap;">' +
@@ -5082,8 +5092,8 @@ const stockCompareBar =
     '</div>';
 
 const _rate = 725;
-const _curLoaves = Math.max(0, Math.round(Number(mStats.currentBalance) || 0));
-const _punchedNow = Math.max(0, Math.round(Number(mStats.todayPunched) || 0));
+const _curLoaves = Math.max(0, liveBalance);
+const _punchedNow = Math.max(0, Math.round(punchedNow));
 const _startBal = _curLoaves + _punchedNow;
 const _approxSacks = Math.max(1, Number(mStats.targetSacks) || 6);
 const _goalWholeSack = Math.max(0, Math.round((_startBal - _approxSacks * _rate) / _rate));
@@ -5127,12 +5137,10 @@ const targetBanner =
     '<div style="' + _bannerStyle + ' border-radius:7px; padding:5px 8px; margin-bottom:6px; font-size:0.7rem; font-weight:bold;">' +
         '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
             '<span>' + _bannerText + '</span>' +
-  '<button type="button" onclick="if(typeof changeMachineTargetSacks===\'function\'){changeMachineTargetSacks();}else{var st=getMachineStats();var r=prompt(\'أدخل عدد الشكائر المستهدفة للضرب اليوم (مثلاً 5 أو 6 أو 7):\',Number(st.targetSacks)||6);if(r!==null){var v=Number(r);if(r.trim()!==\'\'&&Number.isFinite(v)&&v>0){st.targetSacks=v;st.updatedAt=Date.now();saveAll(false);}else{alert(\'يرجى إدخال عدد صحيح أكبر من صفر.\');}}}" title="تعديل المستهدف" style="background:#fff; border:1px solid #cbd5e1; color:#0f172a; border-radius:5px; padding:2px 7px; font-size:0.68rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + _approxSacks + ' ش</button>' +
-
+            '<button type="button" onclick="if(typeof changeMachineTargetSacks===\'function\'){changeMachineTargetSacks();}else{var st=getMachineStats();var r=prompt(\'أدخل عدد الشكائر المستهدفة للضرب اليوم (مثلاً 5 أو 6 أو 7):\',Number(st.targetSacks)||6);if(r!==null){var v=Number(r);if(r.trim()!==\'\'&&Number.isFinite(v)&&v>0){st.targetSacks=v;st.updatedAt=Date.now();saveAll(false);}else{alert(\'يرجى إدخال عدد صحيح أكبر من صفر.\');}}}" title="تعديل المستهدف" style="background:#fff; border:1px solid #cbd5e1; color:#0f172a; border-radius:5px; padding:2px 7px; font-size:0.68rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + _approxSacks + ' ش</button>' +
         '</div>' +
         _nearLine +
     '</div>';
-
 
 return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; border:1px solid #bae6fd; margin-bottom:6px;">' +
                     '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">' +
@@ -5145,12 +5153,12 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
                             '</div>' +
                         '</div>' +
                         '<div style="text-align:left;">' +
-  '<div style="font-size:0.95rem; font-weight:bold; color:' + (mStats.currentBalance >= 0 ? '#0284c7' : '#dc2626') + '; white-space:nowrap;">' +
-    '<span onclick="editMachineCurrentBalance(' + mStats.currentBalance + ')" style="cursor:pointer; text-decoration:underline dotted;" title="تعديل رصيد السيستم">' + mStats.currentBalance + ' رغيف</span> ' +
+  '<div style="font-size:0.95rem; font-weight:bold; color:' + (liveBalance >= 0 ? '#0284c7' : '#dc2626') + '; white-space:nowrap;">' +
+    '<span onclick="editMachineCurrentBalance(' + mStats.currentBalance + ')" style="cursor:pointer; text-decoration:underline dotted;" title="تعديل رصيد السيستم">' + liveBalance + ' رغيف</span> ' +
     '<button type="button" onclick="editMachineCurrentBalance(' + mStats.currentBalance + ')" title="تعديل رصيد السيستم" style="background:#fff; border:1px solid #cbd5e1; color:#0369a1; border-radius:4px; cursor:pointer; font-size:0.62rem; padding:0 4px;">✏️</button> ' +
     '<button type="button" onclick="resetMachineState()" title="تصفير العدادات" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.72rem; padding:0;">↺</button>' +
 '</div>' +
-                            '<div style="font-size:0.68rem; color:#0369a1; font-weight:bold;">= ' + (mStats.currentBalance / 725).toFixed(2) + ' شيكارة</div>' +
+                            '<div style="font-size:0.68rem; color:#0369a1; font-weight:bold;">= ' + (liveBalance / 725).toFixed(2) + ' شيكارة</div>' +
                         '</div>' +
                     '</div>' +
                     stockCompareBar +
