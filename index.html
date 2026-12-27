@@ -1230,20 +1230,21 @@ alert('✅ تم إضافة (' + name + ') في قسم الخبز (' + bMembers +
 return;
           
 }
-
 // الحالة العادية (قسم واحد فقط)
-const type = activeTab === 'flour' ? 'support' : selectedType;
+const targetList = (activeTab === 'flour') ? 'flour' : 'daily';
+const type = (targetList === 'flour') ? 'support' : selectedType;
 const rawMembers = parseFloat(document.getElementById('newMembers').value) || 1;
-const members = activeTab === 'flour' ? (rawMembers * unitFlour) : rawMembers;
-if (!appData.clients[activeTab]) appData.clients[activeTab] = [];
-appData.clients[activeTab].push({
- id: 'c_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6) + '_' + (window._idSeq = (window._idSeq || 0) + 1),
+const members = (targetList === 'flour') ? (rawMembers * unitFlour) : rawMembers;
+if (!appData.clients[targetList]) appData.clients[targetList] = [];
+appData.clients[targetList].push({
+    id: 'c_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6) + '_' + (window._idSeq = (window._idSeq || 0) + 1),
     name: name,
     type: type,
     phone: phone,
     members: members,
     pauseHistory: []
 });
+
 document.getElementById('newName').value = '';
 document.getElementById('newPhone').value = '';
 document.getElementById('newMembers').value = '1';
@@ -8769,7 +8770,12 @@ function getActiveDateStr() {
     const fcLoaves = fcLogs.reduce((s, x) => s + (Number(x.loaves) || 0), 0);
 
     // إظهار عدد الأرغفة فقط في الخارج وإخفاء المبالغ المالية للخصوصية
-    if (document.getElementById('dashBreadStat')) document.getElementById('dashBreadStat').innerText = ((appData.clients?.daily?.length || 0) + (appData.clients?.monthly?.length || 0)) + ' عميل مسجل';
+  if (appData.clients?.monthly?.length > 0) {
+    appData.clients.daily = [...(appData.clients.daily || []), ...appData.clients.monthly];
+    appData.clients.monthly = [];
+    if (typeof saveAll === 'function') saveAll();
+}
+if (document.getElementById('dashBreadStat')) document.getElementById('dashBreadStat').innerText = (appData.clients?.daily?.length || 0) + ' عميل مسجل';
     if (document.getElementById('dashFreeStat')) document.getElementById('dashFreeStat').innerText = fcLoaves + ' رغيف مباع اليوم';
     if (document.getElementById('dashFlourStat')) document.getElementById('dashFlourStat').innerText = (appData.clients?.flour?.length || 0) + ' عميل دقيق';
     if (document.getElementById('dashDrawerStat')) document.getElementById('dashDrawerStat').innerText = 'الإنتاج والدرج 🔒';
