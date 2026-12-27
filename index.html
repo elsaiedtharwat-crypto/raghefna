@@ -722,11 +722,15 @@ html:not(.app-ready) .container { display: none !important; }
   </div>
 </div>
  <div id="filterCard" class="card" style="padding:8px;">
-<div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
-    <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم أو امسح الباركود..." oninput="debouncedSearch()" style="flex:1; font-size:0.8rem; padding:4px 8px; height:34px; margin:0; box-sizing:border-box;">
-    <button type="button" onclick="openBarcodeScanner()" style="background:#1e293b; color:#fff; border:none; border-radius:8px; height:34px; padding:0 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📷 باركود</button>
+<div style="display:flex; gap:6px; align-items:center; margin-bottom:6px; flex-wrap:nowrap; width:100%; box-sizing:border-box;">
+    <div style="position:relative; flex:1; min-width:0; display:flex; align-items:center;">
+        <input type="text" id="searchInput" placeholder="🔍 ابحث بالاسم أو امسح الباركود..." oninput="debouncedSearch(); document.getElementById('clearSearchBtn').style.display = this.value ? 'flex' : 'none';" onfocus="setTimeout(() => this.scrollIntoView({behavior:'smooth', block:'start'}), 200)" style="width:100%; font-size:0.8rem; padding:4px 8px 4px 28px; height:34px; margin:0; box-sizing:border-box; scroll-margin-top:8px;">
+        <button type="button" id="clearSearchBtn" onclick="const s=document.getElementById('searchInput'); s.value=''; this.style.display='none'; if(typeof debouncedSearch==='function') debouncedSearch(); else if(typeof render==='function') render();" style="display:none; position:absolute; left:6px; background:#ef4444; color:#fff; border:none; border-radius:50%; width:18px; height:18px; align-items:center; justify-content:center; font-size:0.65rem; font-weight:bold; cursor:pointer; padding:0; line-height:1;">✕</button>
+    </div>
+    <button type="button" onclick="openBarcodeScanner()" style="flex-shrink:0; width:auto; background:#1e293b; color:#fff; border:none; border-radius:8px; height:34px; padding:0 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📷 باركود</button>
 </div>
   <div class="pills" id="filterPills" style="gap:4px;"></div>
+</div>
 </div>
    
 <div id="clientsList"></div>
@@ -5446,12 +5450,16 @@ function toggleCustomerCard(cid) {
         return;
     }
 
-if (!window.focusedClientId && (!history.state || !history.state.cardOpen)) {
+    if (!window.focusedClientId && (!history.state || !history.state.cardOpen)) {
         window._savedScrollY = window.scrollY;
         try {
             history.pushState({ cardOpen: true }, '');
         } catch (e) {}
     }
+
+    // مسح كلمة البحث تلقائياً عند فتح بطاقة العميل
+    const searchEl = document.getElementById('searchInput');
+    if (searchEl) searchEl.value = '';
 
     window.focusedClientId = cid;
     sessionStorage.setItem('lastFocusedClientId', cid); // حفظ معرف العميل المفتوح
@@ -6702,23 +6710,23 @@ dateStr = dateInput && dateInput.value ? dateInput.value : getTodayIso();
 
     const saved = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : null;
     
-    // حساب مبيعات بطاقة "بيع حر" لهذا اليوم
-    const ymKey = typeof getMonthKey === 'function' ? getMonthKey(dateStr) : dateStr.slice(0, 7);
-    let freeCardLoaves = 0;
-    Object.keys(appData.clients || {}).forEach(function(tab) {
-        (appData.clients[tab] || []).forEach(function(c) {
-            if (!c || (c.name || '').trim() !== 'بيع حر') return;
-            const rec = getRecord(tab, c.id, ymKey);
-            if (rec && Array.isArray(rec.logs)) {
-                rec.logs.forEach(function(l) {
-                    if ((l.date || '').slice(0, 10) === dateStr && !String(l.id).startsWith('conv_')) {
-                        freeCardLoaves += (parseFloat(l.amount) || parseFloat(l.qty) || 0);
-                    }
-                });
-            }
-        });
+// حساب مبيعات عملاء "الحر" (سواء بالنوع free أو باسم بيع حر) لهذا اليوم
+const ymKey = typeof getMonthKey === 'function' ? getMonthKey(dateStr) : dateStr.slice(0, 7);
+let freeCardLoaves = 0;
+Object.keys(appData.clients || {}).forEach(function(tab) {
+    (appData.clients[tab] || []).forEach(function(c) {
+        if (!c || (c.type !== 'free' && (c.name || '').trim() !== 'بيع حر')) return;
+        const rec = getRecord(tab, c.id, ymKey);
+        if (rec && Array.isArray(rec.logs)) {
+            rec.logs.forEach(function(l) {
+                if ((l.date || '').slice(0, 10) === dateStr && !String(l.id).startsWith('conv_')) {
+                    freeCardLoaves += (parseFloat(l.amount) || parseFloat(l.qty) || 0);
+                }
+            });
+        }
     });
-    freeCardLoaves = Math.round(freeCardLoaves);
+});
+freeCardLoaves = Math.round(freeCardLoaves);
 
     const traysEl = document.getElementById('dr_trays');
     const perTrayEl = document.getElementById('dr_per_tray');
@@ -6760,7 +6768,7 @@ dateStr = dateInput && dateInput.value ? dateInput.value : getTodayIso();
     if (cashSoldEl && document.activeElement !== cashSoldEl) {
         const currentVal = parseFloat(cashSoldEl.value) || 0;
         const prevAuto = Number(cashSoldEl.dataset.autoFree || 0);
-        if (currentVal === 0 && freeCardLoaves > 0 && !saved) {
+if (currentVal === 0 && freeCardLoaves > 0) {
             cashSoldEl.value = freeCardLoaves;
         } else if (prevAuto !== freeCardLoaves && saved && saved.cashSold === prevAuto) {
             cashSoldEl.value = freeCardLoaves;
@@ -11622,11 +11630,10 @@ const detector = new BarcodeDetector({ formats: ['code_39', 'code_128', 'ean_13'
                         ...((appData.clients && appData.clients.daily) || []),
                         ...((appData.clients && appData.clients.flour) || [])
                     ];
-                    const matched = allClients.find(c =>
-                        String(c.id || '').replace(/_(b|f)$/, '') === val ||
-                        String(c.id || '').endsWith(val) ||
-                        String(c.name || '').trim() === val
-                    );
+const matched = allClients.find(c => {
+    const cleanId = String(c.id || '').replace(/_(b|f)$/, '').replace(/[^0-9A-Z]/gi, '').toUpperCase();
+    return cleanId === val || cleanId.endsWith(val) || String(c.name || '').trim() === val;
+});
                     const inp = document.getElementById('searchInput');
                     if (inp) {
                         inp.value = matched ? matched.name : val;
