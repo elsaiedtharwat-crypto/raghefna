@@ -8770,12 +8770,21 @@ function getActiveDateStr() {
     const fcLoaves = fcLogs.reduce((s, x) => s + (Number(x.loaves) || 0), 0);
 
     // إظهار عدد الأرغفة فقط في الخارج وإخفاء المبالغ المالية للخصوصية
-  if (appData.clients?.monthly?.length > 0) {
-    appData.clients.daily = [...(appData.clients.daily || []), ...appData.clients.monthly];
-    appData.clients.monthly = [];
-    if (typeof saveAll === 'function') saveAll();
+    if (appData.clients?.daily?.length > 0) {
+    const map = new Map();
+    for (const c of appData.clients.daily) {
+        const key = (c.name || '').replace(/\s+/g, ' ').trim();
+        if (!map.has(key)) {
+            map.set(key, c);
+        }
+    }
+    if (map.size !== appData.clients.daily.length) {
+        appData.clients.daily = Array.from(map.values());
+        if (typeof saveAll === 'function') saveAll();
+    }
 }
 if (document.getElementById('dashBreadStat')) document.getElementById('dashBreadStat').innerText = (appData.clients?.daily?.length || 0) + ' عميل مسجل';
+
     if (document.getElementById('dashFreeStat')) document.getElementById('dashFreeStat').innerText = fcLoaves + ' رغيف مباع اليوم';
     if (document.getElementById('dashFlourStat')) document.getElementById('dashFlourStat').innerText = (appData.clients?.flour?.length || 0) + ' عميل دقيق';
     if (document.getElementById('dashDrawerStat')) document.getElementById('dashDrawerStat').innerText = 'الإنتاج والدرج 🔒';
