@@ -2922,31 +2922,38 @@ function sendMonthlyReportWA() {
 
         openWhatsAppLink('', msg);
     }
-  function render() {
+function render() {
     applyBakeryBranding();
-// التحكم الوحيد في إظهار وإخفاء البحث والفلتر بدون وميض
+    // التحكم الوحيد في إظهار وإخفاء البحث والفلتر بدون وميض
     const isDash = document.getElementById('mainDashboardView')?.style.display !== 'none';
     const showFilter = !isDash && (activeTab === 'daily' || activeTab === 'flour');
     document.getElementById('filterCard')?.classList.toggle('show-filter', showFilter);
     document.getElementById('filterPills')?.classList.toggle('show-filter', showFilter);    
-    const keepScroll = !window.focusedClientId;
-    const prevY = keepScroll ? window.scrollY : 0;
+
+    const keepScroll = !isDash;
+    const prevY = keepScroll ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
+    // تثبيت ارتفاع الصفحة مؤقتاً لمنع قفزة المتصفح للأعلى أثناء مسح وإعادة رسم البطاقات
+    if (keepScroll && prevY > 0) {
+        document.body.style.minHeight = document.documentElement.scrollHeight + 'px';
+    }
+
     window.openCardIds = window.openCardIds || {};
-      const workDateEl = document.getElementById('workDate');
-        if (!workDateEl.value) workDateEl.value = todayStr;
-        const dateVal = workDateEl.value;
-        document.getElementById('dayNameBadge').innerText = formatDayName(dateVal);
-if (document.getElementById('sys_work_start_date')) {
-    document.getElementById('sys_work_start_date').value = appData.workStartDate || '';
-}
+    const workDateEl = document.getElementById('workDate');
+    if (!workDateEl.value) workDateEl.value = todayStr;
+    const dateVal = workDateEl.value;
+    document.getElementById('dayNameBadge').innerText = formatDayName(dateVal);
+    if (document.getElementById('sys_work_start_date')) {
+        document.getElementById('sys_work_start_date').value = appData.workStartDate || '';
+    }
 
     if (activeTab === 'flour') {
         renderFlour();
-        if (keepScroll) {
-            requestAnimationFrame(() => {
+        if (keepScroll && prevY > 0) {
+            setTimeout(() => {
+                document.body.style.minHeight = '';
                 const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-                window.scrollTo(0, Math.min(prevY, maxY));
-            });
+                window.scrollTo({ top: Math.min(prevY, maxY), behavior: 'instant' });
+            }, 15);
         }
         return;
     }
@@ -3390,12 +3397,14 @@ const savedScroll = fpEl ? fpEl.scrollLeft : 0;
         applyFullScreenCardMode();
 const eodBtn = document.getElementById('eodBackupBtn');
 if (eodBtn) eodBtn.style.display = needsEndOfDayBackup(21) ? 'block' : 'none';
-    if (keepScroll) {
-        requestAnimationFrame(() => {
+      if (keepScroll && prevY > 0) {
+        setTimeout(() => {
+            document.body.style.minHeight = '';
             const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-            window.scrollTo(0, Math.min(prevY, maxY));
-        });
+            window.scrollTo({ top: Math.min(prevY, maxY), behavior: 'instant' });
+        }, 15);
     }
+
 }
 
   let isSyncing = false;
@@ -5873,83 +5882,105 @@ const today = getTodayIso();
     }
 
 function checkAccess() {
-        const savedKey = localStorage.getItem('raghefna_lic_key');
-        const savedTier = localStorage.getItem('raghefna_lic_tier');
+    // 1. فحص ما إذا كان الجهاز محظوراً مسبقاً
+    if (localStorage.getItem('raghefna_lic_blocked') === '1') {
+        if (typeof showTrialEndedLock === 'function') showTrialEndedLock();
+        return;
+    }
 
-        if (savedKey && validateKey(savedKey)) {
-            window.isReadOnlyExpired = false;
-            document.getElementById('licenseOverlay').style.display = 'none';
+    const savedKey = localStorage.getItem('raghefna_lic_key');
+    const savedTier = localStorage.getItem('raghefna_lic_tier');
 
-            // تثبيت نوع الاشتراك كشهري أو دائم طالما الكود صالح
-            const activeTier = savedKey.startsWith('FULL') ? 'permanent' : 'monthly';
-            localStorage.setItem('raghefna_lic_tier', activeTier);
+    if (savedKey && validateKey(savedKey)) {
+        window.isReadOnlyExpired = false;
+        window.isDemoBrowseMode = false;
+        const overlay = document.getElementById('licenseOverlay');
+        if (overlay) overlay.style.display = 'none';
 
-            if (typeof DB_URL !== 'undefined') {
-                fetch(DB_URL + '/licenses/' + devId + '.json')
-                    .then(function(r) { return r.json(); })
-                    .then(function(licData) {
-                        if (licData && licData.status === 'blocked') {
-                            localStorage.removeItem('raghefna_lic_key');
-                            localStorage.setItem('raghefna_lic_tier', 'monthly');
-                            enableReadOnlyBanner();
-                        } else if (!licData) {
-                            fetch(DB_URL + '/licenses/' + devId + '.json', {
-                                method: 'PUT',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    devId: devId,
-                                    phone: 'غير مسجل',
-                                    tier: activeTier,
-                                    isTrial: false,
-                                    isPaid: true,
-                                    plan: savedKey.startsWith('FULL') ? 'تفعيل دائم (سابق)' : ('صالح حتى: ' + savedKey.slice(0,4) + '/' + savedKey.slice(4,6) + '/' + savedKey.slice(6,8)),
-                                    key: savedKey,
-                                    status: 'active',
-                                    createdAt: new Date().toLocaleDateString('ar-EG')
-                                })
-                            });
-                        }
-                    }).catch(function() {});
-            }
+        // تثبيت نوع الاشتراك كشهري أو دائم طالما الكود صالح
+        const activeTier = savedKey.startsWith('FULL') ? 'permanent' : 'monthly';
+        localStorage.setItem('raghefna_lic_tier', activeTier);
+
+        if (typeof DB_URL !== 'undefined' && typeof devId !== 'undefined') {
+            fetch(DB_URL + '/licenses/' + devId + '.json')
+                .then(function(r) { return r.json(); })
+                .then(function(licData) {
+                    if (licData && licData.status === 'blocked') {
+                        localStorage.setItem('raghefna_lic_blocked', '1');
+                        if (typeof showTrialEndedLock === 'function') showTrialEndedLock();
+                    } else if (!licData) {
+                        fetch(DB_URL + '/licenses/' + devId + '.json', {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                devId: devId,
+                                phone: 'غير مسجل',
+                                tier: activeTier,
+                                isTrial: false,
+                                isPaid: true,
+                                plan: savedKey.startsWith('FULL') ? 'تفعيل دائم (سابق)' : ('صالح حتى: ' + savedKey.slice(0,4) + '/' + savedKey.slice(4,6) + '/' + savedKey.slice(6,8)),
+                                key: savedKey,
+                                status: 'active',
+                                createdAt: new Date().toLocaleDateString('ar-EG')
+                            })
+                        });
+                    }
+                }).catch(function() {});
+        }
+        return;
+    }
+
+    // 2. عند انتهاء الكود: وضع المشاهدة يُفتح فقط لمن سبق له الاشتراك الشهري أو السنوي أو الدائم
+    if (savedKey && isExpiredValidKey(savedKey)) {
+        if (savedTier === 'monthly' || savedTier === 'yearly' || savedTier === 'permanent') {
+            const overlay = document.getElementById('licenseOverlay');
+            if (overlay) overlay.style.display = 'none';
+            enableReadOnlyBanner();
             return;
         }
-
-        // عند انتهاء الكود: وضع المشاهدة يُفتح فقط لمن سبق له الاشتراك الشهري أو السنوي أو الدائم
-        if (savedKey && isExpiredValidKey(savedKey)) {
-            if (savedTier === 'monthly' || savedTier === 'yearly' || savedTier === 'permanent') {
-                document.getElementById('licenseOverlay').style.display = 'none';
-                enableReadOnlyBanner();
-                return;
-            }
-            if (typeof DB_URL !== 'undefined') {
-                fetch(DB_URL + '/licenses/' + devId + '.json')
-                    .then(function(r) { return r.json(); })
-                    .then(function(licData) {
-                        if (isPaidPlanData(licData)) {
-                            localStorage.setItem('raghefna_lic_tier', 'monthly');
-                            document.getElementById('licenseOverlay').style.display = 'none';
-                            enableReadOnlyBanner();
-                        } else {
-                            localStorage.setItem('raghefna_lic_tier', 'trial');
-                            showTrialEndedLock();
-                        }
-                    })
-                    .catch(function() {
+        if (typeof DB_URL !== 'undefined' && typeof devId !== 'undefined') {
+            fetch(DB_URL + '/licenses/' + devId + '.json')
+                .then(function(r) { return r.json(); })
+                .then(function(licData) {
+                    if (licData && licData.status === 'blocked') {
+                        localStorage.setItem('raghefna_lic_blocked', '1');
                         showTrialEndedLock();
-                    });
+                    } else if (isPaidPlanData(licData)) {
+                        localStorage.setItem('raghefna_lic_tier', 'monthly');
+                        const overlay = document.getElementById('licenseOverlay');
+                        if (overlay) overlay.style.display = 'none';
+                        enableReadOnlyBanner();
+                    } else {
+                        localStorage.setItem('raghefna_lic_tier', 'trial');
+                        showTrialEndedLock();
+                    }
+                })
+                .catch(function() {
+                    showTrialEndedLock();
+                });
+            return;
+        }
+        showTrialEndedLock();
+        return;
+    }
+
+        // إذا كان المستخدم قد بدأ الأسبوع المجاني مسبقاً، أكمل وضع التجربة تلقائياً (أو أظهر القفل إذا انتهى)
+        if (localStorage.getItem('raghefna_demo_start')) {
+            if (typeof startDemoBrowseMode === 'function') {
+                startDemoBrowseMode();
                 return;
             }
-            showTrialEndedLock();
-            return;
         }
 
         // مستخدم جديد لم يشترك من قبل
         showActivationOverlay();
-}
+    }
+
     // صيغة الكود الدائم: FULL-XXXXXX
     // صيغة الكود الشهري/السنوي: YYYYMMDD-XXXXXX (مثال: 20270105-XXXXXX)
     function validateKey(key) {
-        key = key.trim().toUpperCase();
+        if (!key || typeof devId === 'undefined') return false;
+        key = String(key).replace(/\s+/g, '').toUpperCase();
         const parts = key.split('-');
         if (parts.length !== 2) return false;
         const prefix = parts[0];
@@ -5961,7 +5992,7 @@ function checkAccess() {
         if (/^\d{8}$/.test(prefix)) {
             if (sig !== makeHash(devId + '_' + prefix)) return false;
             const expStr = prefix.slice(0,4) + '-' + prefix.slice(4,6) + '-' + prefix.slice(6,8);
-const today = getTodayIso();
+            const today = getTodayIso();
             return today <= expStr;
         }
         return false;
@@ -6109,108 +6140,123 @@ const today = getTodayIso();
         guideModal.style.display = 'flex';
     };
     // --- الجزء 3: تفعيل واجهة المشاهدة ومنع الحفظ ---
-    // --- الجزء 3 المحدّث: قفل تام للإضافة والتعديل والحفظ في وضع المشاهدة ---
-    function activateDemoUI() {
-        window.isDemoBrowseMode = true;
-        window.isReadOnlyExpired = true;
-              // منع الكتابة في جميع حقول الإدخال أثناء وضع المشاهدة التجريبي
-        if (!document.getElementById('demoInputLockStyle')) {
-            const st = document.createElement('style');
-            st.id = 'demoInputLockStyle';
-            st.innerHTML = 'input:not(#workDate):not(#searchInput):not(#licenseInput), select, textarea { pointer-events: none !important; background-color: #f8fafc !important; }';
-            document.head.appendChild(st);
-        }
+// --- الجزء 3 المحدّث: قفل تام للإضافة والتعديل والحفظ في وضع المشاهدة ---
+function activateDemoUI() {
+    window.isDemoBrowseMode = true;
+    window.isReadOnlyExpired = true;
 
+    // 1. قفل الحقول باللمس ولوحة المفاتيح معاً
+    if (!document.getElementById('demoInputLockStyle')) {
+        const st = document.createElement('style');
+        st.id = 'demoInputLockStyle';
+        st.innerHTML = 'input:not(#workDate):not(#searchInput):not(#licenseInput), select, textarea { pointer-events: none !important; user-select: none !important; background-color: #f8fafc !important; }';
+        document.head.appendChild(st);
+    }
+    document.querySelectorAll('input:not(#workDate):not(#searchInput):not(#licenseInput), select, textarea').forEach(el => {
+        el.setAttribute('readonly', 'true');
+        el.setAttribute('tabindex', '-1');
+    });
 
-        if (typeof appData !== 'undefined') {
-            appData = buildVirtualDemoData();
-        }
-        window.roomCode = null;
-        if (typeof roomCode !== 'undefined') roomCode = null;
-        window.pullCloud = function() {};
-        window.pushCloud = function() {};
-        window.syncFromCloud = function() {};
+    // 2. قراءة اسم المخبز القديم مرة واحدة فقط قبل استبدال البيانات
+    const rawSaved = localStorage.getItem('bread_sys_v3');
+    let oldBakeryName = '';
+    try { if (rawSaved) oldBakeryName = JSON.parse(rawSaved).bakeryName || ''; } catch (e) {}
+
+    // 3. تفعيل البيانات الافتراضية وتعطيل السحابة
+    if (typeof buildVirtualDemoData === 'function') {
+        appData = buildVirtualDemoData();
         window.appData = appData;
-      
-        // منع قراءة بيانات المخزن الحقيقية من localStorage أثناء وضع التجربة
+    }
+    window.roomCode = null;
+    if (typeof roomCode !== 'undefined') roomCode = null;
+    window.pullCloud = function() {};
+    window.pushCloud = function() {};
+    window.syncFromCloud = function() {};
+
+    // 4. عزل localStorage (مرة واحدة فقط لمنع التكرار عند استدعاء الدالة)
+    if (!window._demoStoragePatched) {
+        window._demoStoragePatched = true;
         const origGetItem = localStorage.getItem.bind(localStorage);
+        const origSetItem = localStorage.setItem.bind(localStorage);
+
         localStorage.getItem = function(k) {
-            if (window.isDemoBrowseMode && k === 'bread_sys_v3') {
-                return JSON.stringify(appData);
-            }
-            if (window.isDemoBrowseMode && k === 'bread_room_code_v3') {
-                return null;
-            }
+            if (window.isDemoBrowseMode && k === 'bread_sys_v3') return JSON.stringify(appData);
+            if (window.isDemoBrowseMode && k === 'bread_room_code_v3') return null;
             return origGetItem(k);
         };
+        localStorage.setItem = function(k, v) {
+            if (window.isDemoBrowseMode && (k === 'bread_sys_v3' || k.startsWith('bread_'))) return;
+            return origSetItem(k, v);
+        };
+    }
 
-        // تحديث نص اسم المخبز وبطاقات الشاشة الرئيسية فوراً
-        document.querySelectorAll('*').forEach(function(el) {
-            if (el.children.length === 0 && el.textContent.trim() === (origGetItem('bread_sys_v3') ? (JSON.parse(origGetItem('bread_sys_v3')).bakeryName || '') : '')) {
+    // 5. تحديث اسم المخبز بسرعة بدون فحص كل عناصر الصفحة
+    if (oldBakeryName && appData?.bakeryName) {
+        document.querySelectorAll('h1, h2, h3, span, div').forEach(el => {
+            if (el.children.length === 0 && el.textContent.trim() === oldBakeryName) {
                 el.textContent = appData.bakeryName;
             }
         });
+    }
 
-        if (typeof getMachineStats === 'function') {
-            try {
-                const st = getMachineStats();
-                if (st) {
-                    st.currentBalance = 13755;
-                    st.lastPunched = 2835;
-                    st.todayPunched = 0;
-                    st.targetSacks = 4;
-                }
-            } catch (e) {}
-        }
-        if (!document.getElementById('demoInputLockStyle')) {
-            const st = document.createElement('style');
-            st.id = 'demoInputLockStyle';
-            st.innerHTML = 'input:not(#workDate):not(#searchInput):not(#licenseInput), select, textarea { pointer-events: none !important; background-color: #f8fafc !important; }';
-            document.head.appendChild(st);
-        }
-
-        if (!document.getElementById('demoBrowseBanner')) {
-            const banner = document.createElement('div');
-            banner.id = 'demoBrowseBanner';
-            banner.style.cssText = 'position:sticky; top:0; z-index:9998; background:#fffbeb; border-bottom:2px solid #d97706; color:#92400e; padding:8px 10px; display:flex; flex-direction:column; gap:6px; font-size:0.76rem; font-weight:bold; box-shadow:0 2px 8px rgba(0,0,0,0.12);';
-            banner.innerHTML = [
-'<div>👁 وضع التجربة: البيانات افتراضية للمشاهدة فقط (الرقم السري الافتراضي: 0000)</div>' +
-                '<div style="display:flex; gap:6px;">',
-                    '<button type="button" onclick="openDemoGuideModal()" style="flex:1; background:#0369a1; color:#fff; border:none; border-radius:6px; padding:6px; font-weight:bold; font-size:0.75rem; cursor:pointer;">💡 شرح أقسام التطبيق</button>',
-                    '<button type="button" onclick="openDemoSubscribeModal()" style="flex:1; background:#15803d; color:#fff; border:none; border-radius:6px; padding:6px; font-weight:bold; font-size:0.75rem; cursor:pointer;">🔑 اشترك الآن</button>',
-                '</div>'
-            ].join('');
-            document.body.insertBefore(banner, document.body.firstChild);
-        }
-
-        // طبقة حماية 1: منع الكتابة في قاعدة بيانات التطبيق نهائياً أثناء التجربة
-        const origSetItem = localStorage.setItem.bind(localStorage);
-        localStorage.setItem = function(k, v) {
-            if (window.isDemoBrowseMode && (k === 'bread_sys_v3' || k.startsWith('bread_'))) {
-                return;
+    if (typeof getMachineStats === 'function') {
+        try {
+            const st = getMachineStats();
+            if (st) {
+                st.currentBalance = 13755;
+                st.lastPunched = 2835;
+                st.todayPunched = 0;
+                st.targetSacks = 4;
             }
-            return origSetItem(k, v);
-        };
+        } catch (e) {}
+    }
 
-        // طبقة حماية 2: اعتراض أي ضغطة على أزرار الإضافة أو الصرف أو التعديل أو الحذف
-        if (!window._demoClickGuardInstalled) {
-            window._demoClickGuardInstalled = true;
-            document.addEventListener('click', function(e) {
-                if (!window.isDemoBrowseMode) return;
-                const btn = e.target.closest('button');
-                if (!btn) return;
+    // 6. شريط التنبيه العلوي
+    if (!document.getElementById('demoBrowseBanner')) {
+        const banner = document.createElement('div');
+        banner.id = 'demoBrowseBanner';
+        banner.style.cssText = 'position:sticky; top:0; z-index:9998; background:#fffbeb; border-bottom:2px solid #d97706; color:#92400e; padding:8px 10px; display:flex; flex-direction:column; gap:6px; font-size:0.76rem; font-weight:bold; box-shadow:0 2px 8px rgba(0,0,0,0.12);';
+        banner.innerHTML = [
+            '<div>👁 وضع التجربة: البيانات افتراضية للمشاهدة فقط (الرقم السري الافتراضي: 0000)</div>',
+            '<div style="display:flex; gap:6px;">',
+                '<button type="button" onclick="openDemoGuideModal()" style="flex:1; background:#0369a1; color:#fff; border:none; border-radius:6px; padding:6px; font-weight:bold; font-size:0.75rem; cursor:pointer;">💡 شرح أقسام التطبيق</button>',
+                '<button type="button" onclick="openDemoSubscribeModal()" style="flex:1; background:#15803d; color:#fff; border:none; border-radius:6px; padding:6px; font-weight:bold; font-size:0.75rem; cursor:pointer;">🔑 اشترك الآن</button>',
+            '</div>'
+        ].join('');
+        document.body.insertBefore(banner, document.body.firstChild);
+    }
+
+    // طبقة حماية 2: اعتراض أي ضغطة على أزرار الإضافة أو الصرف أو التعديل أو الحذف
+    if (!window._demoClickGuardInstalled) {
+        window._demoClickGuardInstalled = true;
+        document.addEventListener('click', function(e) {
+            if (!window.isDemoBrowseMode) return;
+            const btn = e.target.closest('button');
+            if (!btn) return;
 
                 // السماح فقط بأزرار التنقل بين الشاشات والتصفح والشرح والاشتراك
                 const txt = (btn.innerText || '').trim();
                 const oc = (btn.getAttribute('onclick') || '');
-                const allowedKeywords = ['اشترك', 'شرح', 'الرجوع', 'إغلاق', 'متابعة', 'التفاصيل', 'نسخ', 'صرف جماعي', 'سداد جماعي', 'كشف الشهري', 'whatsapp', 'goScreen', 'switchTab', 'filterClients'];
-                const isAllowed = allowedKeywords.some(w => txt.includes(w) || oc.includes(w));
 
-                // حظر أزرار الحفظ والإضافة والصرف والتعديل والحذف والتراجع
-                const blockedWords = ['حفظ', 'إضافة', 'صرف', 'بيع', 'تعديل', 'حذف', 'دمج', 'إيقاف', 'تراجع', 'تحويل', 'سداد', 'تصفير', 'استيراد'];
+                // 1. استثناء أزرار التنقل، فتح البطاقات، الفلاتر، وإغلاق النوافذ دائماً
+                const allowedKeywords = [
+                    'اشترك', 'شرح', 'الرجوع', 'رجوع', 'إغلاق', 'إلغاء', '×', '✕',
+                    'متابعة', 'التفاصيل', 'نسخ', 'whatsapp',
+                    'goScreen', 'openDashSection', 'switchTab', 'filterClients', 'toggle'
+                ];
+                const isAllowed = allowedKeywords.some(w => txt.includes(w) || oc.includes(w));
+                if (isAllowed) return;
+
+                // 2. السماح بفتح نوافذ الصرف/السداد الجماعي للمشاهدة فقط (عبر اسم دالة الفتح)
+                if (oc.includes('openBulk') || oc.includes('showBulk') || txt === 'صرف جماعي' || txt === 'سداد جماعي' || txt === 'كشف الشهري') {
+                    return;
+                }
+
+                // 3. حظر أزرار الحفظ والإضافة والصرف والتعديل والحذف والتراجع والسداد
+                const blockedWords = ['حفظ', 'إضافة', 'صرف', 'بيع', 'تعديل', 'حذف', 'دمج', 'إيقاف', 'تراجع', 'تحويل', 'سداد', 'تصفير', 'استيراد', 'تأكيد', 'اعتماد'];
                 const isBlocked = blockedWords.some(w => txt.includes(w));
 
-                if (isBlocked && !isAllowed) {
+                if (isBlocked) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     alert('👁 هذا وضع تجريبي ببيانات افتراضية للمشاهدة فقط.\nلا يمكن الإضافة أو الصرف أو التعديل.\nاضغط على "🔑 اشترك الآن" في الأعلى لتفعيل نسختك الكاملة.');
@@ -6222,6 +6268,7 @@ const today = getTodayIso();
             alert('👁 أنت الآن في الوضع التجريبي للمشاهدة فقط.\nلا يمكن حفظ بيانات جديدة.\nاضغط على "🔑 اشترك الآن" في الأعلى لتفعيل نسختك.');
         };
 
+        if (typeof render === 'function') render();
         if (typeof renderClients === 'function') renderClients();
         if (typeof updateStats === 'function') updateStats();
         if (typeof loadDoughReport === 'function') loadDoughReport();
@@ -6233,30 +6280,51 @@ const today = getTodayIso();
     }
 
     window.openDemoSubscribeModal = function() {
-        showActivationOverlay("السلام عليكم، جربت تطبيق دفتر المخبز وأرغب في الاشتراك لتفعيل النسخة الكاملة.\nكود جهازي هو: " + devId);
+        const currentDevId = (typeof devId !== 'undefined') ? devId : (localStorage.getItem('bread_dev_id') || '');
+        showActivationOverlay("السلام عليكم، جربت تطبيق دفتر المخبز وأرغب في الاشتراك لتفعيل النسخة الكاملة.\nكود جهازي هو: " + currentDevId);
     };
 
-    window.startDemoBrowseMode = function() {
-              trackAppInstall('demo_started');
+window.startDemoBrowseMode = function() {
+    const maxDays = (typeof DEMO_DAYS !== 'undefined') ? DEMO_DAYS : 7;
+    const now = Date.now();
+    let demoStart = localStorage.getItem('raghefna_demo_start');
 
-        let demoStart = localStorage.getItem('raghefna_demo_start');
-        if (!demoStart) {
-            demoStart = String(Date.now());
-            localStorage.setItem('raghefna_demo_start', demoStart);
-        }
-        const elapsedDays = (Date.now() - Number(demoStart)) / (1000 * 60 * 60 * 24);
-        if (elapsedDays >= DEMO_DAYS) {
-            showTrialEndedLock();
-            return;
-        }
-        document.getElementById('licenseOverlay').style.display = 'none';
-        activateDemoUI();
-    };
-    window.addEventListener('DOMContentLoaded', checkAccess);
+    if (!demoStart) {
+        demoStart = String(now);
+        localStorage.setItem('raghefna_demo_start', demoStart);
+        localStorage.setItem('raghefna_demo_last', demoStart);
+        if (typeof trackAppInstall === 'function') trackAppInstall('demo_started');
+    }
+
+    const startNum = Number(demoStart);
+    const lastSeen = Number(localStorage.getItem('raghefna_demo_last') || startNum);
+
+    // التحقق من عدم التلاعب بالقيمة أو إرجاع ساعة الهاتف للخلف
+    if (isNaN(startNum) || startNum <= 0 || now < (lastSeen - 3600000)) {
+        if (typeof showTrialEndedLock === 'function') showTrialEndedLock();
+        return;
+    }
+
+    // تحديث آخر وقت دخول صالح
+    if (now > lastSeen) {
+        localStorage.setItem('raghefna_demo_last', String(now));
+    }
+
+    const elapsedDays = (now - startNum) / (1000 * 60 * 60 * 24);
+    if (elapsedDays >= maxDays || elapsedDays < -0.1) {
+        if (typeof showTrialEndedLock === 'function') showTrialEndedLock();
+        return;
+    }
+
+    const overlay = document.getElementById('licenseOverlay');
+    if (overlay) overlay.style.display = 'none';
+    activateDemoUI();
+};
+window.addEventListener('DOMContentLoaded', checkAccess);
 })();
 </script>
 <script>
-  if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator) {
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', function() {
         if (!refreshing) {
@@ -6268,10 +6336,15 @@ const today = getTodayIso();
     window.addEventListener('load', function() {
         navigator.serviceWorker.register('./sw.js').then(function(reg) {
             reg.update();
-        });
+        }).catch(function() {});
     });
 }
+
 function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem, unusedPrevCarry, btnEl) {
+    if (window.isDemoBrowseMode) {
+        alert('👁 هذا وضع تجريبي للمشاهدة فقط.\nلا يمكن تحويل الدقيق إلى خبز.\nاضغط على "🔑 اشترك الآن" لتفعيل نسختك الكاملة.');
+        return;
+    }
     if (window.isConvertingFlour) return;
 
     const scope = (btnEl && btnEl.parentNode) ? btnEl.parentNode : document;
@@ -6299,7 +6372,7 @@ function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem, un
         const workDate = document.getElementById('workDate') ? document.getElementById('workDate').value : todayStr;
         const ym = getMonthKey();
         const now = Date.now();
-        const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab;
+        const breadTab = (typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab) || 'daily';
 
         const fRec = getRecord('flour', flourClientId, ym);
         fRec.flourConvertedToBread = Number(((parseFloat(fRec.flourConvertedToBread) || 0) + kg).toFixed(2));
@@ -6333,8 +6406,12 @@ function customConvertFlourToBread(breadClientId, flourClientId, maxFlourRem, un
         window.isConvertingFlour = false;
     }
 }
-
 function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, currentShownCarry) {
+    if (window.isDemoBrowseMode) {
+        alert('👁 هذا وضع تجريبي للمشاهدة فقط.\nلا يمكن التراجع عن التحويل.\nاضغط على "🔑 اشترك الآن" لتفعيل نسختك الكاملة.');
+        return;
+    }
+
     const ym = getMonthKey();
     const fRec = getRecord('flour', flourClientId, ym);
     const maxConv = Number((parseFloat(fRec.flourConvertedToBread) || parseFloat(currentFlourConv) || 0).toFixed(2));
@@ -6345,7 +6422,8 @@ function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, curren
 
     const kgStr = prompt('كم كيلو دقيق تريد إرجاعه من خانة (تم صرفه خبز)؟ (المحول حالياً: ' + maxConv + ' كجم)', maxConv);
     if (kgStr === null) return;
-    const kg = Number(parseFloat(kgStr).toFixed(2));
+    const rawKg = parseFloat(kgStr);
+    const kg = Number.isFinite(rawKg) ? Number(rawKg.toFixed(2)) : NaN;
     if (!Number.isFinite(kg) || kg <= 0 || kg > maxConv) {
         alert('⚠️ يرجى إدخال كمية صحيحة لا تتجاوز المحول (' + maxConv + ' كجم).');
         return;
@@ -6356,7 +6434,7 @@ function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, curren
     const subtractBread = confirm('هل تريد أيضاً خصم ما يعادلها (' + loavesToDeduct + ' رغيف) من رصيد الخبز؟\n\n- اضغط "موافق" لإرجاع الدقيق وخصم الخبز معاً.\n- اضغط "إلغاء" لإرجاع الدقيق فقط.');
 
     const now = Date.now();
-    const breadTab = typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab;
+    const breadTab = (typeof resolveBreadTab === 'function' ? resolveBreadTab(activeTab) : activeTab) || 'daily';
 
     // 1. خصم الكمية من خانة (تم صرفه خبز)
     fRec.flourConvertedToBread = Math.max(0, Number((maxConv - kg).toFixed(2)));
@@ -6366,7 +6444,7 @@ function undoFlourToBread(breadClientId, flourClientId, currentFlourConv, curren
     const bRec = getRecord(breadTab, breadClientId, ym);
     if (subtractBread) {
         bRec.convertedFromFlourLoaves = Math.max(0, Math.round(fRec.flourConvertedToBread * rate));
-        bRec.prevCarry = Math.round((parseFloat(bRec.prevCarry) || 0) - loavesToDeduct);
+        bRec.prevCarry = Math.max(0, Math.round((parseFloat(bRec.prevCarry) || 0) - loavesToDeduct));
     }
 
     if (Array.isArray(bRec.logs)) {
@@ -6423,35 +6501,57 @@ function openProtectedDailyInventory() {
         return;
     }
 
-    if (appData && appData.dailyInvPin) {
+    if (!window.isDemoBrowseMode && appData && appData.dailyInvPin) {
         localStorage.setItem('dailyInvPin', appData.dailyInvPin);
         delete appData.dailyInvPin;
         if (typeof saveAll === 'function') saveAll(true);
     }
 
-    const savedPin = localStorage.getItem('dailyInvPin') || localStorage.getItem('appPin') || '0000';
+    const savedPin = window.isDemoBrowseMode
+        ? '0000'
+        : (localStorage.getItem('dailyInvPin') || localStorage.getItem('appPin') || '0000');
+
     const enteredPin = prompt('🔐 أدخل الرقم السري لفتح الجرد اليومي:');
     if (enteredPin === null) return;
-    const cleanEntered = enteredPin.trim();
-    if (cleanEntered !== String(savedPin).trim() && cleanEntered !== MASTER_PIN) {
+
+    // توحيد الأرقام العربية إلى إنجليزية وإزالة المسافات
+    const cleanEntered = enteredPin
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .trim();
+
+    const master = (typeof MASTER_PIN !== 'undefined') ? String(MASTER_PIN).trim() : '';
+    if (cleanEntered !== String(savedPin).trim() && (!master || cleanEntered !== master)) {
         alert('❌ الرقم السري غير صحيح!');
         return;
     }
     box.style.display = 'block';
     loadDoughReport();
 }
+
 function changeDailyInvPin() {
+    if (window.isDemoBrowseMode) {
+        alert('👁 هذا وضع تجريبي للمشاهدة فقط.\nلا يمكن تغيير الرقم السري أثناء التجربة.\nاضغط على "🔑 اشترك الآن" لتفعيل نسختك الكاملة.');
+        return;
+    }
+
+    const normalizeDigits = (s) => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
     const currentPin = localStorage.getItem('dailyInvPin') || localStorage.getItem('appPin') || '0000';
+    
     const check = prompt('أدخل الرقم السري الحالي للتأكيد:');
     if (check === null) return;
-    const cleanCheck = check.trim();
-    if (cleanCheck !== String(currentPin).trim() && cleanCheck !== MASTER_PIN) {
+    
+    const cleanCheck = normalizeDigits(check);
+    const master = (typeof MASTER_PIN !== 'undefined') ? normalizeDigits(MASTER_PIN) : '';
+    
+    if (cleanCheck !== normalizeDigits(currentPin) && (!master || cleanCheck !== master)) {
         alert('❌ الرقم السري الحالي غير صحيح!');
         return;
     }
+    
     const nextPin = prompt('أدخل الرقم السري الجديد للجرد اليومي:');
-    if (!nextPin || nextPin.trim() === '') return;
-    localStorage.setItem('dailyInvPin', nextPin.trim());
+    if (!nextPin || normalizeDigits(nextPin) === '') return;
+    
+    localStorage.setItem('dailyInvPin', normalizeDigits(nextPin));
     alert('✅ تم تحديث الرقم السري الخاص بجهازك بنجاح!');
 }
   function changeDailyInvPin() {
