@@ -7178,15 +7178,20 @@ function unmergeCard(primaryId, sectionTab) {
     padding-left: 34px !important;
 }
 body {
-    min-height: 100vh !important;
-    display: flex !important;
-    flex-direction: column !important;
-    padding-bottom: 10px !important;
+    display: block !important;
+    overflow-x: clip !important;
+    padding-bottom: 16px !important;
 }
 footer {
-    margin-top: auto !important;
-    margin-bottom: 6px !important;
-    width: calc(100% - 20px) !important;
+    margin-top: 36px !important;
+    margin-bottom: 12px !important;
+}
+body:not(.app-ready) {
+    opacity: 0 !important;
+}
+body.app-ready {
+    opacity: 1 !important;
+    transition: opacity 0.12s ease-in !important;
 }
   
  
@@ -8984,6 +8989,7 @@ if (document.getElementById('dashBreadStat')) document.getElementById('dashBread
     }
 
 window._currentScreenMode = mode;
+document.body.classList.add('app-ready');
 const appFooter = document.querySelector('footer');
 if (appFooter) appFooter.style.display = (mode === 'dashboard') ? '' : 'none';
 if (mode === 'dashboard') {
