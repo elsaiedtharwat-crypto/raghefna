@@ -3211,7 +3211,7 @@ return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8p
     const fConv = Number((parseFloat(fRec.flourConvertedToBread) || 0).toFixed(2));
     const fRem = Number(Math.max(0, fTotal - fDisp - fSold - fConv).toFixed(2));
 
-    return '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:6px 8px; margin-bottom:8px; font-size:0.76rem;">' +
+return '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:6px 8px; margin-bottom:8px; font-size:0.76rem;">' +
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">' +
             '<span style="color:#166534; font-weight:bold; white-space:nowrap;">🔄 تحويل دقيق لخبز <small style="font-weight:normal;">(كجم=15)</small></span>' +
             '<span id="conv_prev_' + c.id + '" class="conv-prev" style="background:#dcfce7; color:#15803d; padding:2px 7px; border-radius:4px; font-weight:bold; white-space:nowrap;">0 رغيف</span>' +
@@ -3224,6 +3224,24 @@ return '<div style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 8p
         '</div>' +
     '</div>';
 })() +
+(function() {
+    const _sp = (typeof appData !== 'undefined' && appData.settings && parseFloat(appData.settings.sackCashPrice)) || 0;
+    const _isCashed = rec && rec.cashOutMeta && rec.settled;
+    if (_isCashed) {
+        return '<div style="background:#dcfce7; border:1px solid #22c55e; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:0.76rem;">' +
+            '<div style="color:#14532d; font-weight:bold;">✅ تم الصرف النقدي: ' + rec.cashOutMeta.loaves + ' رغيف = ' + rec.cashOutMeta.cash + ' ج.م</div>' +
+            '<span style="background:#16a34a; color:#fff; padding:3px 8px; border-radius:4px; font-size:0.7rem; font-weight:bold;">مُغلق</span>' +
+        '</div>';
+    }
+    return '<div style="background:#ecfdf5; border:1px dashed #10b981; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:0.76rem;">' +
+        '<div style="color:#065f46; line-height:1.35;">' +
+            '<strong>💰 صرف نقدي بدل الترحيل:</strong><br>' +
+            '<span>' + (_sp > 0 ? ('سعر الشيكارة: <b>' + _sp + ' ج.م</b>') : 'حدد سعر الشيكارة من الإعدادات') + '</span>' +
+        '</div>' +
+        '<button type="button" class="btn-mini" style="background:#059669; color:#fff; border:none; font-weight:bold; padding:6px 10px; white-space:nowrap; cursor:pointer;" onclick="cashOutClientRemaining(\'' + c.id + '\')">💵 صرف نقدي</button>' +
+    '</div>';
+})() +
+
 
 '<div style="background:' + (rec.settled ? '#dcfce7' : '#f1f5f9') + '; border:1px solid ' + (rec.settled ? '#86efac' : '#cbd5e1') + '; border-radius:6px; padding:6px 8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.76rem;">' +
     '<span style="font-weight:bold; color:' + (rec.settled ? '#15803d' : '#475569') + ';">' + (rec.settled ? '✅ الشهر مُصفّى (مُغلق ولا يُرحّل)' : '📊 حالة الشهر: تراكمي للشهر التالي') + '</span>' +
@@ -4531,129 +4549,98 @@ function deleteFlourInLog(logId) {
   
 function getMachineStats() {
     if (!appData.machineState) {
-        appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0 };
+        appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0, targetSacks: 6 };
     }
     return appData.machineState;
 }
 
 function addMachineBalance() {
     const inp = document.getElementById('machineAddInput');
-    const val = parseFloat(inp ? inp.value : 0) || 0;
+    const val = Math.round(parseFloat(inp ? inp.value : 0) || 0);
     if (val <= 0) return alert('اكتب عدد الأرغفة المراد إضافتها للماكينة');
     const st = getMachineStats();
     st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) + val);
+    st.updatedAt = Date.now();
     inp.value = '';
-    saveAll(false);
+    saveAll(true);
 }
+
 function recordMachinePunched(autoVal) {
     const inp = document.getElementById('machinePunchInput');
     const raw = autoVal !== undefined ? autoVal : (inp ? inp.value : 0);
     const val = Math.round(Number(raw) || 0);
-    if (!Number.isFinite(val) || val <= 0) {
-        return alert('اكتب الرصيد المضروب على الماكينة');
-    }
+    if (!Number.isFinite(val) || val <= 0) return alert('اكتب الرصيد المضروب على الماكينة');
 
     const st = getMachineStats();
-    st.currentBalance = Math.round(Number(st.currentBalance) || 0) - val;
-    st.todayPunched = Math.round(Number(st.todayPunched) || 0) + val;
+    st.todayPunched = Math.round((Number(st.todayPunched) || 0) + val);
     st.updatedAt = Date.now();
     if (inp) inp.value = '';
-    saveAll(false);
+    saveAll(true);
 }
 
 function editMachinePunched() {
     const st = getMachineStats();
     const oldVal = Math.round(Number(st.todayPunched) || 0);
-    const input = prompt('تعديل إجمالي الرصيد المضروب اليوم على الماكينة (الحالي: ' + oldVal + ' رغيف):', oldVal);
+    const input = prompt('تعديل إجمالي الرصيد المضروب اليوم (الحالي: ' + oldVal + ' رغيف):', oldVal);
     if (input === null) return;
 
-    const parsed = Number(input);
-    if (input.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
-        return alert('يرجى إدخال رقم صحيح.');
-    }
+    const newVal = Math.round(Number(input));
+    if (input.trim() === '' || !Number.isFinite(newVal) || newVal < 0) return alert('يرجى إدخال رقم صحيح.');
 
-    const newVal = Math.round(parsed);
-    const diff = newVal - oldVal;
-    st.currentBalance = Math.round(Number(st.currentBalance) || 0) - diff;
     st.todayPunched = newVal;
     st.updatedAt = Date.now();
-    saveAll(false);
+    saveAll(true);
 }
-window.editMachineCurrentBalance = function(shownBalance) {
-    try {
-        const st = (typeof getMachineStats === 'function')
-            ? getMachineStats()
-            : (appData.machineState = appData.machineState || {});
 
-        const lastPunched = Math.round(Number(st.lastPunched) || 0);
-        // عرض الرصيد الصافي الحالي في خانة الإدخال ليطابق ما تراه على الشاشة
-        const curNet = Math.round((Number(st.currentBalance) || 0) - lastPunched);
-        
-        const input = prompt('أدخل رصيد السيستم الجديد (بالرغيف):', String(curNet));
-        if (input === null) return;
-        const parsed = Number(String(input).trim());
-        if (String(input).trim() === '' || isNaN(parsed)) {
-            alert('أدخل رقمًا صحيحًا.');
-            return;
-        }
-        
-        // إضافة حصة الأمس المعلقة للأساس لكي يظهر الرقم المدخل صافياً على الشاشة
-        st.currentBalance = Math.round(parsed + lastPunched);
-        st.updatedAt = Date.now();
-        appData.updatedAt = Date.now();
-        saveAll(true);
-        render();
-    } catch (e) {
-        alert('خطأ: ' + (e.message || e));
-    }
+window.editMachineCurrentBalance = function() {
+    const st = getMachineStats();
+    const lastPunched = Math.round(parseFloat(st.lastPunched) || 0);
+    const todayPunched = Math.round(parseFloat(st.todayPunched) || 0);
+    const currentLive = Math.round((parseFloat(st.currentBalance) || 0) + lastPunched - todayPunched);
+
+    const input = prompt('أدخل رصيد السيستم الفعلي الظاهر على الماكينة الآن (بالرغيف):', String(currentLive));
+    if (input === null) return;
+    const parsed = Math.round(Number(String(input).trim()));
+    if (String(input).trim() === '' || isNaN(parsed)) return alert('أدخل رقمًا صحيحًا.');
+
+    st.currentBalance = Math.round(parsed - lastPunched + todayPunched);
+    st.updatedAt = Date.now();
+    saveAll(true);
 };
 
 function changeMachineTargetSacks() {
     const st = getMachineStats();
-    const curSacks = Number(st.targetSacks) || 6;
-    const input = prompt('أدخل عدد الشكائر المستهدفة للضرب اليوم (مثلاً 5 أو 6 أو 7):', curSacks);
+    const cur = parseFloat(st.targetSacks) || 6;
+    const input = prompt('أدخل عدد الشكائر المستهدف اليوم (مثلاً 5 أو 6 أو 6.5):', String(cur));
     if (input === null) return;
-
-    const val = Number(input);
-    if (input.trim() === '' || !Number.isFinite(val) || val <= 0) {
-        return alert('يرجى إدخال عدد صحيح أكبر من صفر.');
-    }
-
+    const val = parseFloat(String(input).trim());
+    if (isNaN(val) || val <= 0) return alert('أدخل رقمًا صحيحًا أكبر من صفر.');
     st.targetSacks = val;
     st.updatedAt = Date.now();
-    saveAll(false);
+    saveAll(true);
 }
 
 function settleMachineCycle() {
     const st = getMachineStats();
-    const toDeduct = parseFloat(st.lastPunched) || 0; // مضروب الأمس المطلوب تنزيله (خصمه)
-    const currentToday = parseFloat(st.todayPunched) || 0; // مضروب اليوم
-
-    if (toDeduct <= 0 && currentToday <= 0) {
-        return alert('لا توجد حركات ضرب معلقة لتنزيلها الآن.');
-    }
-
-    const msg = toDeduct > 0
-        ? 'هل نزل رصيد السيستم الجديد؟\nسيتم تنزيل (خصم ' + toDeduct + ' رغيف) مضروب الأمس من الرصيد، وترحيل (' + currentToday + ' رغيف) مضروب اليوم للدورة القادمة.'
-        : 'هل أنهيت ضرب اليوم (' + currentToday + ' رغيف)؟\nسيتم ترحيله كـ "مضروب الأمس" ليتم تنزيله (خصمه) من الرصيد عند التقفيل القادم.';
-
-    if (!confirm(msg)) return;
-
-    // التعديل الأساسي: الطرح (-) بدلاً من الجمع (+) لكي يقل الرصيد عند التنزيل
-    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) - toDeduct);
+    const currentToday = Math.round(parseFloat(st.todayPunched) || 0);
+    const currentLast = Math.round(parseFloat(st.lastPunched) || 0);
     
-    // ترحيل مضروب اليوم ليصبح مضروب الأمس، وتصفير اليوم
+    if (currentToday <= 0 && currentLast <= 0) return alert('لا يوجد ضرب مسجل لتقفيله.');
+
+    if (!confirm('تقفيل اليوم:\n• سيُضاف مضروب الأمس (' + currentLast + ') للرصيد الأساسي.\n• سيُخصم مضروب اليوم (' + currentToday + ') ويُرحّل ليصبح هو "مضروب الأمس" لغدٍ.\nهل تريد المتابعة؟')) return;
+
+    st.currentBalance = Math.round((parseFloat(st.currentBalance) || 0) + currentLast - currentToday);
     st.lastPunched = currentToday;
     st.todayPunched = 0;
-    
     st.updatedAt = Date.now();
-    saveAll(false);
+    
+    saveAll(true);
 }
 
 function resetMachineState() {
     if (!confirm('هل تريد تصفير عدادات ماكينة الخبز بالكامل؟')) return;
-    appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0 };
-    saveAll(false);
+    appData.machineState = { currentBalance: 0, lastPunched: 0, todayPunched: 0, targetSacks: 6, updatedAt: Date.now() };
+    saveAll(true);
 }
 
     // تسجيل استلام دقيق وارد للمخزن
@@ -4929,26 +4916,53 @@ if (!c.name.toLowerCase().includes(search) && !matchBarcode) return;
                           '</div>'
                         : '') +
 
-                     '<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px; margin-top:8px;">' +
-                        '<div style="font-size:0.78rem; font-weight:bold; color:#92400e; margin-bottom:6px;">⚖️ دقيق إضافي (فوق الحصة) أو مُباع من الحصة:</div>' +
-                        '<div class="info-grid" style="grid-template-columns: repeat(3, 1fr); gap:6px;">' +
-                            '<div class="info-cell" style="background:#fff;"><span>إضافي (كجم)</span><input type="number" step="0.5" value="' + extraKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourExtraKg\',this.value)"></div>' +
-                            '<div class="info-cell" style="background:#fff;"><span>مُباع منه (كجم)</span><input type="number" step="0.5" value="' + soldKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourSoldKg\',this.value)"></div>' +
-                            '<div class="info-cell" style="background:#fff;"><span>سعر الحر (ج.م)</span><input type="number" step="0.5" value="' + freePrice + '" onchange="updateFlourField(\'' + c.id + '\',\'flourFreePrice\',this.value)"></div>' +
+                    '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-top:8px;">' +
+                        '<div style="font-size:0.78rem; font-weight:bold; color:#1e293b; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">' +
+                            '<span>🛒 شراء دقيق حر من المخبز:</span>' +
+                            '<span style="color:#0f766e; background:#ccfbf1; padding:2px 6px; border-radius:4px;">الإجمالي: ' + (extraKg * freePrice).toFixed(2) + ' ج.م</span>' +
                         '</div>' +
-                    '</div>' +            
- '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:6px 10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
-    '<span style="color:#166534; font-weight:bold;">🔄 تم صرفه خبز (كجم) <small style="font-weight:normal;">(' + (convBreadKg * 15) + ' رغيف)</small>:</span>' +
-'<button type="button" onclick="window.convertFlourToBreadCard(\'' + c.id + '\', \'daily\', 5)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; margin:0 4px;">🍞 +5 كجم خبز</button>' +
+                        '<div class="info-grid" style="grid-template-columns: repeat(2, 1fr); gap:6px;">' +
+                            '<div class="info-cell" style="background:#fff;"><span>الكمية المشتراة (كجم)</span><input type="number" step="0.5" value="' + extraKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourExtraKg\',this.value)"></div>' +
+                            '<div class="info-cell" style="background:#fff;"><span>سعر الكيلو (ج.م)</span><input type="number" step="0.5" value="' + freePrice + '" onchange="updateFlourField(\'' + c.id + '\',\'flourFreePrice\',this.value)"></div>' +
+                        '</div>' +
+                    '</div>' +
 
-    '<input type="number" step="0.5" value="' + convBreadKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourConvertedToBread\',this.value)" style="width:70px; text-align:center; border:1px solid #4ade80; border-radius:5px; padding:3px; font-weight:bold; color:#15803d; background:#fff;">' +
-'</div>' +
-  
-          '</div>' +
+                    '<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px; margin-top:8px;">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:0.78rem;">' +
+                            '<span style="color:#1e40af; font-weight:bold;">💵 رصيد مقدم (مدفوع مسبقاً للشهر/القادم):</span>' +
+                            '<input type="number" step="1" value="' + (parseFloat(rec.flourAdvancePaid) || 0) + '" onchange="setFlourAdvancePayment(\'' + c.id + '\', this.value)" placeholder="0" style="width:85px; text-align:center; border:1px solid #60a5fa; border-radius:5px; padding:4px; font-weight:bold; color:#1d4ed8; background:#fff;">' +
+                        '</div>' +
+'<div style="font-size:0.7rem; color:#3b82f6; margin-top:4px;">يُخصم تلقائياً من مسحوبات العميل ويُرحّل المتبقي له للشهر التالي.</div>' +
+                    '</div>' +
+
+                    (function() {
+                        const _sp = (typeof appData !== 'undefined' && appData.settings && parseFloat(appData.settings.sackCashPrice)) || 0;
+                        const _isCashed = rec && rec.flourCashOutMeta && rec.flourSettled;
+                        if (_isCashed) {
+                            return '<div style="background:#dcfce7; border:1px solid #22c55e; border-radius:8px; padding:7px 8px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:0.76rem;">' +
+                                '<div style="color:#14532d; font-weight:bold;">✅ تم الصرف النقدي للدقيق: ' + rec.flourCashOutMeta.kg + ' كجم = ' + rec.flourCashOutMeta.cash + ' ج.م</div>' +
+                                '<button type="button" onclick="undoFlourCashOut(\'' + c.id + '\')" style="background:#64748b; color:#fff; border:none; padding:4px 8px; border-radius:5px; font-size:0.72rem; font-weight:bold; cursor:pointer;">🔓 تراجع</button>' +
+                            '</div>';
+                        }
+                        return '<div style="background:#ecfdf5; border:1px dashed #10b981; border-radius:8px; padding:7px 8px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:0.76rem;">' +
+                            '<div style="color:#065f46; line-height:1.35;">' +
+                                '<strong>💰 صرف نقدي بدل ترحيل الدقيق (' + remKg + ' كجم):</strong><br>' +
+                                '<span>' + (_sp > 0 ? ('الشيكارة: <b>' + _sp + ' ج.م</b> (خصم 125 ج.م)') : 'حدد سعر الشيكارة من الإعدادات') + '</span>' +
+                            '</div>' +
+                            '<button type="button" onclick="cashOutFlourRemaining(\'' + c.id + '\')" style="background:#059669; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:0.76rem; font-weight:bold; cursor:pointer; white-space:nowrap;">💵 صرف نقدي</button>' +
+                        '</div>';
+                    })() +
+
+                    '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:6px 10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">' +
+                        '<span style="color:#166534; font-weight:bold;">🔄 تم صرفه خبز (كجم) <small style="font-weight:normal;">(' + (convBreadKg * 15) + ' رغيف)</small>:</span>' +
+                        '<button type="button" onclick="window.convertFlourToBreadCard(\'' + c.id + '\', \'daily\', 5)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-weight:bold; font-size:0.75rem; cursor:pointer; margin:0 4px;">🍞 +5 كجم خبز</button>' +
+                        '<input type="number" step="0.5" value="' + convBreadKg + '" onchange="updateFlourField(\'' + c.id + '\',\'flourConvertedToBread\',this.value)" style="width:70px; text-align:center; border:1px solid #4ade80; border-radius:5px; padding:3px; font-weight:bold; color:#15803d; background:#fff;">' +
+                    '</div>' +
+                '</div>' +
             '</div>';
     });
 
-      container.innerHTML = cardsHtml;
+    container.innerHTML = cardsHtml;
 
    if (shown > window.flourRenderLimit) {
      container.innerHTML += '<button type="button" onclick="window.flourRenderLimit += 60; renderFlour();" style="width:100%; padding:12px; background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; font-weight:bold; margin-top:8px; cursor:pointer;">⬇️ عرض المزيد من الأسماء (' + window.flourRenderLimit + ' من ' + shown + ')</button>';
@@ -5129,7 +5143,7 @@ const pureFlourDueKg = ((appData && appData.clients && appData.clients.flour) ||
                 const lastPunched = parseFloat(mStats.lastPunched) || 0;
                 
                 // الرصيد الصافي الفعلي بعد تنزيل حصة الأمس (لأن ضرب اليوم مخصوم بالفعل من currentBalance)
-                const liveBalance = Math.round((parseFloat(mStats.currentBalance) || 0) - lastPunched);
+const liveBalance = Math.round((parseFloat(mStats.currentBalance) || 0) + lastPunched - punchedNow);
 
                 const diffFromTarget = targetLoaves - punchedNow;
                 const editTargetBtn = '<button type="button" onclick="changeMachineTargetSacks()" style="background:#fff; border:1px solid currentColor; color:inherit; border-radius:4px; padding:1px 5px; font-size:0.65rem; font-weight:bold; cursor:pointer; white-space:nowrap;">⚙️ ' + targetSacks + ' ش</button>';
@@ -5230,7 +5244,7 @@ return '<div style="background:#f0f9ff; padding:7px 9px; border-radius:8px; bord
                     '</div>' +
 
                     '<div style="margin-top:5px;">' +
-                        '<button type="button" onclick="settleMachineCycle()" style="width:100%; background:#0369a1; color:#fff; border:none; border-radius:5px; padding:5px; font-size:0.71rem; font-weight:bold; cursor:pointer;">🔄 تقفيل اليوم وتنزيل حصة الأمس (' + mStats.lastPunched + ')</button>' +
+'<button type="button" onclick="settleMachineCycle()" style="width:100%; background:#0369a1; color:#fff; border:none; border-radius:5px; padding:5px; font-size:0.71rem; font-weight:bold; cursor:pointer;">🔄 تقفيل اليوم وترحيل مضروب اليوم للغد (' + (mStats.todayPunched || 0) + ')</button>' +
                     '</div>' +
                 '</div>';
             })() +
@@ -5724,7 +5738,7 @@ function archiveOldMonths() {
             <a id="waSupportLink" href="#" style="flex:1.3; background:#16a34a; color:#fff; padding:10px 4px; border-radius:8px; font-size:0.8rem; font-weight:bold; text-decoration:none; display:flex; align-items:center; justify-content:center;">📲 طلب عبر واتساب</a>
         </div>
 
-        <div style="margin-top:14px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:0.8rem; color:#374151;">
+<div style="display:none; margin-top:14px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:0.8rem; color:#374151;">
             أو تواصل هاتفياً للاستفسار والاشتراك:<br>
             <a href="tel:01025725891" style="display:inline-block; margin-top:4px; font-size:1.05rem; font-weight:900; color:#78350f; text-decoration:none; direction:ltr;">📞 01025725891</a>
         </div>
@@ -11652,6 +11666,406 @@ window.closeBarcodeScanner = function() {
     document.getElementById('barcodeScannerModal').style.display = 'none';
 };
       </script>
-  
+<script>
+// === ميزة الصرف النقدي بدل الترحيل (النسخة النهائية المتوافقة 100% مع نظامك) ===
+function getSackCashPrice() {
+    try {
+        return (typeof appData !== 'undefined' && appData.settings && parseFloat(appData.settings.sackCashPrice)) || 0;
+    } catch (e) { return 0; }
+}
+
+function setSackCashPrice(val) {
+    try {
+        if (typeof appData === 'undefined') return;
+        if (!appData.settings) appData.settings = {};
+        appData.settings.sackCashPrice = Math.max(0, parseFloat(val) || 0);
+        if (typeof saveAll === 'function') saveAll(true);
+        if (typeof render === 'function') render();
+    } catch (e) { alert('خطأ في حفظ السعر: ' + e.message); }
+}
+
+function cashOutClientRemaining(clientId) {
+    try {
+        const sackPrice = getSackCashPrice();
+        if (sackPrice <= 0) {
+            alert('⚠️ يرجى تحديد "سعر الشيكارة للصرف النقدي" من صفحة الإعدادات والأسعار أولاً.');
+            return;
+        }
+
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+        const tab = typeof activeTab !== 'undefined' ? activeTab : 'bread';
+        const rec = typeof getRecord === 'function' ? getRecord(tab, clientId, ym) : null;
+        const client = (appData.clients && appData.clients[tab] || []).find(function(x) { return String(x.id) === String(clientId); });
+
+        if (!client || !rec) return alert('لم يتم العثور على سجل العميل.');
+        if (rec.settled) {
+
+            alert('⚠️ هذا الشهر مُصفّى أو تم صرفه نقداً بالفعل لهذا العميل! إذا أردت التعديل اضغط أولاً على "إلغاء التصفية".');
+            return;
+        }
+
+        const fin = typeof calcFinancials === 'function' ? calcFinancials(client, rec, ym, 0) : null;
+        const maxAvailLoaves = fin ? Math.max(0, Math.round(fin.totalAvail - fin.dispensed)) : 0;
+        const currentBalanceDue = fin ? Math.max(0, Number((parseFloat(fin.balance) || 0).toFixed(2))) : 0;
+
+        if (maxAvailLoaves <= 0) {
+            return alert('لا توجد أرغفة متبقية لهذا العميل لصرفها نقداً.');
+        }
+
+        const inputLoaves = prompt('عدد الأرغفة المتبقية للعميل (' + client.name + ') المراد صرفها نقداً (المتاح: ' + maxAvailLoaves + ' رغيف):', String(maxAvailLoaves));
+        if (inputLoaves === null) return;
+        const remLoaves = Math.max(0, Math.round(parseFloat(inputLoaves) || 0));
+
+        if (remLoaves <= 0) return alert('يرجى إدخال عدد أرغفة صحيح أكبر من صفر.');
+        if (remLoaves > maxAvailLoaves) return alert('الكمية المدخلة أكبر من المتبقي للعميل (' + maxAvailLoaves + ' رغيف).');
+
+        // 1. إجمالي قيمة الأرغفة حسب سعر الشيكارة
+        const grossCash = Number(((remLoaves / 725) * sackPrice).toFixed(2));
+        // 2. ثمن الدعم الفعلي من إعدادات الأسعار (appData.prices.support)
+        const breadPrice = (appData.prices && parseFloat(appData.prices.support)) || 0.2;
+        const loavesSupportCost = Number((remLoaves * breadPrice).toFixed(2));
+        const totalOwedByClient = Number((currentBalanceDue + loavesSupportCost).toFixed(2));
+        // 3. صافي المبلغ النقدي الذي يأخذه العميل في يده
+        const netCashToPay = Number((grossCash - totalOwedByClient).toFixed(2));
+
+        const msg = '💰 تسوية وصرف نقدي للعميل: ' + client.name + '\n' +
+                    '━━━━━━━━━━━━━━━━━━━━\n' +
+                    '• إجمالي قيمة الأرغفة (' + remLoaves + ' رغيف): ' + grossCash + ' ج.م\n' +
+                    '• يُخصم إجمالي ما على العميل: -' + totalOwedByClient + ' ج.م\n' +
+                    '  (باقي حالي ' + currentBalanceDue + ' + قيمة الخبز ' + loavesSupportCost + ' ج.م)\n' +
+                    '━━━━━━━━━━━━━━━━━━━━\n' +
+                    (netCashToPay >= 0
+                        ? '✅ صافي المبلغ الذي يستلمه العميل في يده: ' + netCashToPay + ' ج.م\n'
+                        : '⚠️ العميل عليه فرق إضافي للمخبز: ' + Math.abs(netCashToPay) + ' ج.م\n') +
+                    '\nهل تؤكد الصرف وتصفية الحساب؟';
+
+        if (!confirm(msg)) return;
+
+        const now = Date.now();
+        const workDateEl = document.getElementById('workDate');
+        const dateVal = (workDateEl && workDateEl.value) ? workDateEl.value : new Date().toISOString().slice(0, 10);
+        const logId = typeof makeUid === 'function' ? makeUid('cashout') : ('cashout_' + now);
+
+        // 1. تسجيل الأرغفة في سجل الصرف وتخزين logId في settleMeta ليتم حذفه تلقائياً عند "إلغاء التصفية"
+        if (!Array.isArray(rec.logs)) rec.logs = [];
+        rec.logs.push({
+            id: logId,
+            date: dateVal,
+            amount: remLoaves,
+            note: 'صرف نقدي (' + remLoaves + ' رغيف = ' + grossCash + ' ج.م | خُصم: ' + totalOwedByClient + ' | صافي: ' + netCashToPay + ' ج.م)'
+        });
+
+        rec.settleMeta = {
+            ym: ym,
+            logId: logId
+        };
+
+        rec.cashOutMeta = {
+            ym: ym,
+            loaves: remLoaves,
+            cash: netCashToPay,
+            grossCash: grossCash,
+            deductedDebt: Math.min(grossCash, totalOwedByClient),
+            logId: logId,
+            date: dateVal
+        };
+        rec.settled = true;
+        rec.updatedAt = now;
+        appData.updatedAt = now;
+
+        // 2. استدعاء دالة السداد الرسمية في تطبيقك لتصفير خانة "باقي عليه" فوراً
+        const newFin = typeof calcFinancials === 'function' ? calcFinancials(client, rec, ym, 0) : null;
+        const amountToSettle = newFin ? Math.min(grossCash, Math.max(0, Number((parseFloat(newFin.balance) || 0).toFixed(2)))) : 0;
+
+        if (amountToSettle > 0 && typeof payFullMonth === 'function') {
+            // تجاوز نافذة تأكيد payFullMonth إن وجدت لتنفيذ السداد مباشرة
+            const origConfirm = window.confirm;
+            window.confirm = function() { return true; };
+            try {
+                payFullMonth(clientId, amountToSettle);
+            } finally {
+                window.confirm = origConfirm;
+            }
+        } else {
+            if (typeof saveAll === 'function') saveAll(true);
+            if (typeof render === 'function') render();
+        }
+
+        alert('✅ تمت التسوية بنجاح!\nصافي المبلغ المدفوع للعميل: ' + netCashToPay + ' ج.م (وتم سداد ' + amountToSettle + ' ج.م في حساب العميل).');
+    } catch (err) {
+        alert('حدث خطأ: ' + err.message);
+    }
+}
+
+setInterval(function() {
+    const phoneInput = document.querySelector('input[placeholder*="رقم هاتف المخبز"]');
+    if (phoneInput && phoneInput.offsetParent !== null && !document.getElementById('sackCashPriceBox')) {
+        const phoneCard = phoneInput.closest('div').parentElement || phoneInput.parentElement;
+        const box = document.createElement('div');
+        box.id = 'sackCashPriceBox';
+        box.style.cssText = 'background:#fefce8; border:1px solid #fde047; border-radius:10px; padding:10px; margin-bottom:10px; text-align:right;';
+        box.innerHTML = '<label style="display:block; font-weight:bold; color:#854d0e; font-size:0.82rem; margin-bottom:6px;">💰 سعر الشيكارة للصرف النقدي بدل الترحيل (725 رغيف):</label>' +
+            '<div style="display:flex; gap:6px; align-items:center;">' +
+            '<input type="number" step="1" value="' + (getSackCashPrice() || '') + '" onchange="setSackCashPrice(this.value)" placeholder="مثلاً: 500" style="flex:1; padding:7px; border:1px solid #ca8a04; border-radius:8px; font-weight:bold; text-align:center; background:#fff;">' +
+            '<span style="font-size:0.85rem; color:#713f12; font-weight:bold;">ج.م</span>' +
+            '</div>';
+        phoneCard.parentNode.insertBefore(box, phoneCard);
+    }
+}, 500);
+// === دوال بطاقة الدقيق: الرصيد المقدم + الصرف النقدي (خصم 125 ج.م للشيكارة وتصفية المقدم) ===
+function setFlourAdvancePayment(clientId, val) {
+    try {
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+        const rec = typeof getRecord === 'function' ? getRecord('flour', clientId, ym) : null;
+        if (!rec) return;
+
+        const oldAdv = parseFloat(rec.flourAdvancePaid) || 0;
+        const newAdv = Math.max(0, parseFloat(val) || 0);
+        const diff = Number((newAdv - oldAdv).toFixed(2));
+
+        rec.flourAdvancePaid = newAdv;
+        const curPaid = parseFloat(rec.flourPaid) || 0;
+        rec.flourPaid = Math.max(0, Number((curPaid + diff).toFixed(2)));
+        rec.updatedAt = Date.now();
+        appData.updatedAt = Date.now();
+
+        if (typeof saveAll === 'function') saveAll(true);
+        if (typeof renderFlour === 'function') renderFlour();
+    } catch (e) { alert('خطأ في حفظ المقدم: ' + e.message); }
+}
+function cashOutFlourRemaining(clientId) {
+    try {
+        const sackPrice = getSackCashPrice();
+        if (sackPrice <= 0) {
+            alert('⚠️ يرجى تحديد "سعر الشيكارة للصرف النقدي" من صفحة الإعدادات والأسعار أولاً.');
+            return;
+        }
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+        const rec = typeof getRecord === 'function' ? getRecord('flour', clientId, ym) : null;
+        const client = (appData.clients && appData.clients.flour || []).find(function(x) { return String(x.id) === String(clientId); });
+        if (!client || !rec) return;
+
+        if (rec.flourSettled || rec.flourCashOutMeta) {
+            return alert('⚠️ تم صرف الدقيق نقداً وإغلاق الشهر لهذا العميل بالفعل! اضغط "تراجع" أولاً إذا أردت التعديل.');
+        }
+
+        const rawQuota = rec.flourQuota !== undefined ? parseFloat(rec.flourQuota) : (parseFloat(client.members) || 0);
+        const carry = typeof getFlourPrevCarry === 'function' ? (parseFloat(getFlourPrevCarry(client.id, ym, 0)) || 0) : 0;
+        const disp = parseFloat(rec.flourDispensed) || 0;
+        const soldKg = parseFloat(rec.flourSoldKg) || 0;
+        const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
+        const extraKg = parseFloat(rec.flourExtraKg) || 0;
+        const freePrice = parseFloat(rec.flourFreePrice) || 0;
+        const maxRemKg = Math.max(0, Number(((rawQuota + carry) - disp - soldKg - convBreadKg).toFixed(2)));
+
+        if (maxRemKg <= 0) return alert('لا يوجد دقيق متبقٍ لهذا العميل لصرفه نقداً.');
+
+        const inp = prompt('كمية الدقيق المتبقية للعميل (' + client.name + ') المراد صرفها نقداً (المتاح: ' + maxRemKg + ' كجم):', String(maxRemKg));
+        if (inp === null) return;
+        const cashKg = Math.max(0, Number((parseFloat(inp) || 0).toFixed(2)));
+        if (cashKg <= 0 || cashKg > maxRemKg) return alert('يرجى إدخال كمية صحيحة لا تتجاوز ' + maxRemKg + ' كجم.');
+
+        // 1. إجمالي قيمة الدقيق بسعر الشيكارة (50 كجم)
+        const grossCash = Number(((cashKg / 50) * sackPrice).toFixed(2));
+        // 2. خصم 125 ج.م للشيكارة (2.50 ج.م للكيلو)
+        const sackDeductCost = Number(((cashKg / 50) * 125).toFixed(2));
+        // 3. حساب صافي مديونية أو رصيد العميل المالي الحالي (الشراء الحر ناقص المدفوع/المقدم)
+        const currentMoneyReq = Number(((extraKg * freePrice) - (soldKg * freePrice)).toFixed(2));
+        const currentMoneyPaid = parseFloat(rec.flourPaid) || 0;
+        const currentNetBalance = Number((currentMoneyReq - currentMoneyPaid).toFixed(2));
+
+        const totalDeductOrAdd = Number((sackDeductCost + currentNetBalance).toFixed(2));
+        const netCashToPay = Number((grossCash - totalDeductOrAdd).toFixed(2));
+
+        const msg = '💰 تسوية وصرف نقدي للدقيق - العميل: ' + client.name + '\n' +
+                    '━━━━━━━━━━━━━━━━━━━━\n' +
+                    '• قيمة الدقيق (' + cashKg + ' كجم): ' + grossCash + ' ج.م\n' +
+                    '• يُخصم قيمة الشيكارة التموينية (125 ج.م/شيكارة): -' + sackDeductCost + ' ج.م\n' +
+                    (currentNetBalance > 0
+                        ? '• يُخصم مديونية العميل (شراء حر): -' + currentNetBalance + ' ج.م\n'
+                        : (currentNetBalance < 0 ? '• يُضاف رصيد مقدم مدفوع للعميل: +' + Math.abs(currentNetBalance) + ' ج.م\n' : '')) +
+                    '━━━━━━━━━━━━━━━━━━━━\n' +
+                    (netCashToPay >= 0
+                        ? '✅ صافي المبلغ الذي يستلمه العميل في يده: ' + netCashToPay + ' ج.م\n'
+                        : '⚠️ العميل عليه فرق إضافي للمخبز: ' + Math.abs(netCashToPay) + ' ج.م\n') +
+                    '\nهل تؤكد الصرف وتصفير المتبقي وإغلاق الشهر؟';
+
+        if (!confirm(msg)) return;
+
+        const now = Date.now();
+        const prevAdv = parseFloat(rec.flourAdvancePaid) || 0;
+
+        // تصفير الدقيق المتبقي وتصفية الحساب المالي والمقدم بالكامل
+        rec.flourDispensed = Number((disp + cashKg).toFixed(2));
+        rec.flourPaid = Math.max(0, currentMoneyReq);
+        rec.flourAdvancePaid = 0;
+
+        rec.flourCashOutMeta = {
+            ym: ym,
+            kg: cashKg,
+            cash: netCashToPay,
+            prevDisp: disp,
+            prevPaid: currentMoneyPaid,
+            prevAdv: prevAdv
+        };
+        rec.flourSettled = true;
+        rec.updatedAt = now;
+        appData.updatedAt = now;
+
+        if (typeof saveAll === 'function') saveAll(true);
+        if (typeof renderFlour === 'function') renderFlour();
+
+        alert('✅ تمت تسوية الدقيق بنجاح! صافي المبلغ للعميل: ' + netCashToPay + ' ج.م (وتم إغلاق الرصيد المقدم).');
+    } catch (e) { alert('حدث خطأ: ' + e.message); }
+}
+
+function undoFlourCashOut(clientId) {
+    try {
+        if (!confirm('هل تريد إلغاء الصرف النقدي للدقيق وإعادة الرصيد والمقدم كما كان؟')) return;
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+        const rec = typeof getRecord === 'function' ? getRecord('flour', clientId, ym) : null;
+        if (!rec || !rec.flourCashOutMeta) return;
+
+        rec.flourDispensed = rec.flourCashOutMeta.prevDisp;
+        rec.flourPaid = rec.flourCashOutMeta.prevPaid;
+        rec.flourAdvancePaid = rec.flourCashOutMeta.prevAdv || 0;
+        delete rec.flourCashOutMeta;
+        rec.flourSettled = false;
+        rec.updatedAt = Date.now();
+        appData.updatedAt = Date.now();
+
+        if (typeof saveAll === 'function') saveAll(true);
+        if (typeof renderFlour === 'function') renderFlour();
+    } catch (e) { alert('حدث خطأ: ' + e.message); }
+}
+ // === فتح البطاقة فقط عند مسح الباركود بالكاميرا ومنع فتحها بالكتابة اليدوية ===
+window._fromBarcodeScan = false;
+
+document.addEventListener('click', function(e) {
+    // عند الضغط على زر الكاميرا/الباركود نُفعّل وضع المسح لمدة 15 ثانية
+    const btn = e.target && e.target.closest('button');
+    if (btn && (btn.innerText.includes('📷') || btn.innerText.includes('باركود') || (btn.getAttribute('onclick') || '').toLowerCase().includes('barcode'))) {
+        window._fromBarcodeScan = true;
+        setTimeout(function() { window._fromBarcodeScan = false; }, 15000);
+    }
+}, true);
+
+document.addEventListener('input', function(e) {
+    // بمجرد لمس خانة البحث والكتابة فيها يدوياً، نُطفئ وضع الباركود فوراً
+    if (e.target && e.target.id === 'searchInput' && e.isTrusted) {
+        window._fromBarcodeScan = false;
+    }
+}, true);
+
+(function() {
+    let lastOpened = '';
+    setInterval(function() {
+        const searchInp = document.getElementById('searchInput');
+        if (!searchInp) return;
+        const q = (searchInp.value || '').trim();
+        if (!q) { lastOpened = ''; return; }
+
+        // لا يفتح البطاقة أبداً إلا إذا كان الإدخال قادماً من الكاميرا
+        if (!window._fromBarcodeScan || q === lastOpened) return;
+
+        const visibleCards = Array.from(document.querySelectorAll('.person-card')).filter(function(card) {
+            return card.offsetParent !== null;
+        });
+
+        if (visibleCards.length === 1) {
+            const bodyEl = visibleCards[0].querySelector('[id^="card_body_"]');
+            if (bodyEl && bodyEl.style.display === 'none') {
+                const clientId = bodyEl.id.replace('card_body_', '');
+                if (typeof toggleCustomerCard === 'function') {
+                    toggleCustomerCard(clientId);
+                } else {
+                    bodyEl.style.display = 'block';
+                }
+            }
+            lastOpened = q;
+            window._fromBarcodeScan = false;
+        }
+    }, 300);
+})();
+// === تثبيت شريط البحث وإخفاء الفلاتر أثناء الكتابة وإخفاؤه عند فتح بطاقة العميل ===
+(function() {
+    const style = document.createElement('style');
+    style.textContent = `
+        #filterCard {
+            position: sticky !important;
+            top: 4px !important;
+            z-index: 990 !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
+            border: 1px solid #cbd5e1 !important;
+            background: #ffffff !important;
+        }
+        /* إخفاء شريط البحث تماماً عند فتح صفحة/بطاقة عميل */
+        body.card-opened #filterCard {
+            display: none !important;
+        }
+        /* أثناء الكتابة في البحث: إخفاء الفلاتر وتصغير الشريط لسطر واحد في قمة الشاشة */
+        body.is-searching #filterCard {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            border-radius: 0 0 12px 12px !important;
+            z-index: 99999 !important;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
+        }
+        body.is-searching #filterCard > div:not(:first-child) {
+            display: none !important;
+        }
+        body.is-searching #filterCard > div:first-child {
+            margin-bottom: 0 !important;
+        }
+        /* إظهار قائمة الأسماء تحت شريط البحث مباشرة بدون أي تغطية */
+        body.is-searching #clientsList,
+        body.is-searching #flourList {
+            position: fixed !important;
+            top: 56px !important;
+            left: 6px !important;
+            right: 6px !important;
+            bottom: 0 !important;
+            overflow-y: auto !important;
+            background: #f8fafc !important;
+            z-index: 99990 !important;
+            padding-bottom: 260px !important;
+        }
+        #clearSearchBtn {
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            left: 8px !important;
+        }
+    `;
+    document.head.appendChild(style);
+
+    const searchInp = document.getElementById('searchInput');
+    if (searchInp) {
+        searchInp.removeAttribute('onfocus');
+        searchInp.addEventListener('focus', function() {
+            document.body.classList.add('is-searching');
+        });
+        searchInp.addEventListener('blur', function() {
+            setTimeout(function() {
+                document.body.classList.remove('is-searching');
+            }, 180);
+        });
+    }
+
+    // مراقب سريع لإخفاء شريط البحث طالما هناك بطاقة عميل مفتوحة
+    setInterval(function() {
+        const anyOpen = Array.from(document.querySelectorAll('[id^="card_body_"]')).some(function(el) {
+            return el.style.display !== 'none' && el.offsetParent !== null;
+        });
+        document.body.classList.toggle('card-opened', anyOpen);
+    }, 200);
+})();
+
+</script>
+
 </body>
 </html>
