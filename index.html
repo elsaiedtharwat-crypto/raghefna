@@ -2964,7 +2964,8 @@ function render() {
 
         document.getElementById('daySummaryBox').style.display = 'flex';
         const ym = getMonthKey();
-        const search = document.getElementById('searchInput').value.trim().toLowerCase();
+const normAr = s => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+        const search = normAr(document.getElementById('searchInput').value);
         const list = (appData.clients[activeTab] || []).slice().sort(function(a, b) {
             return (a.name || '').localeCompare(b.name || '', 'ar');
         });
@@ -3026,11 +3027,13 @@ if (c.type === 'support') {
             if (f.balance > 0) totDebt += f.balance;
             if (f.balance < 0) totCredit += Math.abs(f.balance);
 // 2. الفلاتر بعد الانتهاء من الحسابات
-const isCardOpen = !!(window.openCards && window.openCards[c.id]);
+const isCardOpen = !!(window.focusedClientId === c.id || (window.openCards && window.openCards[c.id]));
 const cleanSearch = String(search || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const cleanId = String(c.id || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const matchBarcode = cleanSearch.length >= 4 && (cleanId.includes(cleanSearch) || cleanId.endsWith(cleanSearch.slice(-6)));
-if (!c.name.toLowerCase().includes(search) && !matchBarcode) return;
+const normName = normAr(c.name);
+const matchName = !search || normName.includes(search) || normName.replace(/\s+/g, '').includes(search.replace(/\s+/g, ''));
+if (!matchName && !matchBarcode) return;
 if (!isCardOpen) {          
     // شروط الخبز تعمل فقط إذا لم نكن في شاشة الدقيق
     if (!window._isFlourView) {
@@ -3722,15 +3725,17 @@ function deleteDailyCashLog(logId) {
     appData.updatedAt = Date.now();
     saveAll(true);
 }
-
-// --- 1. تسريع البحث مع آلاف العملاء (Debounce) ---
 let searchDebounceTimer = null;
 function debouncedSearch() {
     clearTimeout(searchDebounceTimer);
+    const inp = document.getElementById('searchInput');
+    const clr = document.getElementById('clearSearchBtn');
+    const hasText = inp && inp.value.trim().length > 0;
+    if (clr) clr.style.display = hasText ? 'flex' : 'none';
     searchDebounceTimer = setTimeout(function() {
         if (typeof renderClients === 'function') renderClients();
         else if (typeof render === 'function') render();
-    }, 250); // ينتظر ربع ثانية بعد توقف الكتابة
+    }, 180);
 }
 
 function togglePinClient(tab, clientId, e) {
@@ -3810,8 +3815,8 @@ async function saveAll(forceOverwrite) {
     const activeId = document.activeElement ? document.activeElement.id : '';
     const isTypingInDough = ['dr_trays', 'dr_per_tray', 'dr_cash_sold', 'dr_damaged', 'dr_actual_left', 'dr_bread_price', 'dr_expenses', 'dr_note'].includes(activeId);
 
-    const syncActiveScreen = () => {
-        if (isTypingInDough) return; // ممنوع إعادة رسم الشاشة أثناء الكتابة في الجرد
+const syncActiveScreen = () => {
+        if (isTypingInDough || window.focusedClientId) return; // ممنوع إعادة رسم الشاشة أثناء الكتابة في الجرد أو فتح بطاقة عميل
         if (typeof goScreen === 'function' && window._currentScreenMode) {
             const idxMap = { home: 0, add: 1, stats: 2, prices: 3, settings: 4 };
             const btnIdx = idxMap[window._currentScreenMode] ?? 0;
@@ -4778,7 +4783,8 @@ function toggleFlourCardStop(clientId) {
 function renderFlour() {
     document.getElementById('daySummaryBox').style.display = 'none';
     const ym = getMonthKey();
-    const search = document.getElementById('searchInput').value.trim().toLowerCase();
+const normAr = s => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+    const search = normAr(document.getElementById('searchInput').value);
     const list = (appData.clients.flour || []).slice().sort(function(a, b) {
         return (a.name || '').localeCompare(b.name || '', 'ar');
     });
@@ -4831,11 +4837,13 @@ function renderFlour() {
         totDispKg += disp + soldKg + convBreadKg;
         totMoneyDue += moneyReq;
         totMoneyPaid += moneyPaid;
- const isCardOpen = !!(window.openCards && window.openCards[c.id]);     
+const isCardOpen = !!(window.focusedClientId === c.id || (window.openCards && window.openCards[c.id]));
 const cleanSearch = String(search || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const cleanId = String(c.id || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const matchBarcode = cleanSearch.length >= 4 && (cleanId.includes(cleanSearch) || cleanId.endsWith(cleanSearch.slice(-6)));
-if (!c.name.toLowerCase().includes(search) && !matchBarcode) return;
+const normName = normAr(c.name);
+const matchName = !search || normName.includes(search) || normName.replace(/\s+/g, '').includes(search.replace(/\s+/g, ''));
+if (!matchName && !matchBarcode) return;
         if (currentFilter === 'paid' && !isPaid) return;
         if (currentFilter === 'unpaid' && (isPaid || moneyReq <= 0)) return;
         shown++;
@@ -5505,16 +5513,37 @@ function closeCustomerCard(fromPopState) {
         history.back();
     }
 }
-
 window.addEventListener('popstate', function() {
     if (window._ignoreNextPop) {
         window._ignoreNextPop = false;
         return;
     }
+    // 1. إغلاق أي نافذة منبثقة (Modal) مفتوحة مع تثبيت موقعك الحالي لمنع الرجوع المزدوج
+    const openModal = Array.from(document.querySelectorAll('.modal, .modal-overlay, .modal-bg, [id$="Modal"], [id*="modal"]')).find(function(el) {
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+    });
+    if (openModal) {
+        openModal.style.display = 'none';
+        history.pushState({ modalClosed: true }, '');
+        return;
+    }
+    // 2. إغلاق وضع البحث النشط والبقاء في نفس القائمة ونفس الفلتر
+    if (document.body.classList.contains('is-searching')) {
+        document.body.classList.remove('is-searching');
+        const inp = document.getElementById('searchInput');
+        const clr = document.getElementById('clearSearchBtn');
+        if (inp) { inp.value = ''; inp.blur(); }
+        if (clr) clr.style.display = 'none';
+        render();
+        return;
+    }
+    // 3. إغلاق بطاقة العميل المفتوحة (تتعامل مع history تلقائياً عبر closeCustomerCard)
     if (window.focusedClientId || document.getElementById('fullScreenCardOverlay')) {
         closeCustomerCard(true);
         return;
     }
+    // 4. الرجوع من الشاشات الفرعية إلى الشاشة الرئيسية
     if (window._currentScreenMode && window._currentScreenMode !== 'dashboard') {
         window.goScreen('dashboard', true);
     }
@@ -5530,12 +5559,8 @@ function applyFullScreenCardMode() {
 
     if (!cid) return;
 
-    const targetBody = document.getElementById('card_body_' + cid);
+const targetBody = document.getElementById('card_body_' + cid);
     if (!targetBody) {
-        if (currentFilter !== 'all') {
-            currentFilter = 'all';
-            render();
-        }
         return;
     }
 
@@ -7123,14 +7148,6 @@ function unmergeCard(primaryId, sectionTab) {
 }
 
   switchTab('daily');
-window.addEventListener('popstate', function () {
-    if (window.focusedClientId) {
-        window.focusedClientId = null;
-        render();
-        const y = window._savedScrollY || 0;
-        requestAnimationFrame(() => window.scrollTo(0, y));
-    }
-});
     function updateDoughHint() {
         const hintEl = document.getElementById('dr_needed_hint');
         if (!hintEl || typeof appData === 'undefined') return;
@@ -7147,6 +7164,22 @@ window.addEventListener('popstate', function () {
     updateDoughHint();
 </script>
 <style>
+ #filterCard {
+    position: sticky;
+    top: 4px;
+    z-index: 90;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+}
+#clearSearchBtn {
+    top: 50% !important;
+    left: 8px !important;
+    right: auto !important;
+    transform: translateY(-50%) !important;
+}
+#searchInput {
+    padding-left: 34px !important;
+}
+ 
 .pm-bar{background:#fff;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .pm-grp{display:flex;gap:5px}
 .pm-btn{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;padding:6px 11px;border-radius:8px;font-size:.82rem;font-weight:800;cursor:pointer;font-family:inherit}
@@ -11987,84 +12020,6 @@ document.addEventListener('input', function(e) {
         }
     }, 300);
 })();
-// === تثبيت شريط البحث وإخفاء الفلاتر أثناء الكتابة وإخفاؤه عند فتح بطاقة العميل ===
-(function() {
-    const style = document.createElement('style');
-    style.textContent = `
-        #filterCard {
-            position: sticky !important;
-            top: 4px !important;
-            z-index: 990 !important;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
-            border: 1px solid #cbd5e1 !important;
-            background: #ffffff !important;
-        }
-        /* إخفاء شريط البحث تماماً عند فتح صفحة/بطاقة عميل */
-        body.card-opened #filterCard {
-            display: none !important;
-        }
-        /* أثناء الكتابة في البحث: إخفاء الفلاتر وتصغير الشريط لسطر واحد في قمة الشاشة */
-        body.is-searching #filterCard {
-            position: fixed !important;
-            top: 0 !important;
-            left: 0 !important;
-            right: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            margin: 0 !important;
-            border-radius: 0 0 12px 12px !important;
-            z-index: 99999 !important;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
-        }
-        body.is-searching #filterCard > div:not(:first-child) {
-            display: none !important;
-        }
-        body.is-searching #filterCard > div:first-child {
-            margin-bottom: 0 !important;
-        }
-        /* إظهار قائمة الأسماء تحت شريط البحث مباشرة بدون أي تغطية */
-        body.is-searching #clientsList,
-        body.is-searching #flourList {
-            position: fixed !important;
-            top: 56px !important;
-            left: 6px !important;
-            right: 6px !important;
-            bottom: 0 !important;
-            overflow-y: auto !important;
-            background: #f8fafc !important;
-            z-index: 99990 !important;
-            padding-bottom: 260px !important;
-        }
-        #clearSearchBtn {
-            top: 50% !important;
-            transform: translateY(-50%) !important;
-            left: 8px !important;
-        }
-    `;
-    document.head.appendChild(style);
-
-    const searchInp = document.getElementById('searchInput');
-    if (searchInp) {
-        searchInp.removeAttribute('onfocus');
-        searchInp.addEventListener('focus', function() {
-            document.body.classList.add('is-searching');
-        });
-        searchInp.addEventListener('blur', function() {
-            setTimeout(function() {
-                document.body.classList.remove('is-searching');
-            }, 180);
-        });
-    }
-
-    // مراقب سريع لإخفاء شريط البحث طالما هناك بطاقة عميل مفتوحة
-    setInterval(function() {
-        const anyOpen = Array.from(document.querySelectorAll('[id^="card_body_"]')).some(function(el) {
-            return el.style.display !== 'none' && el.offsetParent !== null;
-        });
-        document.body.classList.toggle('card-opened', anyOpen);
-    }, 200);
-})();
-
 </script>
 
 </body>
