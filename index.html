@@ -7161,11 +7161,12 @@ function unmergeCard(primaryId, sectionTab) {
     updateDoughHint();
 </script>
 <style>
- #filterCard {
-    position: sticky;
-    top: 4px;
-    z-index: 90;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+#filterCard {
+    position: sticky !important;
+    top: 0px !important;
+    z-index: 999 !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
 }
 #clearSearchBtn {
     top: 50% !important;
