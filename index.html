@@ -5311,8 +5311,9 @@ window._isFlourView = true;
             ? (parseFloat(debtMatch[1]) > 0.01)
             : (fullText.indexOf('🔴') !== -1);
 
-        const isServed = hasCancelBtn || dispensedVal > 0;
-        const isServedUnpaid = isServed && hasDebt;
+const isPaidDone = fullText.indexOf('✅') !== -1;
+const isServed = hasCancelBtn || dispensedVal > 0 || isPaidDone;
+const isServedUnpaid = isServed && hasDebt && !isPaidDone;
 
         cardEl.dataset.flourServed = isServed ? '1' : '0';
 
@@ -5497,10 +5498,6 @@ function closeCustomerCard(fromPopState) {
     const savedY = window._savedScrollY || 0;
     window.focusedClientId = null;
     window.openCardIds = {};
-
-    // التأكيد على بقاء الفلتر كما اختاره المستخدم
-    const savedFilter = sessionStorage.getItem('savedFilter');
-    if (savedFilter) currentFilter = savedFilter;
 
     const overlay = document.getElementById('fullScreenCardOverlay');
     if (overlay) overlay.remove();
@@ -11929,8 +11926,11 @@ function cashOutFlourRemaining(clientId) {
         const prevAdv = parseFloat(rec.flourAdvancePaid) || 0;
 
         // تصفير الدقيق المتبقي وتصفية الحساب المالي والمقدم بالكامل
-        rec.flourDispensed = Number((disp + cashKg).toFixed(2));
-        rec.flourPaid = Math.max(0, currentMoneyReq);
+const pricePerKg = (typeof appData !== 'undefined' && appData.prices && parseFloat(appData.prices.flour)) || 2.50;
+const prevMoneyCarry = parseFloat(rec.flourPrevMoneyCarry) || 0;
+rec.flourDispensed = Number((disp + cashKg).toFixed(2));
+const fullCalcMoney = Number(((rec.flourDispensed * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
+rec.flourPaid = Math.max(0, fullCalcMoney);
         rec.flourAdvancePaid = 0;
 
         rec.flourCashOutMeta = {
