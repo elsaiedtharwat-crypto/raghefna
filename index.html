@@ -439,11 +439,54 @@ html:not(.app-ready) .container { display: none !important; }
             width: auto !important;
         }
 #filterCard {
-  display: none !important;
+    display: none !important;
 }
 #filterCard.show-filter {
-  display: block !important;
+    display: block !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 950 !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+    margin-bottom: 8px !important;
 }
+body.screen-clients .header,
+body.screen-stats .header,
+body.screen-settings .header {
+    display: none !important;
+}
+body.screen-clients,
+body.screen-stats,
+body.screen-settings {
+    padding-top: 6px !important;
+}
+ /* توحيد جميع الألوان الزرقاء في التطبيق إلى البني والذهبي الدافئ */
+[style*="#4f46e5"], [style*="#4338ca"], [style*="#2563eb"], [style*="#3b82f6"], [style*="#1d4ed8"], [style*="#6366f1"] {
+    background-color: #6d3b16 !important;
+    border-color: #5a2f10 !important;
+}
+[style*="#eef2ff"], [style*="#eff6ff"], [style*="#dbeafe"] {
+    background-color: #e5914633 !important;
+}
+[style*="#312e81"], [style*="#1e1b4b"], [style*="#1e3a8a"], [style*="#1e40af"] {
+    color: #4a250c !important;
+}
+[style*="#818cf8"], [style*="#c7d2fe"], [style*="#93c5fd"] {
+    border-color: #d6b892 !important;
+}
+     /* 1. إبقاء خانة إدخال الأرقام بيضاء وواضحة دائماً */
+input[type="number"], input[type="text"] {
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+}
+
+/* 2. توحيد أزرار نظام الدفع (يومي / شهري) باللون البني الدافئ */
+.pay-mode-btn.active, button[style*="#2563eb"] {
+    background-color: #6d3b16 !important;
+    border-color: #5a2f10 !important;
+    color: #ffffff !important;
+}
+
 </style>
 </head>
 <body>
@@ -729,7 +772,7 @@ html:not(.app-ready) .container { display: none !important; }
     </div>
     <button type="button" onclick="openBarcodeScanner()" style="flex-shrink:0; width:auto; background:#1e293b; color:#fff; border:none; border-radius:8px; height:34px; padding:0 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; white-space:nowrap;">📷 باركود</button>
 </div>
-  <div class="pills" id="filterPills" style="gap:4px;"></div>
+<div class="pills" id="filterPills" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; width:100%;"></div>
 </div>
 </div>
    
@@ -851,6 +894,7 @@ details.accordion > summary {
 
 <script>
     const DB_KEY = 'bread_sys_v3';
+  if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
     const ROOM_KEY = 'bread_room_code_v3';
     const DB_URL = 'https://bread-distribution-2b5fd-default-rtdb.firebaseio.com';
   const DAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -5602,10 +5646,9 @@ function toggleCustomerCard(cid) {
     }
 
     window._savedScrollY = window.scrollY;
-    if (!history.state || !history.state.cardOpen) {
-        try {
-            history.pushState({ cardOpen: true }, '');
-        } catch (e) {}
+    if (!window._hasNavGuard) {
+        window._hasNavGuard = true;
+        try { history.pushState({ navGuard: true }, ''); } catch (e) {}
     }
 
     // مسح كلمة البحث تلقائياً عند فتح بطاقة العميل
@@ -5620,50 +5663,52 @@ function toggleCustomerCard(cid) {
     window.scrollTo(0, 0);
 }
 function closeCustomerCard(fromPopState) {
-    sessionStorage.removeItem('lastFocusedClientId');
-    if (!window.focusedClientId && !document.getElementById('fullScreenCardOverlay')) return;
-
-    const savedY = window._savedScrollY || 0;
+    sessionStorage.removeItem('focusedClientId');
     window.focusedClientId = null;
     window.openCardIds = {};
-
     const overlay = document.getElementById('fullScreenCardOverlay');
-if (overlay) overlay.remove();
-if (typeof render === 'function') render();
-
-    setTimeout(function() { window.scrollTo(0, savedY); }, 30);
-
+    if (overlay) overlay.remove();
+    if (typeof render === 'function') render();
+    window.scrollTo(0, 0);
 }
-window.addEventListener('popstate', function() {
-    if (window._ignoreNextPop) {
-        window._ignoreNextPop = false;
-        return;
-    }
-    // 1. إغلاق نافذة الدمج أو المعاينة أو النوافذ المنبثقة الفعلية فقط (بدون pushState)
+  window.addEventListener('popstate', function(e) {
+    window._hasNavGuard = false;
+
+    // 1. إغلاق نافذة الدمج أو المعاينة
     const customMerge = document.getElementById('customMergeModal');
     if (customMerge) {
         customMerge.remove();
+        window._hasNavGuard = true;
+        try { history.pushState({ navGuard: true }, ''); } catch (err) {}
         return;
     }
-    // 2. إغلاق بطاقة العميل المفتوحة فوراً من أول ضغطة
+
+    // 2. إغلاق بطاقة العميل المفتوحة والرجوع لقائمة الأسماء
     if (window.focusedClientId || document.getElementById('fullScreenCardOverlay')) {
         document.body.classList.remove('is-searching');
         closeCustomerCard(true);
+        window._hasNavGuard = true;
+        try { history.pushState({ navGuard: true }, ''); } catch (err) {}
         return;
     }
-    // 3. إغلاق وضع البحث النشط والبقاء في نفس القائمة
+
+    // 3. مسح البحث النشط إن وجد
     if (document.body.classList.contains('is-searching')) {
         document.body.classList.remove('is-searching');
         const inp = document.getElementById('searchInput');
         const clr = document.getElementById('clearSearchBtn');
         if (inp) { inp.value = ''; inp.blur(); }
         if (clr) clr.style.display = 'none';
-        render();
+        if (typeof render === 'function') render();
+        window._hasNavGuard = true;
+        try { history.pushState({ navGuard: true }, ''); } catch (err) {}
         return;
     }
-    // 4. الرجوع من الشاشات الفرعية إلى الشاشة الرئيسية
+
+    // 4. الرجوع من أي شاشة فرعية إلى الشاشة الرئيسية
     if (window._currentScreenMode && window._currentScreenMode !== 'dashboard') {
         window.goScreen('dashboard', true);
+        window.scrollTo(0, 0);
     }
 });
 
@@ -5708,7 +5753,7 @@ const targetBody = document.getElementById('card_body_' + cid);
 overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:2500; overflow-y:auto; overflow-anchor:none; overscroll-behavior:contain; padding:5px 8px 65px 8px; box-sizing:border-box;';
 
     const bar = document.createElement('div');
-    bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
+bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
 
     targetBody.style.display = 'block';
     const arrow = card.querySelector('#card_arrow_' + cid);
@@ -7568,13 +7613,6 @@ function unmergeCard(primaryId, sectionTab) {
     updateDoughHint();
 </script>
 <style>
-#filterCard {
-    position: sticky !important;
-    top: 0px !important;
-    z-index: 999 !important;
-    background: #ffffff !important;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
-}
 #clearSearchBtn {
     top: 50% !important;
     left: 8px !important;
@@ -9192,7 +9230,7 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
   .stats-stab.active { background: #78350F; color: #fff; border-color: #78350F; }
 </style>
 <div id="subScreenBackBar">
-<button type="button" class="btn-back-dash" onclick="if(history.state && history.state.dashSection){ history.back(); } else { goScreen('dashboard', true); }">
+<button type="button" class="btn-back-dash" onclick="goScreen('dashboard', true); window.scrollTo(0, 0);">
     <span>⬅ الرجوع للشاشة الرئيسية</span>
     <span id="subScreenTitleBadge" style="background:rgba(255,255,255,0.15); padding:2px 10px; border-radius:8px; font-size:0.78rem;">القسم</span>
   </button>
@@ -9464,10 +9502,10 @@ if (mode === 'dashboard') {
       if (elPrices) { elPrices.style.setProperty('display', 'block', 'important'); const pb = document.getElementById('dailySettingsBody'); if (pb) pb.style.display = 'block'; }
       if (elTools) { elTools.style.setProperty('display', 'block', 'important'); const tb = document.getElementById('toolsGridBody'); if (tb) tb.style.display = 'grid'; }
     }
-        if (!fromPopState && prevMode === 'dashboard' && mode !== 'dashboard') {
-      history.pushState({ dashSection: mode }, '');
-    }
-
+        if (!fromPopState && mode !== 'dashboard' && !window._hasNavGuard) {
+            window._hasNavGuard = true;
+            try { history.pushState({ navGuard: true }, ''); } catch (e) {}
+        }
   };
 
   window.instantFreeSale = function(loaves) {
@@ -11026,7 +11064,7 @@ window._sfEl = function(tag, css, text) {
 window._sfDrawFreeCard = function(client) {
     try {
         const el = window._sfEl;
-const ym = typeof getMonthKey === 'function' ? getMonthKey() : getTodayIso().slice(0, 7);
+        const ym = typeof getMonthKey === 'function' ? getMonthKey() : getTodayIso().slice(0, 7);
         const rec = getRecord(activeTab, client.id, ym);
         const globalFreePrice = parseFloat((appData.prices && appData.prices.free) || 1.25) || 1.25;
         const customPrice = parseFloat(rec.customFreePrice);
@@ -11041,76 +11079,66 @@ const ym = typeof getMonthKey === 'function' ? getMonthKey() : getTodayIso().sli
 
         let box = document.getElementById('standaloneFreeCard');
         if (!box) {
-            box = el('div', 'position:fixed;inset:0;z-index:99999;background:#f4fbf7;overflow-y:auto;padding:12px 12px 80px;direction:rtl;font-family:inherit;');
+            box = el('div', 'position:fixed;inset:0;z-index:99999;background:#f8fafc;overflow-y:auto;padding:8px 10px 80px;direction:rtl;font-family:inherit;');
             box.id = 'standaloneFreeCard';
             document.body.appendChild(box);
         }
         box.setAttribute('data-client-id', String(client.id));
         box.textContent = '';
 
-        const backBtn = el('button', 'width:100%;background:#1e293b;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:bold;margin-bottom:10px;', '➡️ رجوع لقائمة الأسماء');
+        const backBtn = el('button', 'width:100%;background:#1e293b;color:#fff;border:none;border-radius:8px;padding:8px;font-size:0.88rem;font-weight:bold;margin-bottom:8px;cursor:pointer;', '➡️ رجوع لقائمة الأسماء');
         backBtn.type = 'button';
         backBtn.id = 'sfBackBtn';
         box.appendChild(backBtn);
 
-        const actions = el('div', 'display:flex;gap:6px;margin-bottom:10px;');
-        const editBtn = el('button', 'flex:1;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:bold;', '✏️ تعديل الاسم');
-        editBtn.type = 'button';
-        editBtn.id = 'sfEditNameBtn';
-        const waBtn = el('button', 'flex:1;background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:bold;', '📲 واتساب');
-        waBtn.type = 'button';
-        waBtn.id = 'sfWaBtn';
-        const delBtn = el('button', 'flex:1;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:bold;', '🗑️ حذف');
-        delBtn.type = 'button';
-        delBtn.id = 'sfDeleteClientBtn';
-        actions.appendChild(editBtn);
-        actions.appendChild(waBtn);
-        actions.appendChild(delBtn);
-        box.appendChild(actions);
-        const topWrap = el('div', 'background:linear-gradient(135deg,#15803d,#166534);color:#fff;border-radius:10px;padding:8px 10px;margin-bottom:7px;');
-        const header = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;');
-        header.appendChild(el('div', 'font-size:16px;font-weight:bold;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', '🟢 ' + (client.name || 'بيع حر')));
+        // بطاقة رئيسية أنيقة بنفس هوية البرنامج البنية والذهبية
+        const mainCard = el('div', 'background:#fff;border:1.5px solid #e2e8f0;border-right:4px solid #6d3b16;border-radius:12px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,0.04);');
+
+        // الهيدر العلوي (الاسم + زر ضبط السعر والمتأخرات)
+        const topWrap = el('div', 'margin-bottom:8px;');
+        const header = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:6px;');
+        header.appendChild(el('div', 'font-size:1.08rem;font-weight:bold;color:#1e293b;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', '🛒 ' + (client.name || 'بيع حر')));
 
         const settingsToggleBtn = el(
             'button',
-            'background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:99px;padding:3px 8px;font-size:10.5px;font-weight:bold;white-space:nowrap;cursor:pointer;',
+            'background:#fdf8f3;color:#6d3b16;border:1px solid #d6b892;border-radius:8px;padding:4px 9px;font-size:0.76rem;font-weight:bold;white-space:nowrap;cursor:pointer;',
             '⚙️ ' + unitPrice.toFixed(2) + ' ج' + (prevDebt > 0 ? ' | متأخر: ' + prevDebt.toFixed(0) : '')
         );
         settingsToggleBtn.type = 'button';
         header.appendChild(settingsToggleBtn);
         topWrap.appendChild(header);
 
-        const settingsRow = el('div', 'display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.3);');
+        const settingsRow = el('div', 'display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;padding:8px;background:#fdf8f3;border:1px solid #d6b892;border-radius:8px;');
         settingsToggleBtn.onclick = function() {
             settingsRow.style.display = settingsRow.style.display === 'none' ? 'grid' : 'none';
         };
 
-        const priceRow = el('div', 'background:#f0fdf4;color:#065f46;border-radius:8px;padding:6px;');
-        priceRow.appendChild(el('div', 'font-size:10px;font-weight:bold;margin-bottom:4px;', 'سعر الرغيف (' + ym + ')'));
+        const priceRow = el('div', 'background:#fff;color:#4a250c;border:1px solid #e2e8f0;border-radius:8px;padding:6px;');
+        priceRow.appendChild(el('div', 'font-size:10.5px;font-weight:bold;margin-bottom:4px;', 'سعر الرغيف (' + ym + ')'));
         const priceControls = el('div', 'display:flex;gap:4px;align-items:center;');
-        const priceInp = el('input', 'width:100%;min-width:0;padding:5px 3px;border:1px solid #9ca3af;border-radius:7px;text-align:center;font-size:12px;font-weight:bold;background:#fff;color:#0f172a;');
+        const priceInp = el('input', 'width:100%;min-width:0;padding:5px 3px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-size:12px;font-weight:bold;background:#fff;color:#0f172a;');
         priceInp.id = 'sfPriceInput';
         priceInp.type = 'number';
         priceInp.step = '0.05';
         priceInp.min = '0.05';
         priceInp.value = unitPrice.toFixed(2);
-        const savePriceBtn = el('button', 'background:#047857;color:#fff;border:none;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:bold;white-space:nowrap;cursor:pointer;', 'حفظ');
+        const savePriceBtn = el('button', 'background:#6d3b16;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:bold;white-space:nowrap;cursor:pointer;', 'حفظ');
         savePriceBtn.type = 'button';
         savePriceBtn.id = 'sfSavePriceBtn';
         priceControls.appendChild(priceInp);
         priceControls.appendChild(savePriceBtn);
         priceRow.appendChild(priceControls);
 
-        const debtRow = el('div', 'background:#fffbeb;color:#92400e;border-radius:8px;padding:6px;');
-        debtRow.appendChild(el('div', 'font-size:10px;font-weight:bold;margin-bottom:4px;', 'متأخرات سابقة (ج.م)'));
+        const debtRow = el('div', 'background:#fff;color:#92400e;border:1px solid #e2e8f0;border-radius:8px;padding:6px;');
+        debtRow.appendChild(el('div', 'font-size:10.5px;font-weight:bold;margin-bottom:4px;', 'متأخرات سابقة (ج.م)'));
         const debtControls = el('div', 'display:flex;gap:4px;align-items:center;');
-        const debtInp = el('input', 'width:100%;min-width:0;padding:5px 3px;border:1px solid #f59e0b;border-radius:7px;text-align:center;font-size:12px;font-weight:bold;background:#fff;color:#0f172a;');
+        const debtInp = el('input', 'width:100%;min-width:0;padding:5px 3px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-size:12px;font-weight:bold;background:#fff;color:#0f172a;');
         debtInp.id = 'sfPrevDebtInput';
         debtInp.type = 'number';
         debtInp.step = '0.5';
         debtInp.min = '0';
         debtInp.value = prevDebt.toFixed(2);
-        const saveDebtBtn = el('button', 'background:#b45309;color:#fff;border:none;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:bold;white-space:nowrap;cursor:pointer;', 'حفظ');
+        const saveDebtBtn = el('button', 'background:#6d3b16;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:bold;white-space:nowrap;cursor:pointer;', 'حفظ');
         saveDebtBtn.type = 'button';
         saveDebtBtn.id = 'sfSaveDebtBtn';
         debtControls.appendChild(debtInp);
@@ -11120,25 +11148,41 @@ const ym = typeof getMonthKey === 'function' ? getMonthKey() : getTodayIso().sli
         settingsRow.appendChild(priceRow);
         settingsRow.appendChild(debtRow);
         topWrap.appendChild(settingsRow);
-        box.appendChild(topWrap);
+        mainCard.appendChild(topWrap);
+
+        // أزرار التحكم (واتساب - تعديل الاسم - حذف) صغيرة وأنيقة في صف واحد
+        const actions = el('div', 'display:flex;gap:5px;margin-bottom:8px;');
+        const waBtn = el('button', 'flex:1;background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:8px;padding:6px 4px;font-size:0.78rem;font-weight:bold;cursor:pointer;', '📲 واتساب');
+        waBtn.type = 'button';
+        waBtn.id = 'sfWaBtn';
+        const editBtn = el('button', 'flex:1;background:#fef9c3;color:#854d0e;border:1px solid #fde047;border-radius:8px;padding:6px 4px;font-size:0.78rem;font-weight:bold;cursor:pointer;', '✏️ تعديل');
+        editBtn.type = 'button';
+        editBtn.id = 'sfEditNameBtn';
+        const delBtn = el('button', 'flex:0.8;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:6px 4px;font-size:0.78rem;font-weight:bold;cursor:pointer;', '🗑️ حذف');
+        delBtn.type = 'button';
+        delBtn.id = 'sfDeleteClientBtn';
+        actions.appendChild(waBtn);
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        mainCard.appendChild(actions);
 
         const grid = el('div', 'display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;');
         function makeStat(label, val, border, color) {
-            const c = el('div', 'background:#fff;border:1px solid ' + border + ';border-radius:8px;padding:6px 2px;text-align:center;min-width:0;');
-            c.appendChild(el('div', 'font-size:10px;color:#4b5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', label));
+            const c = el('div', 'background:#f8fafc;border:1px solid ' + border + ';border-radius:8px;padding:6px 2px;text-align:center;min-width:0;');
+            c.appendChild(el('div', 'font-size:10px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', label));
             c.appendChild(el('div', 'font-size:12px;font-weight:bold;color:' + color + ';white-space:nowrap;margin-top:2px;', val));
             return c;
         }
-        grid.appendChild(makeStat('المنصرف', totalLoaves + ' ر', '#d1fae5', '#065f46'));
-
-        grid.appendChild(makeStat('قيمة خبز الشهر', monthCost.toFixed(2) + ' ج', '#d1fae5', '#065f46', '17px'));
-        grid.appendChild(makeStat('المسدد', totalPaid.toFixed(2) + ' ج', '#d1fae5', '#047857', '15px'));
-        grid.appendChild(makeStat('المتبقي ', netDue.toFixed(2) + ' ج', '#bfdbfe', '#1d4ed8', '17px'));
-        box.appendChild(grid);
+        grid.appendChild(makeStat('المنصرف', totalLoaves + ' ر', '#e2e8f0', '#0f172a'));
+        grid.appendChild(makeStat('قيمة الشهر', monthCost.toFixed(2) + ' ج', '#e2e8f0', '#0f172a'));
+        grid.appendChild(makeStat('المسدد', totalPaid.toFixed(2) + ' ج', '#bbf7d0', '#15803d'));
+        grid.appendChild(makeStat(netDue >= 0 ? 'باقي عليه' : 'له رصيد', Math.abs(netDue).toFixed(2) + ' ج', netDue > 0 ? '#fecaca' : '#bbf7d0', netDue > 0 ? '#dc2626' : '#15803d'));
+        mainCard.appendChild(grid);
 
         if (typeof window._sfAppendFormsAndLogs === 'function') {
-            window._sfAppendFormsAndLogs(box, client, rec, ym, unitPrice, logs, payLogs);
+            window._sfAppendFormsAndLogs(mainCard, client, rec, ym, unitPrice, logs, payLogs);
         }
+        box.appendChild(mainCard);
     } catch (err) {
         const old = document.getElementById('standaloneFreeCard');
         if (old) old.remove();
@@ -11233,14 +11277,13 @@ window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, p
         refreshAll();
     };
 
-    settleBox.appendChild(settleInfo);
-    settleBox.appendChild(settleBtn);
-    box.appendChild(settleBox);
+    // إخفاء مربع مسوى اليوم لتوفير المساحة وتبسيط البطاقة
+    settleBox.style.display = 'none';
 
-    const logsDet = el('details', 'background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px 10px;margin-bottom:8px;');
-    logsDet.appendChild(el('summary', 'font-weight:bold;font-size:13px;color:#065f46;cursor:pointer;list-style-position:inside;', '📋 سجل الصرف (' + logs.length + ' حركة)'));
+    const logsDet = el('details', 'background:#fdf8f3;border:1px solid #d6b892;border-radius:10px;padding:8px 10px;margin-bottom:8px;');
+    logsDet.appendChild(el('summary', 'font-weight:bold;font-size:13px;color:#4a250c;cursor:pointer;list-style-position:inside;', '📋 سجل الصرف (' + logs.length + ' حركة)'));
     const logsWrap = el('div', 'margin-top:8px;');
-      if (todayLogs.length) {
+    if (todayLogs.length) {
         const clearDayBtn = el('button', 'width:100%;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:8px;padding:7px;font-weight:bold;font-size:12.5px;margin-bottom:8px;', '🗑️ مسح كل حركات اليوم (' + todayLogs.length + ' حركة)');
         clearDayBtn.type = 'button';
         clearDayBtn.onclick = function() {
@@ -11256,10 +11299,10 @@ window._sfAppendFormsAndLogs = function(box, client, rec, ym, unitPrice, logs, p
     } else {
         logs.slice().reverse().forEach(function(l) {
             const q = window._sfReadLogQty(l);
-            const row = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #d1fae5;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;');
+            const row = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px;');
             const info = el('div', 'display:flex;flex-direction:column;gap:2px;');
-            info.appendChild(el('span', 'color:#374151;font-size:12px;', '📅 ' + (l.date || ym)));
-            info.appendChild(el('span', 'color:#065f46;font-weight:bold;white-space:nowrap;', q + ' رغيف • ' + (q * unitPrice).toFixed(2) + ' ج.م'));
+            info.appendChild(el('span', 'color:#64748b;font-size:12px;', '📅 ' + (l.date || ym)));
+            info.appendChild(el('span', 'color:#6d3b16;font-weight:bold;white-space:nowrap;', q + ' رغيف • ' + (q * unitPrice).toFixed(2) + ' ج.م'));
             const rm = el('button', 'background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;white-space:nowrap;', 'حذف');
             rm.type = 'button';
             rm.onclick = function() {
@@ -11574,6 +11617,9 @@ body {
       }
 
       const res = await prevGoScreen.apply(this, arguments);
+const hdr = document.querySelector('.header');
+if (hdr) hdr.style.display = (mode === 'dashboard') ? '' : 'none';
+window.scrollTo(0, 0);
 
       const isBreadOrFlourScreen = (mode === 'home');
       const fc = document.getElementById('filterCard');
