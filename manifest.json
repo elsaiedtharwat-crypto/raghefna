@@ -1,7 +1,7 @@
 {
   "name": "دفتر المخبز - إدارة الخبز والدقيق",
   "short_name": "دفتر المخبز",
-  "start_url": "/raghefna/index.html",
+  "start_url": "/raghefna/",
   "scope": "/raghefna/",
   "display": "standalone",
   "background_color": "#fffbeb",
