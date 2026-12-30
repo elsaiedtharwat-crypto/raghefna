@@ -12468,6 +12468,278 @@ document.addEventListener('input', function(e) {
     }, 300);
 })();
 </script>
+<style>
+#filterPills {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 5px !important;
+    padding: 6px !important;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    margin-top: 6px !important;
+}
+#filterPills > .pill,
+#filterPills > button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 7px 3px !important;
+    font-size: 0.7rem !important;
+    font-weight: 800 !important;
+    border-radius: 9px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+}
+#filterPills > .pill.active,
+#filterPills > button.active {
+    background: linear-gradient(135deg, #451a03, #78350f) !important;
+    color: #ffffff !important;
+    border-color: #451a03 !important;
+}
+/* جعل زر "الكل" يمتد بعرض الصف العلوي بالكامل ليكون واضحاً ومميزاً */
+#filterPills > :first-child {
+    grid-column: span 3 !important;
+}
+</style>
+<script>
+window.printDispenseBon = function(opts) {
+    const bInfo = typeof getBakeryHeaderInfo === 'function' ? getBakeryHeaderInfo() : { name: 'دفتر المخبز', phone: '' };
+    const dateStr = opts.date || (document.getElementById('workDate')?.value) || new Date().toISOString().slice(0, 10);
+    const timeStr = opts.time || new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    const rowsHtml = (opts.rows || []).map(r => `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #94a3b8; font-size:0.86rem;"><span>${r.label}:</span><b>${r.value}</b></div>`).join('');
+    const bonHtml = `<div style="max-width:300px; margin:auto; padding:10px; border:2px solid #0f172a; border-radius:8px; background:#fff; color:#000; font-family:Tahoma,Arial,sans-serif; text-align:center;">
+        <div style="font-size:1.05rem; font-weight:900; border-bottom:2px solid #0f172a; padding-bottom:5px; margin-bottom:6px;">🍞 ${bInfo.name}</div>
+        ${bInfo.phone ? `<div style="font-size:0.75rem; margin-bottom:4px;">📞 ${bInfo.phone}</div>` : ''}
+        <div style="background:#0f172a; color:#fff; font-weight:bold; padding:3px 8px; border-radius:5px; font-size:0.85rem; margin-bottom:8px;">${opts.title || 'بون صرف خبز'}</div>
+        <div style="text-align:right; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:#334155; margin-bottom:4px;"><span>التاريخ: <b>${dateStr}</b></span><span>الوقت: <b>${timeStr}</b></span></div>
+            ${opts.clientName ? `<div style="font-size:0.9rem; padding:4px 0; border-top:1px solid #cbd5e1; border-bottom:1px solid #cbd5e1; margin-bottom:4px;">العميل: <b>${opts.clientName}</b></div>` : ''}
+            ${rowsHtml}
+        </div>
+        ${opts.highlight ? `<div style="border:2px dashed #0f172a; padding:6px; border-radius:6px; font-size:0.98rem; font-weight:900; margin-top:6px;">${opts.highlight}</div>` : ''}
+        <div style="font-size:0.7rem; color:#475569; margin-top:8px; border-top:1px solid #cbd5e1; padding-top:4px;">شكراً لتعاملكم معنا</div>
+    </div>`;
+    if (typeof showInAppPrintPreview === 'function') showInAppPrintPreview(opts.title || 'بون صرف', bonHtml);
+};
+
+window.printFreeWindowBon = function(logId) {
+    const dateStr = (document.getElementById('workDate')?.value) || new Date().toISOString().slice(0, 10);
+    const d = (appData.dailyDough && appData.dailyDough[dateStr]) ? appData.dailyDough[dateStr] : {};
+    const logs = Array.isArray(d.freeWindowLogs) ? d.freeWindowLogs : [];
+    if (logs.length === 0) return alert('⚠️ لا توجد مبيعات شباك مسجلة اليوم لطباعة بون لها.');
+    const target = logId ? logs.find(x => String(x.id) === String(logId)) : logs[0];
+    if (!target) return;
+    window.printDispenseBon({
+        title: '🧾 بون صرف — بيع حر (شباك)',
+        date: dateStr,
+        time: target.time,
+        rows: [
+            { label: 'عدد الأرغفة', value: target.loaves + ' رغيف' },
+            { label: 'سعر الرغيف', value: Number(target.price || 1.25).toFixed(2) + ' ج.م' }
+        ],
+        highlight: 'الإجمالي المدفوع: ' + Number(target.amount).toFixed(2) + ' ج.م'
+    });
+};
+
+window.printClientDispenseBon = function(clientId) {
+    const ym = typeof getMonthKey === 'function' ? getMonthKey() : new Date().toISOString().slice(0, 7);
+    const dateVal = (document.getElementById('workDate')?.value) || new Date().toISOString().slice(0, 10);
+    const tab = (typeof activeTab !== 'undefined' && activeTab !== 'flour') ? activeTab : 'daily';
+    const client = (appData.clients[tab] || []).find(c => String(c.id) === String(clientId));
+    if (!client) return;
+    const rec = getRecord(tab, clientId, ym);
+    const f = calcFinancials(client, rec, ym);
+    const todayLogs = (rec.logs || []).filter(l => l.date === dateVal && !String(l.id).startsWith('conv_'));
+    const todayAmt = todayLogs.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0);
+    const lastAmt = todayAmt > 0 ? todayAmt : (rec.logs && rec.logs[0] ? rec.logs[0].amount : 0);
+    const rows = [
+        { label: 'النظام', value: client.type === 'support' ? 'دعم (' + (client.members || 0) + ' أفراد)' : 'خبز حر' },
+        { label: todayAmt > 0 ? 'المنصرف اليوم' : 'آخر كمية منصرفة', value: lastAmt + ' رغيف' }
+    ];
+    if (client.type === 'support') {
+        rows.push({ label: 'إجمالي منصرف الشهر', value: f.dispensed + ' رغيف' });
+        rows.push({ label: 'المتبقي بالبطاقة', value: f.remaining + ' رغيف' });
+    }
+    if (f.balance > 0.01) rows.push({ label: 'المتبقي المالي', value: f.balance.toFixed(2) + ' ج.م' });
+    window.printDispenseBon({
+        title: '🧾 بون صرف خبز',
+        clientName: client.name,
+        date: dateVal,
+        rows: rows,
+        highlight: 'الكمية المنصرفة: ' + lastAmt + ' رغيف'
+    });
+};
+</script>
+<script>
+setInterval(function() {
+    // 1. زر البون أسفل زر تسجيل البيع في الشباك
+    if (!document.getElementById('fcPrintBonBtn')) {
+        const saleBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('تسجيل البيع'));
+        if (saleBtn && saleBtn.parentElement) {
+            const bonBtn = document.createElement('button');
+            bonBtn.id = 'fcPrintBonBtn';
+            bonBtn.type = 'button';
+            bonBtn.innerHTML = '🧾 طباعة بون آخر بيع (شباك)';
+            bonBtn.style.cssText = 'width:100%; margin-top:8px; background:#0369a1; color:#fff; border:none; border-radius:10px; padding:10px; font-size:0.88rem; font-weight:800; cursor:pointer; display:block;';
+            bonBtn.onclick = function() { window.printFreeWindowBon(); };
+            saleBtn.parentElement.parentNode.insertBefore(bonBtn, saleBtn.parentElement.nextSibling);
+        }
+    }
+
+    // 2. زر بون صغير بجانب كل حركة في سجل الشباك
+    const fcList = document.getElementById('fcTodayLogsList');
+    if (fcList) {
+        fcList.querySelectorAll('div').forEach(row => {
+            const delBtn = row.querySelector('button[onclick*="deleteFreeCornerSale"]');
+            if (delBtn && !row.querySelector('.fc-row-bon-btn')) {
+                const match = (delBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
+                if (match) {
+                    const miniBon = document.createElement('button');
+                    miniBon.type = 'button';
+                    miniBon.className = 'fc-row-bon-btn';
+                    miniBon.innerHTML = '🧾';
+                    miniBon.style.cssText = 'background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:5px; padding:2px 6px; font-weight:bold; cursor:pointer;';
+                    miniBon.onclick = function() { window.printFreeWindowBon(match[1]); };
+                    delBtn.parentNode.insertBefore(miniBon, delBtn);
+                }
+            }
+        });
+    }
+
+    // 3. زر طباعة بون داخل بطاقة العميل المفتوحة
+    document.querySelectorAll('[id^="card_body_"]').forEach(body => {
+        if (body.style.display === 'none' || body.querySelector('.btn-client-bon')) return;
+        const cid = body.id.replace('card_body_', '');
+        const stmtBtn = body.querySelector('button[onclick*="printClientStatement"]');
+        if (stmtBtn) {
+            const cBonBtn = document.createElement('button');
+            cBonBtn.type = 'button';
+            cBonBtn.className = 'btn-client-bon';
+            cBonBtn.innerHTML = '🧾 طباعة بون صرف اليوم (طابعة)';
+            cBonBtn.style.cssText = 'width:100%; margin-top:6px; padding:8px; background:#0369a1; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.82rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;';
+            cBonBtn.onclick = function() { window.printClientDispenseBon(cid); };
+            stmtBtn.parentNode.insertBefore(cBonBtn, stmtBtn);
+        }
+    });
+}, 350);
+</script>
+<style>
+/* 1. توحيد ألوان صندوق السيستم مع هوية التطبيق */
+#statsArea div[style*="background:#f0f9ff"] {
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+    border: 1.5px solid #f59e0b !important;
+    box-shadow: 0 3px 10px rgba(120, 53, 15, 0.08) !important;
+}
+#statsArea div[style*="color:#0369a1"] { color: #78350f !important; }
+#statsArea span[style*="color:#0284c7"],
+#statsArea b[style*="color:#0284c7"],
+#statsArea div[style*="color:#0284c7"] { color: #92400e !important; }
+#statsArea button[onclick="addMachineBalance()"] { background: #78350f !important; color: #fef3c7 !important; }
+#statsArea button[onclick="recordMachinePunched()"] { background: #b91c1c !important; color: #ffffff !important; }
+#statsArea button[onclick="settleMachineCycle()"] {
+    background: linear-gradient(135deg, #451a03, #78350f) !important;
+    color: #fde68a !important;
+    border: 1px solid #d97706 !important;
+}
+#statsArea input#machineAddInput { border-color: #d97706 !important; }
+
+/* 2. إزالة التظليل البني عن رقم الدقيق المتاح (الفائض) وإظهاره بوضوح */
+#statsArea span[style*="color:#1d4ed8"] {
+    background-color: #dcfce7 !important;
+    color: #15803d !important;
+    padding: 3px 8px !important;
+    border-radius: 7px !important;
+    border: 1px solid #86efac !important;
+}
+</style>
+
+<script>
+// دالة تعديل رصيد السيستم الفعلي
+window.editSysNetBalanceNow = function() {
+    const st = typeof getMachineStats === 'function' ? getMachineStats() : (appData.machineState = appData.machineState || {});
+    const lastP = parseFloat(st.lastPunched) || 0;
+    const todayP = parseFloat(st.todayPunched) || 0;
+    const currentNet = Math.round((parseFloat(st.currentBalance) || 0) + lastP - todayP);
+
+    const valStr = prompt('أدخل رصيد السيستم الفعلي الحالي على الماكينة (بالرغيف):', currentNet);
+    if (valStr === null) return;
+    const targetNet = Math.round(parseFloat(valStr));
+    if (isNaN(targetNet) || targetNet < 0) return alert('⚠️ أدخل رقماً صحيحاً');
+
+    st.currentBalance = targetNet - lastP + todayP;
+    st.updatedAt = Date.now();
+    appData.updatedAt = Date.now();
+    if (typeof saveAll === 'function') saveAll(true);
+    if (typeof render === 'function') render();
+};
+
+// دالة حفظ مضروب الأمس
+window.saveYesterdayPunchedManual = function() {
+    const inp = document.getElementById('manualYesterdayInput');
+    if (!inp) return;
+    const val = Math.round(parseFloat(inp.value));
+    if (isNaN(val) || val < 0) return alert('⚠️ أدخل رقم مضروب الأمس بشكل صحيح');
+
+    const st = typeof getMachineStats === 'function' ? getMachineStats() : (appData.machineState = appData.machineState || {});
+    st.lastPunched = val;
+    st.updatedAt = Date.now();
+    appData.updatedAt = Date.now();
+    if (typeof saveAll === 'function') saveAll(true);
+    if (typeof render === 'function') render();
+};
+
+// تفعيل اللمس على رقم الرصيد والقلم وإظهار خانة مضروب الأمس
+setInterval(function() {
+    // 1. جعل رقم الرصيد والقلم بجانبه يفتحان التعديل بمجرد اللمس
+    document.querySelectorAll('#statsArea span, #statsArea b, #statsArea div').forEach(el => {
+        if (!el.dataset.sysTap && el.children.length === 0 && /رغيف/.test(el.textContent) && /\d+/.test(el.textContent)) {
+            el.dataset.sysTap = '1';
+            el.style.cursor = 'pointer';
+            el.onclick = function(e) {
+                e.stopPropagation();
+                window.editSysNetBalanceNow();
+            };
+            // تفعيل القلم المجاور أيضاً
+            const pencil = el.parentElement?.querySelector('span[onclick], b[onclick]');
+            if (pencil) {
+                pencil.style.padding = '4px 8px';
+                pencil.onclick = function(e) {
+                    e.stopPropagation();
+                    window.editSysNetBalanceNow();
+                };
+            }
+        }
+    });
+
+    // 2. إضافة خانة مضروب الأمس قبل زر تقفيل اليوم
+    const settleBtn = document.querySelector('#statsArea button[onclick="settleMachineCycle()"]');
+    if (settleBtn && !document.getElementById('manualYesterdayRow')) {
+        const st = typeof getMachineStats === 'function' ? getMachineStats() : (appData.machineState || {});
+        const currentLast = Math.round(parseFloat(st.lastPunched) || 0);
+        const row = document.createElement('div');
+        row.id = 'manualYesterdayRow';
+        row.style.cssText = 'display:flex; gap:5px; align-items:center; margin-bottom:6px; background:rgba(255,255,255,0.85); padding:5px 7px; border-radius:8px; border:1px dashed #d97706;';
+        row.innerHTML = `
+            <span style="font-size:0.74rem; font-weight:800; color:#78350f; white-space:nowrap;">➕ مضروب الأمس:</span>
+            <input type="text" inputmode="numeric" id="manualYesterdayInput" value="${currentLast}" placeholder="مضروب أمس"
+                style="flex:1; min-width:0; padding:5px; border:1px solid #d97706; border-radius:6px; font-weight:bold; text-align:center; font-size:0.82rem; background:#fff; color:#1e293b;">
+            <button type="button" onclick="saveYesterdayPunchedManual()"
+                style="background:#15803d; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:0.74rem; font-weight:bold; cursor:pointer; white-space:nowrap;">
+                ✓ حفظ الأمس
+            </button>
+        `;
+        settleBtn.parentNode.insertBefore(row, settleBtn);
+    }
+}, 350);
+</script>
 
 </body>
 </html>
