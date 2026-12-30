@@ -12740,6 +12740,59 @@ setInterval(function() {
     }
 }, 350);
 </script>
+<script>
+  (function () {
+    // دفع حالة مبدئية عند فتح التطبيق لمنع الإغلاق المفاجئ من أول ضغطة
+    if (!history.state || !history.state.appRoot) {
+      history.replaceState({ appRoot: true }, "");
+      history.pushState({ appPage: true }, "");
+    }
+
+    window.addEventListener("popstate", function () {
+      // 1. إذا كانت هناك نافذة منبثقة مفتوحة (مثل الباركود أو الطباعة أو المعاملات) أغلقها أولاً
+      const openModals = [
+        "barcodeScannerModal",
+        "barcodePrintModal",
+        "inAppPrintModal",
+        "dailyTxModal",
+        "monthlyStmtModal",
+        "bulkDispenseModal",
+        "bulkPayModal",
+        "customMergeModal"
+      ];
+      for (let i = 0; i < openModals.length; i++) {
+        const m = document.getElementById(openModals[i]);
+        if (m && m.style.display !== "none") {
+          if (openModals[i] === "barcodeScannerModal" && typeof closeBarcodeScanner === "function") {
+            closeBarcodeScanner();
+          } else {
+            m.style.display = "none";
+          }
+          history.pushState({ appPage: true }, "");
+          return;
+        }
+      }
+
+      // 2. إذا كانت بطاقة عميل مفتوحة في وضع ملء الشاشة أغلقها وارجع للقائمة
+      if (window.focusedClientId || document.getElementById("fullScreenCardOverlay") || document.getElementById("standaloneFreeCard")) {
+        const sf = document.getElementById("standaloneFreeCard");
+        if (sf) sf.remove();
+        if (typeof closeCustomerCard === "function") closeCustomerCard(true);
+        history.pushState({ appPage: true }, "");
+        return;
+      }
+
+      // 3. إذا كنت في أي شاشة فرعية (الخبز، الدقيق، الإحصائيات...) ارجع للشاشة الرئيسية
+      if (window._currentScreenMode && window._currentScreenMode !== "dashboard") {
+        if (typeof window.goScreen === "function") {
+          window.goScreen("dashboard", true);
+          window.scrollTo(0, 0);
+        }
+        history.pushState({ appPage: true }, "");
+      }
+    });
+  })();
+</script>
 
 </body>
 </html>
