@@ -1,13 +1,12 @@
 [
   {
-    "relation": [
-      "delegate_permission/common.handle_all_urls"
-    ],
+    "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
       "package_name": "io.github.elsaiedtharwat_crypto.twa",
       "sha256_cert_fingerprints": [
-        "21:36:4D:88:9E:E2:5A:03:E7:09:55:0C:40:1C:29:20:1F:DF:F4:28:79:4D:08:63:FB:CA:B9:1D:A7:C3:68:62"
+        "21:36:4D:88:9E:E2:5A:03:E7:09:55:0C:40:1C:29:20:1F:DF:F4:28:79:4D:08:63:FB:CA:B9:1D:A7:C3:68:62",
+        "80:2B:0C:A3:36:20:4E:CB:99:E0:86:84:33:74:96:AB:D4:CC:FA:95:3F:E6:1C:21:3E:35:94:18:7E:5F:D2:BB"
       ]
     }
   }
