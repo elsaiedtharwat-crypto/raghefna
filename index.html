@@ -1135,8 +1135,26 @@ const chargeExtraAsFree = (rec.chargeExtraAsFree !== false);
     const splitFlourCost = 0;
     const monthCost = Number((supportCost + extraCost + directFreeCost).toFixed(2));
 
-    const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined) ? (parseFloat(rec.prevDebt) || 0) : 0;
-    const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined) ? (parseFloat(rec.prevCredit) || 0) : 0;
+let autoMoneyCarry = 0;
+if (prevRec && !prevRec.settled && depth < 12) {
+    const hasPrevMoneyAct = (prevRec.logs && prevRec.logs.length > 0) ||
+        (prevRec.paymentLogs && prevRec.paymentLogs.length > 0) ||
+        (prevRec.freeLogs && prevRec.freeLogs.length > 0) ||
+        (parseFloat(prevRec.prevDebt) || 0) > 0 ||
+        (parseFloat(prevRec.prevCredit) || 0) > 0;
+    if (hasPrevMoneyAct) {
+        const prevFinMoney = calcFinancials(client, prevRec, prevYm, depth + 1);
+        autoMoneyCarry = prevFinMoney.balance;
+    }
+}
+
+const prevDebt = (rec.prevDebt !== null && rec.prevDebt !== undefined)
+    ? (parseFloat(rec.prevDebt) || 0)
+    : (autoMoneyCarry > 0.01 ? Number(autoMoneyCarry.toFixed(2)) : 0);
+
+const prevCredit = (rec.prevCredit !== null && rec.prevCredit !== undefined)
+    ? (parseFloat(rec.prevCredit) || 0)
+    : (autoMoneyCarry < -0.01 ? Number(Math.abs(autoMoneyCarry).toFixed(2)) : 0);
 
     const paymentLogs = Array.isArray(rec.paymentLogs) ? rec.paymentLogs : [];
     const refundLogs = Array.isArray(rec.refundLogs) ? rec.refundLogs : [];
@@ -2740,11 +2758,12 @@ rec.flourStopManualDate = getTodayIso();
     const extraKg = parseFloat(rec.flourExtraKg) || 0;
     const soldKg = parseFloat(rec.flourSoldKg) || 0;
     const freePrice = parseFloat(rec.flourFreePrice) || 0;
+const baseMoney = disp * subPrice;
+const extraMoney = extraKg * freePrice;
+const soldMoney = soldKg * freePrice;
+const prevMoneyCarry = parseFloat(rec.flourPrevMoneyCarry) || 0;
+rec.flourAmount = Number((baseMoney + extraMoney - soldMoney + prevMoneyCarry).toFixed(2));
 
-    const baseMoney = disp * subPrice;
-    const extraMoney = extraKg * freePrice;
-    const soldMoney = soldKg * freePrice;
-    rec.flourAmount = Number((baseMoney + extraMoney - soldMoney).toFixed(2));
     rec.updatedAt = Date.now();
     appData.updatedAt = Date.now();
     saveAll(true);
@@ -5042,6 +5061,31 @@ function toggleFlourCardStop(clientId) {
     saveAll(true);
     render();
 }
+function getFlourPrevMoneyCarry(clientId, ym, depth) {
+    if (!depth) depth = 0;
+    if (depth > 12) return 0;
+    const rec = getRecord('flour', clientId, ym);
+    if (rec.flourPrevMoneyCarry !== undefined && rec.flourPrevMoneyCarry !== null) {
+        return parseFloat(rec.flourPrevMoneyCarry) || 0;
+    }
+    const prevYm = getPrevMonthKey(ym);
+    const prevRec = appData.records['flour_' + clientId + '_' + prevYm];
+    if (!prevRec || prevRec.settled) return 0;
+
+    const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
+    if (!c) return 0;
+
+    const pricePerKg = parseFloat(appData.prices.flour) || 2.50;
+    const disp = parseFloat(prevRec.flourDispensed) || 0;
+    const extraKg = parseFloat(prevRec.flourExtraKg) || 0;
+    const soldKg = parseFloat(prevRec.flourSoldKg) || 0;
+    const freePrice = parseFloat(prevRec.flourFreePrice) || 0;
+    const prevCarry = getFlourPrevMoneyCarry(clientId, prevYm, depth + 1);
+    const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevCarry).toFixed(2));
+    const moneyReq = prevRec.flourAmount !== undefined ? parseFloat(prevRec.flourAmount) : calcMoney;
+    const moneyPaid = parseFloat(prevRec.flourPaid) || 0;
+    return Number((moneyReq - moneyPaid).toFixed(2));
+}
 
 function renderFlour() {
     document.getElementById('daySummaryBox').style.display = 'none';
@@ -5086,7 +5130,7 @@ const normAr = s => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670]
         const freePrice = parseFloat(rec.flourFreePrice) || 0;
         const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
         const remKg = Number(((totalDue + extraKg) - disp - soldKg - convBreadKg).toFixed(2));
-        const prevMoneyCarry = parseFloat(rec.flourPrevMoneyCarry) || 0;
+const prevMoneyCarry = getFlourPrevMoneyCarry(c.id, ym, 0);
         const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
 
         const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
@@ -5181,13 +5225,10 @@ if (!matchName && !matchBarcode) return;
                         '<div class="info-cell"><span>المدفوع (ج.م)</span><input type="number" value="' + moneyPaid + '" onchange="updateFlourField(\'' + c.id + '\',\'flourPaid\',this.value)"></div>' +
                     '</div>' +
                                   '<div class="info-cell"><span>المتبقي دقيق</span><strong style="color:' + (remKg < 0 ? '#dc2626' : (remKg === 0 ? '#16a34a' : '#d97706')) + ';">' + (remKg < 0 ? 'مقدم عليه: ' + Math.abs(remKg) + ' كجم' : remKg + ' كجم') + '</strong></div>' +
-                              (prevMoneyCarry !== 0
-                        ? '<div style="margin-top:6px; padding:5px 8px; border-radius:6px; font-size:0.78rem; font-weight:bold; text-align:center; ' +
-                          (prevMoneyCarry > 0
-                              ? 'background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;">⚠️ متأخرات مالية سابقة: ' + prevMoneyCarry + ' ج.م'
-                              : 'background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd;">ℹ️ رصيد مالي مرحّل له: ' + Math.abs(prevMoneyCarry) + ' ج.م') +
-                          '</div>'
-                        : '') +
+'<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.78rem; margin-top:8px; background:#fef2f2; padding:6px 10px; border-radius:8px; border:1px solid #fecaca;">' +
+    '<span style="color:#991b1b; font-weight:bold;">⚠️ متأخرات مالية سابقة (ج.م):</span>' +
+    '<input type="number" step="0.5" value="' + prevMoneyCarry + '" onchange="updateFlourField(\'' + c.id + '\',\'flourPrevMoneyCarry\',this.value)" style="width:80px; text-align:center; border:1px solid #fca5a5; border-radius:6px; padding:3px; font-weight:bold; color:#dc2626; background:#fff;">' +
+'</div>' +
 
                     '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-top:8px;">' +
                         '<div style="font-size:0.78rem; font-weight:bold; color:#1e293b; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">' +
