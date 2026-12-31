@@ -2092,7 +2092,7 @@ modal.innerHTML =
 
     const logsRows = (rec.logs || []).length === 0
         ? '<tr><td colspan="2" style="text-align:center; color:#64748b;">لا توجد حركات صرف مسجلة في هذا الشهر</td></tr>'
-        : rec.logs.map(function(l) {
+: rec.logs.slice().sort(function(a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).map(function(l) {
             return '<tr><td>' + l.date + ' (' + formatDayName(l.date) + ')</td><td><b>' + l.amount + '</b> رغيف</td></tr>';
         }).join('');
 
@@ -2162,15 +2162,16 @@ modal.innerHTML =
         '<table style="width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.85rem;"><thead><tr><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">تاريخ السداد</th><th style="border:1px solid #cbd5e1; padding:6px; background:#e2e8f0;">المبلغ المدفوع</th></tr></thead><tbody>' + payRows.replace(/<td>/g, '<td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">') + '</tbody></table>';
     showInAppPrintPreview('كشف حساب - ' + client.name, htmlContent);
 }
-  function toggleSettleMonth(clientId) {
+function toggleSettleMonth(clientId) {
     const ym = getMonthKey();
     const rec = getRecord(activeTab, clientId, ym);
 
     if (rec.settled) {
-        if (!confirm('هل تريد إلغاء تصفية الشهر / الصرف النقدي وإعادة فتحه؟')) return;
+        if (!confirm('هل تريد إلغاء تصفية / ترحيل الشهر وإعادة فتحه؟')) return;
 
         const now = Date.now();
 
+        // 1. التراجع عن تحويل الدقيق (للخيارين 1 و 2)
         if (rec.settleMeta && rec.settleMeta.flourClientId && rec.settleMeta.equivFlourKg > 0) {
             const meta = rec.settleMeta;
             const fRec = getRecord('flour', meta.flourClientId, meta.ym || ym);
@@ -2180,6 +2181,18 @@ modal.innerHTML =
             }
         }
 
+        // 2. التراجع عن الترحيل للشهر القادم (للخيار 3)
+        if (rec.settleMeta && rec.settleMeta.type === 'rollover' && rec.settleMeta.nextYm) {
+            const nextRec = getRecord(activeTab, clientId, rec.settleMeta.nextYm);
+            if (nextRec) {
+                nextRec.prevCarryManual = null;
+                nextRec.prevDebt = 0;
+                nextRec.prevCredit = 0;
+                nextRec.updatedAt = now;
+            }
+        }
+
+        // 3. حذف سجل الصرف النقدي أو التصفية إن وجد
         const targetLogId = (rec.cashOutMeta && rec.cashOutMeta.logId) || (rec.settleMeta && rec.settleMeta.logId);
         if (Array.isArray(rec.logs)) {
             rec.logs = rec.logs.filter(function(x) {
@@ -2191,6 +2204,7 @@ modal.innerHTML =
             });
         }
 
+        // 4. حذف الدفعة المالية التلقائية للصرف النقدي إن وجدت
         if (rec.cashOutMeta && Array.isArray(rec.paymentLogs) && rec.paymentLogs.length > 0) {
             const cashDate = rec.cashOutMeta.date;
             const payIdx = rec.paymentLogs.findIndex(function(p) { return p.date === cashDate; });
@@ -2228,25 +2242,87 @@ modal.innerHTML =
     const settleChoice = prompt(
         'اختر نوع التصفية للعميل (' + client.name + '):\n' +
         '1 = تصفية نهاية الشهر (تحويل باقي الشهر لدقيق)\n' +
-        '2 = سحب البطاقة في منتصف الشهر (محاسبته حتى تاريخ ' + refDate + ' فقط وإيقاف الباقي)',
+        '2 = سحب البطاقة في منتصف الشهر (محاسبته حتى تاريخ ' + refDate + ' فقط وإيقاف الباقي)\n' +
+        '3 = ترحيل باقي الخبز للشهر القادم (مع بقاء الحساب المالي كما هو)',
         '1'
     );
     if (!settleChoice) return;
 
-    const isMidMonthWithdrawal = settleChoice.trim() === '2';
+    const choiceTrim = settleChoice.trim();
 
-    // إذا اختار سحب البطاقة في منتصف الشهر، نضيف إيقافاً من تاريخ اليوم لنهاية الشهر
+    // === الخيار الثالث: ترحيل باقي الخبز + إبقاء الفلوس كما هي ===
+    if (choiceTrim === '3') {
+        const finRoll = calcFinancials(client, rec, ym, 0);
+        const remLoavesToRoll = client.type === 'support' ? Math.max(0, Math.round(finRoll.totalAvail - finRoll.dispensed)) : 0;
+        const moneyBal = Number((parseFloat(finRoll.balance) || 0).toFixed(2));
+
+        const ymParts = ym.split('-');
+        let nY = parseInt(ymParts[0], 10);
+        let nM = parseInt(ymParts[1], 10) + 1;
+        if (nM === 13) { nM = 1; nY += 1; }
+        const nextYm = nY + '-' + String(nM).padStart(2, '0');
+
+        const moneyMsg = moneyBal > 0.01
+            ? ('متأخرات عليه: ' + moneyBal.toFixed(2) + ' ج.م')
+            : (moneyBal < -0.01 ? ('رصيد دائن له: ' + Math.abs(moneyBal).toFixed(2) + ' ج.م') : 'الحساب خالص (0.00 ج.م)');
+
+        const rollConfirmMsg =
+            '📦 ترحيل باقي الشهر للشهر القادم (' + nextYm + ')\n' +
+            'العميل: ' + client.name + '\n' +
+            '━━━━━━━━━━━━━━━━━━━━\n' +
+            '🍞 الخبز الذي سيُرحّل للشهر القادم: ' + remLoavesToRoll + ' رغيف\n' +
+            '💰 الحساب المالي (يبقى كما هو): ' + moneyMsg + '\n' +
+            '━━━━━━━━━━━━━━━━━━━━\n' +
+            'هل تريد تأكيد ترحيل الخبز والحساب للشهر القادم؟';
+
+        if (!confirm(rollConfirmMsg)) return;
+
+        const now = Date.now();
+        const nextRec = getRecord(activeTab, clientId, nextYm);
+
+        if (client.type === 'support') {
+            nextRec.prevCarryManual = remLoavesToRoll;
+        }
+        if (moneyBal > 0.01) {
+            nextRec.prevDebt = moneyBal;
+            nextRec.prevCredit = 0;
+        } else if (moneyBal < -0.01) {
+            nextRec.prevCredit = Math.abs(moneyBal);
+            nextRec.prevDebt = 0;
+        } else {
+            nextRec.prevDebt = 0;
+            nextRec.prevCredit = 0;
+        }
+        nextRec.updatedAt = now;
+
+        rec.settleMeta = {
+            type: 'rollover',
+            ym: ym,
+            nextYm: nextYm,
+            rolledLoaves: remLoavesToRoll,
+            rolledDebt: moneyBal
+        };
+        rec.settled = true;
+        rec.updatedAt = now;
+        appData.updatedAt = now;
+        saveAll(true);
+        render();
+        alert('✅ تم ترحيل (' + remLoavesToRoll + ' رغيف) والحساب المالي إلى شهر (' + nextYm + ') بنجاح!');
+        return;
+    }
+    // === الخيار الأول والثاني ===
+    const isMidMonthWithdrawal = choiceTrim === '2';
+
     if (isMidMonthWithdrawal && client.type === 'support') {
         const history = migrateLegacyPause(client, rec, ym);
         const alreadyPaused = history.some(function(p) { return refDate >= p.from && (!p.to || refDate < p.to); });
         if (!alreadyPaused) {
             history.push({ from: refDate, to: null });
-            rec.autoPausedOnSettle = true; // علامة للتراجع عنها لو ألغى التصفية
+            rec.autoPausedOnSettle = true;
         }
     }
 
     const fin = calcFinancials(client, rec, ym, 0);
-    // في حالة سحب البطاقة في منتصف الشهر، المتبقي هو رصيده المستحق حتى تاريخ السحب فقط
     const fullRemainingLoaves = client.type === 'support'
         ? Math.max(0, isMidMonthWithdrawal ? fin.remaining : (fin.totalAvail - fin.dispensed))
         : 0;
@@ -2287,7 +2363,6 @@ modal.innerHTML =
             : 'هل تريد تأكيد تصفية وإغلاق الحساب لهذا العميل الآن؟');
 
     if (!confirm(msg)) {
-        // التراجع عن الإيقاف التلقائي إذا ضغط المستخدم "إلغاء"
         if (rec.autoPausedOnSettle && Array.isArray(client.pauseHistory)) {
             client.pauseHistory.pop();
             delete rec.autoPausedOnSettle;
@@ -5576,6 +5651,7 @@ function closeAndCarryOverMonth() {
                 const hasActivity = (curRec.logs && curRec.logs.length > 0) ||
                     (parseFloat(curRec.splitFlourKg) || 0) > 0 ||
                     (parseFloat(curRec.prevCarryManual) || 0) !== 0 ||
+                    (parseFloat(curRec.convertedFromFlourLoaves) || 0) > 0 ||
                     (curRec.paymentLogs && curRec.paymentLogs.length > 0) ||
                     Math.abs(f.balance) > 0.01 ||
                     (c.type === 'support' && (Number(f.remaining) || 0) !== 0);
@@ -5652,6 +5728,7 @@ function closeAndCarryOverMonth() {
     }
 
     saveAll(true);
+    if (typeof render === 'function') render();
     alert('✅ تم إغلاق شهر ' + curMonthName + ' وترحيل المتبقي إلى ' + nextMonthName + ' بنجاح!');
 }
 
