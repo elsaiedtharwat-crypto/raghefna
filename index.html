@@ -12700,35 +12700,119 @@ setInterval(function() {
     }
 }, 350);
 </script>
-<script>
+  <script>
   (function () {
-    // 1. حقن حالة في سجل المتصفح عند فتح أي شاشة فرعية أو بطاقة
-    window._pushNav = function () {
-      if (!history.state || !history.state.inSubView) {
-        history.pushState({ inSubView: true }, "");
+    let _ignoreNextPop = false;
+
+    // تهيئة المستوى الأساسي (0) للشاشة الرئيسية
+    try {
+      if (!history.state || typeof history.state.navLevel !== "number") {
+        history.replaceState({ navLevel: 0 }, "");
       }
-    };
+    } catch (e) {}
 
-    // ربط فتح البطاقات والشاشات بحقن الحالة تلقائياً
-    const origToggle = window.toggleCustomerCard;
-    if (typeof origToggle === "function") {
-      window.toggleCustomerCard = function (cid) {
-        window._pushNav();
-        return origToggle.apply(this, arguments);
+    function getLevel() {
+      return history.state && typeof history.state.navLevel === "number"
+        ? history.state.navLevel
+        : 0;
+    }
+
+    // الانتقال لمستوى أعلى دون أي تكرار مهما تعددت الدوال
+    function setNavLevel(targetLevel) {
+      try {
+        const cur = getLevel();
+        if (cur < targetLevel) {
+          history.pushState({ navLevel: targetLevel }, "");
+        } else if (cur > targetLevel) {
+          history.replaceState({ navLevel: targetLevel }, "");
+        }
+      } catch (e) {}
+    }
+
+    function isCustomerCardOpen() {
+      return Boolean(
+        localStorage.getItem("focusedClientId") ||
+        document.getElementById("fullScreenCardOverlay") ||
+        document.getElementById("standaloneFreeCard") ||
+        document.querySelector(".full-screen-card-overlay")
+      );
+    }
+
+    function isDashboardVisible() {
+      const dash = document.getElementById("dashboardScreen");
+      if (!dash) return window._currentScreenMode === "dashboard";
+      return dash.style.display !== "none" && getComputedStyle(dash).display !== "none";
+    }
+
+    function isInSubScreen() {
+      if (window._currentScreenMode && window._currentScreenMode !== "dashboard") return true;
+      return !isDashboardVisible();
+    }
+
+    // 1. مراقبة الدخول للأقسام الفرعية -> مستوى 1 فقط
+    ["goScreen", "switchTab"].forEach(function (fnName) {
+      const orig = window[fnName];
+      if (typeof orig === "function") {
+        window[fnName] = function (arg1, fromPopState) {
+          const origPush = history.pushState;
+          // منع الدوال الداخلية من إضافة خطوات عشوائية
+          history.pushState = function () {};
+          let res;
+          try {
+            res = orig.apply(this, arguments);
+          } finally {
+            history.pushState = origPush;
+          }
+
+          if (!fromPopState) {
+            if (isInSubScreen()) {
+              setNavLevel(1);
+            } else if (getLevel() > 0 && !isCustomerCardOpen()) {
+              _ignoreNextPop = true;
+              history.back();
+            }
+          }
+          return res;
+        };
+      }
+    });
+
+    // 2. مراقبة فتح بطاقة العميل -> مستوى 2 فقط
+    ["toggleCustomerCard", "openCustomerCard", "applyFullScreenCardMode"].forEach(function (fnName) {
+      const orig = window[fnName];
+      if (typeof orig === "function") {
+        window[fnName] = function () {
+          const wasOpen = isCustomerCardOpen();
+          const res = orig.apply(this, arguments);
+          if (!wasOpen && isCustomerCardOpen()) {
+            setNavLevel(2);
+          }
+          return res;
+        };
+      }
+    });
+
+    // 3. عند إغلاق بطاقة العميل بزر X من الشاشة -> إرجاع المستوى خطوة للخلف
+    const origCloseCard = window.closeCustomerCard;
+    if (typeof origCloseCard === "function") {
+      window.closeCustomerCard = function (fromPopState) {
+        const res = origCloseCard.apply(this, arguments);
+        if (!fromPopState && getLevel() === 2) {
+          _ignoreNextPop = true;
+          history.back();
+        }
+        return res;
       };
     }
 
-    const origGo = window.goScreen;
-    if (typeof origGo === "function") {
-      window.goScreen = function (mode, fromPop) {
-        if (!fromPop && mode !== "dashboard") window._pushNav();
-        return origGo.apply(this, arguments);
-      };
-    }
-
-    // 2. معالج زر الرجوع الوحيد في التطبيق
+    // 4. معالج زر الرجوع في الهاتف (بدون إضافة أي خطوات جديدة داخله)
     window.addEventListener("popstate", function () {
-      // إغلاق النوافذ المنبثقة أولاً إن وجدت
+      if (_ignoreNextPop) {
+        _ignoreNextPop = false;
+        return;
+      }
+
+      // أولاً: إغلاق أي نافذة منبثقة
       const modals = [
         "barcodeScannerModal", "barcodePrintModal", "inAppPrintModal",
         "dailyTxModal", "monthlyStmtModal", "bulkDispenseModal",
@@ -12739,25 +12823,26 @@ setInterval(function() {
         if (el && el.style.display !== "none") {
           if (id === "barcodeScannerModal" && typeof closeBarcodeScanner === "function") closeBarcodeScanner();
           else el.style.display = "none";
-          window._pushNav();
           return;
         }
       }
 
-      // إغلاق بطاقة العميل المفتوحة والعودة لقائمة الأسماء
-      if (window.focusedClientId || document.getElementById("fullScreenCardOverlay") || document.getElementById("standaloneFreeCard")) {
+      // ثانياً: إغلاق بطاقة العميل والعودة لقائمة الأسماء (المستوى 1)
+      if (isCustomerCardOpen()) {
         const sf = document.getElementById("standaloneFreeCard");
         if (sf) sf.remove();
-        if (typeof closeCustomerCard === "function") closeCustomerCard(true);
-        // إذا كنت في شاشة فرعية، أعد حقن الحالة حتى لا يغلق التطبيق في الضغطة التالية
-        if (window._currentScreenMode && window._currentScreenMode !== "dashboard") {
-          window._pushNav();
+        if (typeof origCloseCard === "function") {
+          origCloseCard(true);
+        } else {
+          localStorage.removeItem("focusedClientId");
+          const ov = document.getElementById("fullScreenCardOverlay");
+          if (ov) ov.remove();
         }
         return;
       }
 
-      // العودة من أي شاشة فرعية إلى الشاشة الرئيسية
-      if (window._currentScreenMode && window._currentScreenMode !== "dashboard") {
+      // ثالثاً: العودة من القسم الفرعي إلى الشاشة الرئيسية (المستوى 0)
+      if (isInSubScreen()) {
         if (typeof window.goScreen === "function") {
           window.goScreen("dashboard", true);
           window.scrollTo(0, 0);
@@ -12766,5 +12851,6 @@ setInterval(function() {
     });
   })();
 </script>
+
 </body>
 </html>
