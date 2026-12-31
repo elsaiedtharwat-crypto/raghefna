@@ -2167,34 +2167,52 @@ modal.innerHTML =
     const rec = getRecord(activeTab, clientId, ym);
 
     if (rec.settled) {
-        if (!confirm('هل تريد إلغاء تصفية الشهر وإعادة فتحه؟')) return;
+        if (!confirm('هل تريد إلغاء تصفية الشهر / الصرف النقدي وإعادة فتحه؟')) return;
 
         const now = Date.now();
+
         if (rec.settleMeta && rec.settleMeta.flourClientId && rec.settleMeta.equivFlourKg > 0) {
             const meta = rec.settleMeta;
             const fRec = getRecord('flour', meta.flourClientId, meta.ym || ym);
             if (fRec && fRec.flourQuota !== undefined) {
-                fRec.flourQuota = Math.max(
-                    0,
-                    Number(((parseFloat(fRec.flourQuota) || 0) - (parseFloat(meta.equivFlourKg) || 0)).toFixed(2))
-                );
+                fRec.flourQuota = Math.max(0, Number(((parseFloat(fRec.flourQuota) || 0) - (parseFloat(meta.equivFlourKg) || 0)).toFixed(2)));
                 fRec.updatedAt = now;
             }
-            if (meta.logId && Array.isArray(rec.logs)) {
-                rec.logs = rec.logs.filter(function(x) {
-                    return String(x.id) !== String(meta.logId);
-                });
-                markDeleted(meta.logId);
+        }
+
+        const targetLogId = (rec.cashOutMeta && rec.cashOutMeta.logId) || (rec.settleMeta && rec.settleMeta.logId);
+        if (Array.isArray(rec.logs)) {
+            rec.logs = rec.logs.filter(function(x) {
+                const isTarget = (targetLogId && String(x.id) === String(targetLogId)) ||
+                                 String(x.id).startsWith('cashout_') ||
+                                 (x.note && x.note.indexOf('صرف نقدي') !== -1);
+                if (isTarget && typeof markDeleted === 'function') markDeleted(x.id);
+                return !isTarget;
+            });
+        }
+
+        if (rec.cashOutMeta && Array.isArray(rec.paymentLogs) && rec.paymentLogs.length > 0) {
+            const cashDate = rec.cashOutMeta.date;
+            const payIdx = rec.paymentLogs.findIndex(function(p) { return p.date === cashDate; });
+            if (payIdx !== -1) {
+                const removedPay = rec.paymentLogs.splice(payIdx, 1)[0];
+                if (removedPay && typeof markDeleted === 'function') markDeleted(removedPay.id);
+                if (removedPay && removedPay.amount > 0 && typeof logDailyCash === 'function') {
+                    const cObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
+                    logDailyCash('خبز', clientId, cObj ? cObj.name : 'عميل', -removedPay.amount, 'إلغاء صرف نقدي');
+                }
             }
         }
 
         delete rec.settleMeta;
-              delete rec.settleMeta;
+        delete rec.cashOutMeta;
+
         const cObj = (appData.clients[activeTab] || []).find(function(x) { return x.id === clientId; });
         if (rec.autoPausedOnSettle && cObj && Array.isArray(cObj.pauseHistory)) {
             cObj.pauseHistory.pop();
             delete rec.autoPausedOnSettle;
         }
+
         rec.settled = false;
         rec.updatedAt = now;
         appData.updatedAt = now;
