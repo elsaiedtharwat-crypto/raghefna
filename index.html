@@ -5671,46 +5671,6 @@ function closeCustomerCard(fromPopState) {
     if (typeof render === 'function') render();
     window.scrollTo(0, 0);
 }
-  window.addEventListener('popstate', function(e) {
-    window._hasNavGuard = false;
-
-    // 1. إغلاق نافذة الدمج أو المعاينة
-    const customMerge = document.getElementById('customMergeModal');
-    if (customMerge) {
-        customMerge.remove();
-        window._hasNavGuard = true;
-        try { history.pushState({ navGuard: true }, ''); } catch (err) {}
-        return;
-    }
-
-    // 2. إغلاق بطاقة العميل المفتوحة والرجوع لقائمة الأسماء
-    if (window.focusedClientId || document.getElementById('fullScreenCardOverlay')) {
-        document.body.classList.remove('is-searching');
-        closeCustomerCard(true);
-        window._hasNavGuard = true;
-        try { history.pushState({ navGuard: true }, ''); } catch (err) {}
-        return;
-    }
-
-    // 3. مسح البحث النشط إن وجد
-    if (document.body.classList.contains('is-searching')) {
-        document.body.classList.remove('is-searching');
-        const inp = document.getElementById('searchInput');
-        const clr = document.getElementById('clearSearchBtn');
-        if (inp) { inp.value = ''; inp.blur(); }
-        if (clr) clr.style.display = 'none';
-        if (typeof render === 'function') render();
-        window._hasNavGuard = true;
-        try { history.pushState({ navGuard: true }, ''); } catch (err) {}
-        return;
-    }
-
-    // 4. الرجوع من أي شاشة فرعية إلى الشاشة الرئيسية
-    if (window._currentScreenMode && window._currentScreenMode !== 'dashboard') {
-        window.goScreen('dashboard', true);
-        window.scrollTo(0, 0);
-    }
-});
 
 function applyFullScreenCardMode() {
     const cid = window.focusedClientId;
@@ -12742,57 +12702,69 @@ setInterval(function() {
 </script>
 <script>
   (function () {
-    // دفع حالة مبدئية عند فتح التطبيق لمنع الإغلاق المفاجئ من أول ضغطة
-    if (!history.state || !history.state.appRoot) {
-      history.replaceState({ appRoot: true }, "");
-      history.pushState({ appPage: true }, "");
+    // 1. حقن حالة في سجل المتصفح عند فتح أي شاشة فرعية أو بطاقة
+    window._pushNav = function () {
+      if (!history.state || !history.state.inSubView) {
+        history.pushState({ inSubView: true }, "");
+      }
+    };
+
+    // ربط فتح البطاقات والشاشات بحقن الحالة تلقائياً
+    const origToggle = window.toggleCustomerCard;
+    if (typeof origToggle === "function") {
+      window.toggleCustomerCard = function (cid) {
+        window._pushNav();
+        return origToggle.apply(this, arguments);
+      };
     }
 
+    const origGo = window.goScreen;
+    if (typeof origGo === "function") {
+      window.goScreen = function (mode, fromPop) {
+        if (!fromPop && mode !== "dashboard") window._pushNav();
+        return origGo.apply(this, arguments);
+      };
+    }
+
+    // 2. معالج زر الرجوع الوحيد في التطبيق
     window.addEventListener("popstate", function () {
-      // 1. إذا كانت هناك نافذة منبثقة مفتوحة (مثل الباركود أو الطباعة أو المعاملات) أغلقها أولاً
-      const openModals = [
-        "barcodeScannerModal",
-        "barcodePrintModal",
-        "inAppPrintModal",
-        "dailyTxModal",
-        "monthlyStmtModal",
-        "bulkDispenseModal",
-        "bulkPayModal",
-        "customMergeModal"
+      // إغلاق النوافذ المنبثقة أولاً إن وجدت
+      const modals = [
+        "barcodeScannerModal", "barcodePrintModal", "inAppPrintModal",
+        "dailyTxModal", "monthlyStmtModal", "bulkDispenseModal",
+        "bulkPayModal", "customMergeModal"
       ];
-      for (let i = 0; i < openModals.length; i++) {
-        const m = document.getElementById(openModals[i]);
-        if (m && m.style.display !== "none") {
-          if (openModals[i] === "barcodeScannerModal" && typeof closeBarcodeScanner === "function") {
-            closeBarcodeScanner();
-          } else {
-            m.style.display = "none";
-          }
-          history.pushState({ appPage: true }, "");
+      for (const id of modals) {
+        const el = document.getElementById(id);
+        if (el && el.style.display !== "none") {
+          if (id === "barcodeScannerModal" && typeof closeBarcodeScanner === "function") closeBarcodeScanner();
+          else el.style.display = "none";
+          window._pushNav();
           return;
         }
       }
 
-      // 2. إذا كانت بطاقة عميل مفتوحة في وضع ملء الشاشة أغلقها وارجع للقائمة
+      // إغلاق بطاقة العميل المفتوحة والعودة لقائمة الأسماء
       if (window.focusedClientId || document.getElementById("fullScreenCardOverlay") || document.getElementById("standaloneFreeCard")) {
         const sf = document.getElementById("standaloneFreeCard");
         if (sf) sf.remove();
         if (typeof closeCustomerCard === "function") closeCustomerCard(true);
-        history.pushState({ appPage: true }, "");
+        // إذا كنت في شاشة فرعية، أعد حقن الحالة حتى لا يغلق التطبيق في الضغطة التالية
+        if (window._currentScreenMode && window._currentScreenMode !== "dashboard") {
+          window._pushNav();
+        }
         return;
       }
 
-      // 3. إذا كنت في أي شاشة فرعية (الخبز، الدقيق، الإحصائيات...) ارجع للشاشة الرئيسية
+      // العودة من أي شاشة فرعية إلى الشاشة الرئيسية
       if (window._currentScreenMode && window._currentScreenMode !== "dashboard") {
         if (typeof window.goScreen === "function") {
           window.goScreen("dashboard", true);
           window.scrollTo(0, 0);
         }
-        history.pushState({ appPage: true }, "");
       }
     });
   })();
 </script>
-
 </body>
 </html>
