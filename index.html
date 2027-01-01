@@ -2696,37 +2696,36 @@ function togglePauseCard(clientId) {
 
     touchAndSave();
 }
-
+  
 function getFlourPrevCarry(clientId, ym, depth) {
     if (!depth) depth = 0;
     if (depth > 12) return 0;
     const rec = getRecord('flour', clientId, ym);
-    if (rec.flourCarryManual !== undefined && rec.flourCarryManual !== null) {
+    if (rec.flourCarryManual !== undefined && rec.flourCarryManual !== null && String(rec.flourCarryManual).trim() !== '') {
         return parseFloat(rec.flourCarryManual) || 0;
     }
     const prevYm = getPrevMonthKey(ym);
     const prevKey = 'flour_' + clientId + '_' + prevYm;
     const prevRec = appData.records[prevKey];
-    if (!prevRec || prevRec.settled) return 0;
-
-    const hasPrevDisp = (parseFloat(prevRec.flourDispensed) || 0) > 0;
-    const hasPrevConv = (parseFloat(prevRec.flourConvertedToBread) || 0) > 0;
-    const hasPrevSold = (parseFloat(prevRec.flourSoldKg) || 0) > 0;
-    const hasManualCarry = prevRec.flourCarryManual !== undefined && prevRec.flourCarryManual !== null && (parseFloat(prevRec.flourCarryManual) || 0) !== 0;
-    const hasPrevLogs = prevRec.logs && prevRec.logs.length > 0;
-    if (!hasPrevDisp && !hasPrevConv && !hasPrevSold && !hasManualCarry && !hasPrevLogs) {
-        return 0;
-    }
+    if (!prevRec || prevRec.settled || prevRec.flourSettled) return 0;
 
     const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
-    if (!c) return 0;
-    const prevQuota = prevRec.flourQuota !== undefined ? parseFloat(prevRec.flourQuota) : (parseFloat(c.members) || 0);
-    const prevCarry = getFlourPrevCarry(clientId, prevYm, depth + 1);
-    const prevExtra = parseFloat(prevRec.flourExtraKg) || 0;
-    const prevDisp = parseFloat(prevRec.flourDispensed) || 0;
-    const prevConv = parseFloat(prevRec.flourConvertedToBread) || 0;
-    const prevSold = parseFloat(prevRec.flourSoldKg) || 0;
-    return Number(((prevQuota + prevCarry + prevExtra) - prevDisp - prevConv - prevSold).toFixed(2));
+    if (!c || c.type === 'free') return 0;
+
+    const hasRecordActivity =
+        (parseFloat(prevRec.flourDispensed) || 0) > 0 ||
+        (parseFloat(prevRec.flourConvertedToBread) || 0) > 0 ||
+        (parseFloat(prevRec.flourSoldKg) || 0) > 0 ||
+        (parseFloat(prevRec.flourPaid) || 0) > 0 ||
+        (parseFloat(prevRec.flourAdvancePaid) || 0) > 0 ||
+        (prevRec.flourCarryManual !== undefined && prevRec.flourCarryManual !== null && (parseFloat(prevRec.flourCarryManual) || 0) !== 0) ||
+        (prevRec.logs && prevRec.logs.length > 0) ||
+        (prevRec.updatedAt && prevRec.updatedAt > 0);
+
+    if (!hasRecordActivity) return 0;
+
+    const prevSummary = calcFlourMonthSummary(c, prevRec, prevYm, depth + 1);
+    return prevSummary.remKg;
 }
 
 function updateFlourField(clientId, field, val) {
@@ -5076,30 +5075,68 @@ function toggleFlourCardStop(clientId) {
     saveAll(true);
     render();
 }
+function calcFlourMonthSummary(client, rec, ym, depth) {
+    if (!depth) depth = 0;
+    const isFree = client.type === 'free';
+    const rawQuota = isFree
+        ? 0
+        : (rec.flourQuota !== undefined ? (parseFloat(rec.flourQuota) || 0) : (parseFloat(client.members) || 0));
+
+    const stopInfo = typeof getFlourStopInfo === 'function' ? getFlourStopInfo(client.id, ym) : { stopDays: 0 };
+    const subStoppedQuota = parseFloat(rec.stoppedSubQuota) || 0;
+    const activeQuota = Math.max(0, rawQuota - subStoppedQuota);
+    let quota = rawQuota;
+    if (stopInfo.stopDays > 0 && !isFree) {
+        if (subStoppedQuota > 0 && !rec.allStopped) {
+            const subAfterStop = subStoppedQuota * ((30 - stopInfo.stopDays) / 30);
+            quota = Number((activeQuota + subAfterStop).toFixed(2));
+        } else {
+            quota = Number((rawQuota * ((30 - stopInfo.stopDays) / 30)).toFixed(2));
+        }
+    }
+
+    const carry = getFlourPrevCarry(client.id, ym, depth);
+    const totalDue = Number((quota + carry).toFixed(2));
+    const disp = parseFloat(rec.flourDispensed) || 0;
+    const extraKg = parseFloat(rec.flourExtraKg) || 0;
+    const soldKg = parseFloat(rec.flourSoldKg) || 0;
+    const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
+
+    const totalConsumed = Number((disp + soldKg + convBreadKg).toFixed(2));
+    const remKg = isFree ? 0 : Number((totalDue - totalConsumed).toFixed(2));
+
+    const pricePerKg = parseFloat(appData.prices && appData.prices.flour) || 2.50;
+    const freePrice = parseFloat(rec.flourFreePrice) || 0;
+    const prevMoneyCarry = getFlourPrevMoneyCarry(client.id, ym, depth);
+    const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
+    const moneyReq = rec.flourAmount !== undefined ? (parseFloat(rec.flourAmount) || 0) : calcMoney;
+    const moneyPaid = parseFloat(rec.flourPaid) || 0;
+    const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
+
+    return {
+        rawQuota, quota, carry, totalDue,
+        disp, extraKg, soldKg, convBreadKg,
+        totalConsumed, remKg,
+        prevMoneyCarry, moneyReq, moneyPaid, moneyRem
+    };
+}
+
 function getFlourPrevMoneyCarry(clientId, ym, depth) {
     if (!depth) depth = 0;
     if (depth > 12) return 0;
     const rec = getRecord('flour', clientId, ym);
-    if (rec.flourPrevMoneyCarry !== undefined && rec.flourPrevMoneyCarry !== null) {
+    if (rec.flourPrevMoneyCarry !== undefined && rec.flourPrevMoneyCarry !== null && String(rec.flourPrevMoneyCarry).trim() !== '') {
         return parseFloat(rec.flourPrevMoneyCarry) || 0;
     }
     const prevYm = getPrevMonthKey(ym);
     const prevRec = appData.records['flour_' + clientId + '_' + prevYm];
-    if (!prevRec || prevRec.settled) return 0;
+    if (!prevRec || prevRec.settled || prevRec.flourSettled) return 0;
 
     const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
     if (!c) return 0;
 
-    const pricePerKg = parseFloat(appData.prices.flour) || 2.50;
-    const disp = parseFloat(prevRec.flourDispensed) || 0;
-    const extraKg = parseFloat(prevRec.flourExtraKg) || 0;
-    const soldKg = parseFloat(prevRec.flourSoldKg) || 0;
-    const freePrice = parseFloat(prevRec.flourFreePrice) || 0;
-    const prevCarry = getFlourPrevMoneyCarry(clientId, prevYm, depth + 1);
-    const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevCarry).toFixed(2));
-    const moneyReq = prevRec.flourAmount !== undefined ? parseFloat(prevRec.flourAmount) : calcMoney;
-    const moneyPaid = parseFloat(prevRec.flourPaid) || 0;
-    return Number((moneyReq - moneyPaid).toFixed(2));
+    const prevSummary = calcFlourMonthSummary(c, prevRec, prevYm, depth + 1);
+    return prevSummary.moneyRem;
 }
 
 function renderFlour() {
@@ -5144,8 +5181,9 @@ const normAr = s => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670]
         const soldKg = parseFloat(rec.flourSoldKg) || 0;
         const freePrice = parseFloat(rec.flourFreePrice) || 0;
         const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
-        const remKg = Number(((totalDue + extraKg) - disp - soldKg - convBreadKg).toFixed(2));
-const prevMoneyCarry = getFlourPrevMoneyCarry(c.id, ym, 0);
+       const fSum = calcFlourMonthSummary(c, rec, ym, 0);
+       const remKg = fSum.remKg;
+       const prevMoneyCarry = getFlourPrevMoneyCarry(c.id, ym, 0);
         const calcMoney = Number(((disp * pricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
 
         const moneyReq = rec.flourAmount !== undefined ? parseFloat(rec.flourAmount) : calcMoney;
@@ -5744,41 +5782,19 @@ function closeAndCarryOverMonth() {
             });
         });
 
-        const flourPricePerKg = parseFloat(appData.prices && appData.prices.flour) || 2.50;
         ((appData.clients && appData.clients.flour) || []).forEach(function(fc) {
             const curFRec = getRecord('flour', fc.id, ym);
             if (curFRec.settled || curFRec.flourSettled) return;
 
-            const isFree = fc.type === 'free';
-            const rawQuota = isFree
-                ? 0
-                : (curFRec.flourQuota !== undefined ? (parseFloat(curFRec.flourQuota) || 0) : (parseFloat(fc.members) || 0));
-
-            // خصم أيام التوقف إن وجدت
-            const stopInfo = typeof getFlourStopInfo === 'function' ? getFlourStopInfo(fc.id, ym) : { stopDays: 0 };
-            const quota = stopInfo.stopDays > 0 ? Number((rawQuota * ((30 - stopInfo.stopDays) / 30)).toFixed(2)) : rawQuota;
-
-            const carry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fc.id, ym, 0) : 0;
-            const disp = parseFloat(curFRec.flourDispensed) || 0;
-            const extraKg = parseFloat(curFRec.flourExtraKg) || 0;
-            const soldKg = parseFloat(curFRec.flourSoldKg) || 0;
-            const freePrice = parseFloat(curFRec.flourFreePrice) || 0;
-            const totalDisp = disp + (parseFloat(curFRec.flourConvertedToBread) || 0) + soldKg;
-
-            // حساب المتبقي الفعلي للدقيق (يسمح بالسالب لخصم الدقيق المقدم من حصة الشهر القادم)
-            const remKg = isFree ? 0 : Number(((quota + carry) - totalDisp).toFixed(2));
-
-            const prevMoneyCarry = typeof getFlourPrevMoneyCarry === 'function' ? getFlourPrevMoneyCarry(fc.id, ym, 0) : (parseFloat(curFRec.flourPrevMoneyCarry) || 0);
-            const calcMoney = Number(((disp * flourPricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
-            const moneyReq = curFRec.flourAmount !== undefined ? (parseFloat(curFRec.flourAmount) || 0) : calcMoney;
-            const moneyPaid = parseFloat(curFRec.flourPaid) || 0;
-            const moneyRem = Number((moneyReq - moneyPaid).toFixed(2));
-
+            const fSum = calcFlourMonthSummary(fc, curFRec, ym, 0);
             const nextFRec = getRecord('flour', fc.id, nextYm);
-            nextFRec.flourCarryManual = remKg;
-            nextFRec.flourPrevMoneyCarry = Math.abs(moneyRem) > 0.01 ? moneyRem : 0;
+
+            nextFRec.flourCarryManual = fSum.remKg;
+            nextFRec.flourPrevMoneyCarry = Math.abs(fSum.moneyRem) > 0.01 ? fSum.moneyRem : 0;
             nextFRec.updatedAt = Date.now();
+
             curFRec.settled = true;
+            curFRec.flourSettled = true;
             curFRec.updatedAt = Date.now();
         });
 
@@ -10703,7 +10719,8 @@ window.printSingleClient58 = function(root) {
     const soldKg = parseFloat(rec.flourSoldKg) || 0;
     const freePrice = parseFloat(rec.flourFreePrice) || 0;
     const convBreadKg = parseFloat(rec.flourConvertedToBread) || 0;
-    const remKg = Number(((totalDue + extraKg) - disp - soldKg - convBreadKg).toFixed(2));
+    const fSum = calcFlourMonthSummary(c, rec, ym, 0);
+    const remKg = fSum.remKg;
 
     const pricePerKg = parseFloat(appData.prices.flour) || 2.50;
     const prevMoneyCarry = parseFloat(rec.flourPrevMoneyCarry) || 0;
