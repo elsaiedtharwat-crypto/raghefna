@@ -3165,6 +3165,12 @@ let dayTot = 0, daySup = 0, dayFre = 0, dayReqSup = 0;
 let cntSup = 0, cntFre = 0, cntUnserved = 0, cntServed = 0, cntPaid = 0, cntUnpaid = 0, cntMonthly = 0, cntDaily = 0;
     let shown = 0;
     let cardsHtml = '';
+    const localPayMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
+    if (!appData.payModes) appData.payModes = {};
+    const payModesMap = Object.assign({}, localPayMap, appData.payModes);
+    if (Object.keys(payModesMap).length > 0) {
+        localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(payModesMap));
+    }
 
         list.forEach(function(c, idx) {
             const rec = getRecord(activeTab, c.id, ym);
@@ -3172,19 +3178,6 @@ let cntSup = 0, cntFre = 0, cntUnserved = 0, cntServed = 0, cntPaid = 0, cntUnpa
             const servedToday = rec.logs.some(function(l) { return l.date === dateVal; });
             const todayAmt = rec.logs.filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
           const todayDirectFree = (rec.freeLogs || []).filter(function(l) { return l.date === dateVal; }).reduce(function(s, l) { return s + (parseFloat(l.amount) || 0); }, 0);
-          const localPayMap = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
-if (!appData.payModes) appData.payModes = {};
-const payModesMap = Object.assign({}, localPayMap, appData.payModes);
-
-if (Object.keys(payModesMap).length > Object.keys(localPayMap).length) {
-    localStorage.setItem('bakery_pay_modes_v2', JSON.stringify(payModesMap));
-} else if (Object.keys(localPayMap).length > Object.keys(appData.payModes).length) {
-    appData.payModes = payModesMap;
-    if (typeof saveAll === 'function' && !window._pmSyncedOnce) {
-        window._pmSyncedOnce = true;
-      setTimeout(() => saveAll(false), 1000);
-    }
-}
 
 const cPayMode = payModesMap[c.name.trim()] || 'daily';
 if (cPayMode === 'monthly') cntMonthly++;
@@ -3976,7 +3969,7 @@ function renderPinnedBar() {
         container.parentElement.insertBefore(bar, container);
     }
 
-    if (window._currentScreenMode !== 'home' || window._activeDashSection === 'flour') {
+if (window._currentScreenMode !== 'home') {
         bar.style.setProperty('display', 'none', 'important');
         return;
     }
@@ -4022,7 +4015,10 @@ async function saveAll(forceOverwrite) {
     appData.payModes = JSON.parse(localStorage.getItem('bakery_pay_modes_v2') || '{}');
     appData.updatedAt = Date.now();
     localStorage.setItem(DB_KEY, JSON.stringify(appData));
-    if (typeof saveDailySnapshot === 'function') saveDailySnapshot();
+if (typeof saveDailySnapshot === 'function') {
+    clearTimeout(window._snapTimer);
+    window._snapTimer = setTimeout(saveDailySnapshot, 2000);
+}
 
     // التحقق هل المستخدم يكتب حالياً داخل خانات الجرد أم لا
     const activeId = document.activeElement ? document.activeElement.id : '';
@@ -5331,8 +5327,9 @@ if (!matchName && !matchBarcode) return;
                 '</div>' +
             '</div>';
     });
+renderPinnedBar();
+container.innerHTML = cardsHtml;
 
-    container.innerHTML = cardsHtml;
 
    if (shown > window.flourRenderLimit) {
      container.innerHTML += '<button type="button" onclick="window.flourRenderLimit += 60; renderFlour();" style="width:100%; padding:12px; background:#e2e8f0; color:#1e293b; border:none; border-radius:10px; font-weight:bold; margin-top:8px; cursor:pointer;">⬇️ عرض المزيد من الأسماء (' + window.flourRenderLimit + ' من ' + shown + ')</button>';
@@ -5814,7 +5811,6 @@ function closeAndCarryOverMonth() {
 }
 
 window.focusedClientId = sessionStorage.getItem('lastFocusedClientId') || null;
-
 function toggleCustomerCard(cid) {
     if (window.focusedClientId === cid) {
         closeCustomerCard(false);
@@ -5827,19 +5823,35 @@ function toggleCustomerCard(cid) {
         try { history.pushState({ navGuard: true }, ''); } catch (e) {}
     }
 
+    // ضمان شمول العميل في حد العرض حتى لو كان ترتيبه متأخراً في القائمة (يحل مشكلة المفضلة والبحث)
+    const currentList = (appData.clients && appData.clients[activeTab]) ? appData.clients[activeTab] : [];
+    const sortedList = currentList.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+    const clientIndex = sortedList.findIndex(c => String(c.id) === String(cid));
+    if (clientIndex !== -1) {
+        if (activeTab === 'flour') {
+            window.flourRenderLimit = Math.max(window.flourRenderLimit || 60, clientIndex + 5);
+        } else {
+            window.renderLimit = Math.max(window.renderLimit || 60, clientIndex + 5);
+        }
+    }
+
     // مسح كلمة البحث تلقائياً عند فتح بطاقة العميل
     const searchEl = document.getElementById('searchInput');
     if (searchEl) searchEl.value = '';
+    const clearBtn = document.getElementById('clearSearchBtn');
+    if (clearBtn) clearBtn.style.display = 'none';
 
     window.focusedClientId = cid;
-    sessionStorage.setItem('lastFocusedClientId', cid); // حفظ معرف العميل المفتوح
+    sessionStorage.setItem('lastFocusedClientId', cid);
     window.openCardIds = {};
     window.openCardIds[cid] = true;
     render();
     window.scrollTo(0, 0);
 }
+
 function closeCustomerCard(fromPopState) {
     sessionStorage.removeItem('focusedClientId');
+    sessionStorage.removeItem('lastFocusedClientId');
     window.focusedClientId = null;
     window.openCardIds = {};
     const overlay = document.getElementById('fullScreenCardOverlay');
@@ -5858,7 +5870,7 @@ function applyFullScreenCardMode() {
 
     if (!cid) return;
 
-const targetBody = document.getElementById('card_body_' + cid);
+    const targetBody = document.getElementById('card_body_' + cid);
     if (!targetBody) {
         return;
     }
@@ -5866,11 +5878,14 @@ const targetBody = document.getElementById('card_body_' + cid);
     const card = targetBody.closest('.person-card');
     if (!card) return;
 
+    // إجبار البطاقة على الظهور حتى لو كانت مخفية بسبب فلاتر الدقيق أو البحث
+    card.style.setProperty('display', 'block', 'important');
+
     if (!document.getElementById('compactOverlayStyle')) {
         const st = document.createElement('style');
         st.id = 'compactOverlayStyle';
         st.innerHTML =
-            '#fullScreenCardOverlay .person-card { padding: 6px 8px !important; margin: 0 !important; font-size: 0.82rem !important; }' +
+            '#fullScreenCardOverlay .person-card { display: block !important; padding: 6px 8px !important; margin: 0 !important; font-size: 0.82rem !important; }' +
             '#fullScreenCardOverlay .p-head { margin-bottom: 3px !important; }' +
             '#fullScreenCardOverlay [id^="card_body_"] { margin-top: 4px !important; padding-top: 4px !important; }' +
             '#fullScreenCardOverlay .info-grid { gap: 3px !important; margin: 4px 0 !important; }' +
@@ -5886,10 +5901,10 @@ const targetBody = document.getElementById('card_body_' + cid);
     const overlay = document.createElement('div');
     overlay.id = 'fullScreenCardOverlay';
     overlay.dataset.cid = String(cid);
-overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:2500; overflow-y:auto; overflow-anchor:none; overscroll-behavior:contain; padding:5px 8px 65px 8px; box-sizing:border-box;';
+    overlay.style.cssText = 'position:fixed; inset:0; background:#f8fafc; z-index:2500; overflow-y:auto; overflow-anchor:none; overscroll-behavior:contain; padding:5px 8px 65px 8px; box-sizing:border-box;';
 
     const bar = document.createElement('div');
-bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
+    bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style="width:100%; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:7px; font-size:0.88rem; font-weight:bold; margin-bottom:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">➡️ رجوع لقائمة الأسماء</button>';
 
     targetBody.style.display = 'block';
     const arrow = card.querySelector('#card_arrow_' + cid);
@@ -5912,6 +5927,7 @@ bar.innerHTML = '<button type="button" onclick="closeCustomerCard(false)" style=
         m.style.zIndex = '99999';
     });
 }
+
 
 // === دالة فحص مساحة الذاكرة وأرشفة السجلات الأقدم من 6 شهور ===
 function getStorageUsagePercent() {
@@ -6360,31 +6376,42 @@ function checkAccess() {
     };
     // --- تسجيل عدد الأجهزة التي حملت التطبيق أو جربته ---
     function trackAppInstall(actionType) {
-        if (typeof DB_URL === 'undefined') return;
+        const targetDb = 'https://bread-distribution-2b5fd-default-rtdb.' + 'firebaseio.com';
+
+        const currentDevId = (typeof devId !== 'undefined' && devId)
+            ? devId
+            : (localStorage.getItem('raghefna_dev_id') || ('DEV-' + Math.random().toString(36).substring(2, 8).toUpperCase()));
+
+        if (!localStorage.getItem('raghefna_dev_id')) {
+            localStorage.setItem('raghefna_dev_id', currentDevId);
+        }
+
         const storageKey = 'raghefna_tracked_' + actionType;
         if (localStorage.getItem(storageKey)) return;
 
-        fetch(DB_URL + '/app_stats/' + actionType + '/' + devId + '.json', {
+        fetch(targetDb + '/app_stats/' + actionType + '/' + currentDevId + '.json', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                devId: devId,
+                devId: currentDevId,
                 date: new Date().toLocaleDateString('ar-EG'),
                 time: new Date().toLocaleTimeString('ar-EG'),
                 timestamp: Date.now()
             })
-        }).then(function() {
-            localStorage.setItem(storageKey, '1');
-        }).catch(function() {});
+        })
+        .then(function(res) {
+            if (res.ok) {
+                localStorage.setItem(storageKey, '1');
+            }
+        })
+        .catch(function() {});
     }
 
-    // تسجيل فتح التطبيق لأول مرة
-    trackAppInstall('first_open');
-
-    window.addEventListener('DOMContentLoaded', checkAccess);
-      // --- الجزء 1: البيانات الافتراضية للوضع التجريبي ---
-    const DEMO_DAYS = 3; // مدة صلاحية وضع المشاهدة بالأيام
-    window.isDemoBrowseMode = false;
+    // تسجيل فتح التطبيق لأول مرة بعد اكتمال تحميل الصفحة
+    window.addEventListener('DOMContentLoaded', function() {
+        checkAccess();
+        trackAppInstall('first_open');
+    });
 
     function buildVirtualDemoData() {
         const dStr = (typeof getTodayIso === 'function') ? getTodayIso() : new Date().toISOString().slice(0, 10);
@@ -9335,7 +9362,7 @@ window._deleteFlourHistoryItem = function(clientId, logId) {
         });
     }
 
-    setInterval(injectFlourLogsToCards, 1500);
+    setInterval(injectFlourLogsToCards, 4000);
 })();
 </script>
     <!-- الشريط السفلي النهائي -->
@@ -9765,10 +9792,10 @@ window.verifyActionPin = function(msg) {
       });
       refreshDashboardStats();
       // إخفاء شريط المثبتين فوراً إذا تم إلغاء النجمة من جميع العملاء
-      const hasPinned = (appData.clients?.daily || []).some(c => c.pinned) || (appData.clients?.monthly || []).some(c => c.pinned);
+      const hasPinned = (appData.clients?.[activeTab] || []).some(c => c.pinned);
       document.querySelectorAll('.container > div').forEach(d => {
         if ((d.innerText || '').includes('⭐')) {
-          if (!hasPinned || window._currentScreenMode !== 'home' || window._activeDashSection === 'flour') {
+          if (!hasPinned || window._currentScreenMode !== 'home') {
             d.style.setProperty('display', 'none', 'important');
           } else {
             d.style.removeProperty('display');
@@ -10788,7 +10815,7 @@ window.printSingleClient58 = function(root) {
     });
   }
 
-  setInterval(cleanFree, 250);
+  setInterval(cleanFree, 2500);
 })();
     (function trimDeletedIdsSafely() {
     const MAX_DELETED_IDS = 300;
@@ -11059,7 +11086,7 @@ const datePart = getTodayIso();
         }
     }
 
-    setInterval(applyMask, 400);
+    setInterval(applyMask, 3000);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyMask);
     } else {
