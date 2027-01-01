@@ -5747,12 +5747,17 @@ function closeAndCarryOverMonth() {
         const flourPricePerKg = parseFloat(appData.prices && appData.prices.flour) || 2.50;
         ((appData.clients && appData.clients.flour) || []).forEach(function(fc) {
             const curFRec = getRecord('flour', fc.id, ym);
-            if (curFRec.settled) return;
+            if (curFRec.settled || curFRec.flourSettled) return;
 
             const isFree = fc.type === 'free';
-            const quota = isFree
+            const rawQuota = isFree
                 ? 0
                 : (curFRec.flourQuota !== undefined ? (parseFloat(curFRec.flourQuota) || 0) : (parseFloat(fc.members) || 0));
+
+            // خصم أيام التوقف إن وجدت
+            const stopInfo = typeof getFlourStopInfo === 'function' ? getFlourStopInfo(fc.id, ym) : { stopDays: 0 };
+            const quota = stopInfo.stopDays > 0 ? Number((rawQuota * ((30 - stopInfo.stopDays) / 30)).toFixed(2)) : rawQuota;
+
             const carry = typeof getFlourPrevCarry === 'function' ? getFlourPrevCarry(fc.id, ym, 0) : 0;
             const disp = parseFloat(curFRec.flourDispensed) || 0;
             const extraKg = parseFloat(curFRec.flourExtraKg) || 0;
@@ -5760,9 +5765,10 @@ function closeAndCarryOverMonth() {
             const freePrice = parseFloat(curFRec.flourFreePrice) || 0;
             const totalDisp = disp + (parseFloat(curFRec.flourConvertedToBread) || 0) + soldKg;
 
-            const remKg = isFree ? 0 : Number(((quota + carry + extraKg) - totalDisp).toFixed(2));
+            // حساب المتبقي الفعلي للدقيق (يسمح بالسالب لخصم الدقيق المقدم من حصة الشهر القادم)
+            const remKg = isFree ? 0 : Number(((quota + carry) - totalDisp).toFixed(2));
 
-            const prevMoneyCarry = parseFloat(curFRec.flourPrevMoneyCarry) || 0;
+            const prevMoneyCarry = typeof getFlourPrevMoneyCarry === 'function' ? getFlourPrevMoneyCarry(fc.id, ym, 0) : (parseFloat(curFRec.flourPrevMoneyCarry) || 0);
             const calcMoney = Number(((disp * flourPricePerKg) + (extraKg * freePrice) - (soldKg * freePrice) + prevMoneyCarry).toFixed(2));
             const moneyReq = curFRec.flourAmount !== undefined ? (parseFloat(curFRec.flourAmount) || 0) : calcMoney;
             const moneyPaid = parseFloat(curFRec.flourPaid) || 0;
