@@ -2704,25 +2704,28 @@ function getFlourPrevCarry(clientId, ym, depth) {
     if (rec.flourCarryManual !== undefined && rec.flourCarryManual !== null && String(rec.flourCarryManual).trim() !== '') {
         return parseFloat(rec.flourCarryManual) || 0;
     }
-    const prevYm = getPrevMonthKey(ym);
-    const prevKey = 'flour_' + clientId + '_' + prevYm;
-    const prevRec = appData.records[prevKey];
-    if (!prevRec || prevRec.settled || prevRec.flourSettled) return 0;
 
     const c = (appData.clients.flour || []).find(function(x) { return x.id === clientId; });
     if (!c || c.type === 'free') return 0;
 
-    const hasRecordActivity =
-        (parseFloat(prevRec.flourDispensed) || 0) > 0 ||
-        (parseFloat(prevRec.flourConvertedToBread) || 0) > 0 ||
-        (parseFloat(prevRec.flourSoldKg) || 0) > 0 ||
-        (parseFloat(prevRec.flourPaid) || 0) > 0 ||
-        (parseFloat(prevRec.flourAdvancePaid) || 0) > 0 ||
-        (prevRec.flourCarryManual !== undefined && prevRec.flourCarryManual !== null && (parseFloat(prevRec.flourCarryManual) || 0) !== 0) ||
-        (prevRec.logs && prevRec.logs.length > 0) ||
-        (prevRec.updatedAt && prevRec.updatedAt > 0);
+    const prevYm = getPrevMonthKey(ym);
+    const prevKey = 'flour_' + clientId + '_' + prevYm;
+    const prevRec = appData.records[prevKey];
 
-    if (!hasRecordActivity) return 0;
+    // إذا كان الشهر السابق مُصفّى أو مغلق نقدياً لا يُرحّل
+    if (prevRec && (prevRec.settled || prevRec.flourSettled)) return 0;
+
+    // إذا لم يكن هناك سجل للشهر السابق، نتحقق هل كان العميل مضافاً قبل بداية الشهر الحالي أم لا
+    if (!prevRec) {
+        if (!c.createdAt) return 0;
+        const createdYm = String(c.createdAt).slice(0, 7);
+        // إذا أُضيف العميل في الشهر الحالي أو بعده، فلا رصيد سابق له
+        if (!/^\d{4}-\d{2}$/.test(createdYm) || createdYm > prevYm) return 0;
+        // إذا كان مضافاً في الشهر السابق أو قبله، نحسب متبقي الشهر السابق (حصته + أي ترحيل أقدم)
+        const emptyPrevRec = {};
+        const prevSummary = calcFlourMonthSummary(c, emptyPrevRec, prevYm, depth + 1);
+        return prevSummary.remKg;
+    }
 
     const prevSummary = calcFlourMonthSummary(c, prevRec, prevYm, depth + 1);
     return prevSummary.remKg;
